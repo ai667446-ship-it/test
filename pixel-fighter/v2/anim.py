@@ -15,7 +15,8 @@
 ・当たった瞬間は白い発光と光のにじみ、ヒットストップ（時間を止める）、画面の揺れ。
 ・カメラはキャラの少し前を見て追い、跳べば上へ、当たるたびに少し寄る。
 ・的はデッサン人形（mannequin.py）。同じ骨格・可動域で、のけぞり→くの字→打ち上げ→空中で回転→叩きつけ（柔らかくつぶれて跳ねる）。
-・エフェクト（effects.py）：白い煙の衝撃波・火花・火の粉・床の土煙・舞の狐火の渦・決めの九尾焔。床にはキャラとエフェクトが薄く映る。
+・エフェクト（effects.py）：白い煙の衝撃波・火花・火の粉・小さな爆炎・床の土煙・舞の狐火の渦・決めの九尾焔。
+  九尾焔の尾の先から火球を撃って倒れた人形のまわりを爆撃し、扇を閉じた瞬間にとどめの大爆発。床にはキャラとエフェクトが薄く映る。
 """
 import math
 import os
@@ -350,11 +351,24 @@ def mkeys():
         (MX - 8, 12), rot=284, squash=-0.12, ease="out2")
     add(3.04, lie, (MX - 11, 21), rot=271, squash=0.14, ease="in2")
     add(3.16, dict(lie, f_up=185, f_low=200, b_up=165, b_low=180), (MX - 12.5, 21), rot=270, ease="out")
-    add(DURATION, dict(lie, f_up=185, f_low=200, b_up=165, b_low=180), (MX - 12.5, 21), rot=270)
+    rest = dict(lie, f_up=185, f_low=200, b_up=165, b_low=180)
+    add(FINAL_T, rest, (MX - 12.5, 21), rot=270)
+    # とどめの大爆発で吹き飛ばされ、宙で返って反対向きに落ちる
+    add(FINAL_T + 0.22, dict(lie, f_thigh=140, f_shin=96, b_thigh=70, b_shin=50, f_up=240, f_low=262, b_up=120, b_low=150),
+        (MX - 17, -16), rot=350, squash=-0.1, ease="out2")
+    add(FINAL_T + 0.44, rest, (MX - 20, 21), rot=450, squash=0.3, ease="in2")
+    add(FINAL_T + 0.54, dict(rest, f_up=210, f_low=230), (MX - 21, 16), rot=455, squash=-0.08, ease="out2")
+    add(FINAL_T + 0.64, rest, (MX - 21.5, 21), rot=450, squash=0.12, ease="in2")
+    add(FINAL_T + 0.80, rest, (MX - 21.5, 21), rot=450, ease="out")
+    add(DURATION, rest, (MX - 21.5, 21), rot=450)
     return k
 
 
-M_SLAMS = [(2.87, 1.4), (3.04, 0.7)]     # 人形が地面に当たる時刻と強さ（土煙・揺れ）
+FINAL_T = 3.88    # とどめの大爆発（白緋が扇をパチンと閉じる瞬間）
+M_SLAMS = [(2.87, 1.4), (3.04, 0.7), (FINAL_T + 0.44, 1.0), (FINAL_T + 0.64, 0.5)]   # 人形が地面に当たる時刻と強さ
+# 九尾焔の爆撃：(撃つ時刻, 尾の番号, 人形の腰からの横のずれ)。外側の尾から内側へ交互に撃つ
+BOMBS = [(3.06 + 0.07 * n, i, off) for n, (i, off) in
+         enumerate([(0, -16), (8, 12), (1, -7), (7, 18), (2, -20), (6, 5), (3, -11), (5, 14), (4, -1)])]
 
 
 def msample(ks, t):
@@ -427,9 +441,13 @@ def build_frames():
     mks = mkeys()
     slam_at = {round(t * FPS): a for t, a in M_SLAMS}
     m_pulse = 0.0             # 当たったときの柔らかいつぶれ（横から押されて縮む）
+    m_jolt = 0.0              # 爆風で跳ね上がる量
+    tails = None
+    bombs = {round(t * FPS): (i, off) for t, i, off in BOMBS}
+    final_done = False
     m_flash = 0
     rng = np.random.default_rng(11)
-    screen = None             # 画面全体の色（決め）：(色, 残り, 全体)
+    screen = None             # 画面全体の色（決め・とどめ）：(残り, 全体, 色)
     frames, info = [], []
     hist = []                 # 過去のフレーム（キャラ画像, 位置, 腰の速さ, 向き）
     trail = []                # 扇の (手首, 先端) の舞台座標
@@ -466,9 +484,10 @@ def build_frames():
         x, y = ORIGIN_X - ox, GROUND - oy
         mp, mpos, mrot, msq = msample(mks, t)
         sx_, sy_ = (1 - m_pulse) * (1 + msq * 0.6), (1 + m_pulse * 0.5) * (1 - msq)
-        m_im, m_xy, m_hip = draw_mannequin(mp, mpos, mrot, sx_, sy_, m_flash > 0)
+        m_im, m_xy, m_hip = draw_mannequin(mp, (mpos[0], mpos[1] - m_jolt), mrot, sx_, sy_, m_flash > 0)
         if not stopped:
             m_pulse *= 0.72
+            m_jolt *= 0.7
         m_flash = max(0, m_flash - 1)
         body_speed = math.hypot(vx, vy)
         if hist and hist[-1][3] != view:
@@ -511,12 +530,38 @@ def build_frames():
                                      int(rng.uniform(18, 34)), rng.uniform(0.8, 1.3), k))
             if big:
                 fx.add(effects.Kyubi(*hit_at, [q[1] for q in trail]))
-                fx.add(effects.KyubiTails(18))
-                screen = (16, 16)     # 最初の 2F は白、残り 14F で緋色が引く
+                tails = fx.add(effects.KyubiTails(18, life=104))
+                screen = (16, 16, (240, 64, 56))     # 最初の 2F は白、残り 14F で緋色が引く
+            else:
+                fx.add(effects.Explosion(*hit_at, 0.45, rng))       # 斬撃の当たりにも小さな爆炎
         # 床の土煙（動きの時計がその時刻を通ったとき）
         if not stopped and f_src in dust_at:
             side, ddir, size, te = dust_at.pop(f_src)
             fx.add(effects.Dust(ORIGIN_X + foot_pos(ks, te, side), GROUND - 1, ddir, size, rng))
+        # 九尾焔の爆撃：尾の先から火球を撃ち、倒れた人形のまわりに降らせる
+        if not stopped and tails is not None and f_src in bombs:
+            i, off = bombs.pop(f_src)
+            tip = tails.fire(i)
+            if tip:
+                fx.add(effects.Meteor(*tip, m_hip[0] + off, GROUND - 3, frames=int(rng.uniform(9, 13)),
+                                      arc=rng.uniform(14, 26), size=rng.uniform(0.75, 1.05), ground=GROUND, rng=rng))
+        # とどめ：扇を閉じた瞬間に大爆発
+        if not stopped and not final_done and t >= FINAL_T - 1e-9:
+            final_done = True
+            fx.add(effects.Explosion(m_hip[0], GROUND - 16, 2.8, rng, GROUND))
+            fx.add(effects.Explosion(m_hip[0] - 18, GROUND - 8, 1.3, rng, GROUND))
+            fx.add(effects.Explosion(m_hip[0] + 15, GROUND - 9, 1.5, rng, GROUND))
+            screen = (22, 22, (255, 160, 70))
+            shake_left, shake_amp = 22, 3
+            glow = (m_hip[0], GROUND - 12, 12, 12, 80)
+        # 爆発の出来事：揺れ・人形が跳ねる
+        for kind, size, (ex, ey) in fx.events:
+            if kind == "boom":
+                shake_left, shake_amp = max(shake_left, int(5 + 4 * size)), max(shake_amp if shake_left else 0, 1)
+                if abs(ex - m_hip[0]) < 26:
+                    m_pulse = max(m_pulse, 0.12 * size)
+                    m_jolt = max(m_jolt, 3.5 * size)
+        fx.events.clear()
         # 人形が地面に当たる：土煙と揺れ
         if not stopped and f_src in slam_at:
             amp = slam_at.pop(f_src)
@@ -570,7 +615,8 @@ def build_frames():
         camx += (tx_ - camx) * 0.08
         camy += (ty_ - camy) * 0.18
         # 跳ぶと少し引き（全身を入れる）、当たると寄る
-        z = zoom.step(BASE_ZOOM - lift * 0.008 + (0.08 if stopped else 0.0))
+        bomb_phase = max(0.0, min(1.0, (t - 3.0) / 0.3, (FINAL_T + 0.9 - t) / 0.4))
+        z = zoom.step(BASE_ZOOM - lift * 0.008 + (0.08 if stopped else 0.0) - 0.22 * bomb_phase)
         z = max(1.0, z)
         vw, vh = stage.SW / z, stage.SH / z
         cx = min(max(camx, vw / 2), SW - vw / 2)
@@ -595,11 +641,11 @@ def build_frames():
             glow = (gx, gy, left - 1, total, rad) if left > 1 else None
         if screen:
             # 決め：1〜2F 白く飛ばし、そのあと緋色がにじんで引いていく
-            k, total = screen
-            ov = Image.new("RGBA", frame.size, (255, 250, 244, 60) if k >= 15 else
-                           (240, 64, 56, int(90 * (k / total) ** 1.5)))
+            k, total, col = screen
+            ov = Image.new("RGBA", frame.size, (255, 250, 244, 60) if k >= total - 1 else
+                           col + (int(90 * (k / total) ** 1.5),))
             frame.alpha_composite(ov)
-            screen = (k - 1, total) if k > 1 else None
+            screen = (k - 1, total, col) if k > 1 else None
         frames.append(frame.convert("RGB"))
         info.append((t, view, flash_left > 0, stopped, recent_fast))
         flash_left = max(0, flash_left - 1)

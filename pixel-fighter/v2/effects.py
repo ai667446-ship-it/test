@@ -10,6 +10,8 @@
   Dust       床の土煙（踏み込み・踏み切り・着地）
   FoxSwirl   舞：体のまわりを回る狐火（奥側は体の後ろ、手前側は体の前）
   Kyubi      決め「緋扇・九尾焔」：振り下ろした軌跡の炎の三日月＋扇から伸びる九本の炎の尾
+  Explosion  爆発：白熱した芯 → 火の玉（ふくらみながら昇って冷える）→ 黒煙。破片と地面の衝撃の輪つき
+  Meteor     狐火の火球：九本の尾の先から放物線で飛び、着いた所で爆発する（爆撃）
 """
 import math
 import os
@@ -28,6 +30,8 @@ SMOKE = [PAL[k] for k in ("white3", "white2", "white1", "white0")]
 SMOKE_LV = [0.16, 0.34, 0.60, 0.95]
 DUST = [(76, 64, 108), (110, 98, 138), (150, 140, 172)]
 DUST_LV = [0.18, 0.40, 0.75]
+SMOKE_DARK = [(34, 28, 46), (52, 44, 66), (78, 68, 92), (108, 98, 120)]
+SMOKE_DARK_LV = [0.15, 0.35, 0.62, 0.95]
 SPARK_COL = [PAL["fire0"], PAL["fire1"], PAL["fire2"], PAL["fire3"], PAL["fire4"]]
 
 
@@ -42,7 +46,8 @@ class Field:
     def clear(self):
         self.f[:] = 0
 
-    def blob(self, x, y, r, amt=1.0, sx=1.0, sy=1.0):
+    def blob(self, x, y, r, amt=1.0, sx=1.0, sy=1.0, mode="add"):
+        """mode="max"：重なったら明るい方を取る（もこもこした塊の形が残る。爆発用）"""
         if r <= 0.05 or amt <= 0:
             return
         x0, x1 = int(max(0, x - r * sx * 2.5)), int(min(self.w, x + r * sx * 2.5 + 1))
@@ -51,7 +56,11 @@ class Field:
             return
         yy, xx = np.mgrid[y0:y1, x0:x1]
         dx, dy = (xx - x) / (r * sx), (yy - y) / (r * sy)
-        self.f[y0:y1, x0:x1] += amt * np.exp(-(dx * dx + dy * dy))
+        v = amt * np.exp(-(dx * dx + dy * dy))
+        if mode == "max":
+            np.maximum(self.f[y0:y1, x0:x1], v, out=self.f[y0:y1, x0:x1])
+        else:
+            self.f[y0:y1, x0:x1] += v
 
     def stroke(self, pts, r0, r1, amt=1.0, step=1.2):
         total = sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1)) or 1
@@ -93,8 +102,9 @@ class Effect:
 class Shockwave(Effect):
     """白い煙の衝撃波。打った向き dir（ラジアン）へ開いた三日月が広がって薄れる"""
 
-    def __init__(self, x, y, dir, size=1.0, rng=None):
-        self.x, self.y, self.dir, self.size = x, y, dir, size
+    def __init__(self, x, y, dir, size=1.0, rng=None, span=150, flat=0.85, thick=1.0):
+        self.x, self.y, self.dir, self.size, self.thick = x, y, dir, size, thick
+        self.span, self.flat = math.radians(span), flat
         self.t, self.life = 0, int(20 + 10 * size)
         rng = rng or np.random.default_rng(1)
         self.jit = rng.uniform(-1, 1, 40)
@@ -107,17 +117,19 @@ class Shockwave(Effect):
         u = self.t / self.life
         r = (6 + 22 * self.size) * (1 - (1 - u) ** 2.5) + 3
         amt = 1.25 * (1 - u) ** 1.3
-        th = (2.6 + 1.5 * self.size) * (1 - u * 0.6)
-        n = 26
-        span = math.radians(150)
+        th = (2.6 + 1.5 * self.size) * (1 - u * 0.6) * self.thick
+        ring = self.span >= math.tau - 1e-6
+        n = 40 if ring else 26
+        span = self.span
         for i in range(n):
-            a = self.dir - span / 2 + span * i / (n - 1)
-            edge = math.sin(math.pi * i / (n - 1))           # 両端ほど細く
+            a = self.dir - span / 2 + span * i / (n - (0 if ring else 1))
+            edge = 1.0 if ring else math.sin(math.pi * i / (n - 1))           # 両端ほど細く
             rr = r * (1 + 0.08 * self.jit[i % 40])
-            # 進む向きへ少しずらした三日月（中心が打点より手前）
-            cx = self.x - math.cos(self.dir) * r * 0.35
-            cy = self.y - math.sin(self.dir) * r * 0.35
-            fx.smoke.blob(cx + math.cos(a) * rr, cy + math.sin(a) * rr * 0.85,
+            # 進む向きへ少しずらした三日月（中心が打点より手前）。輪のときは中心のまま
+            off = 0 if ring else 0.35
+            cx = self.x - math.cos(self.dir) * r * off
+            cy = self.y - math.sin(self.dir) * r * off
+            fx.smoke.blob(cx + math.cos(a) * rr, cy + math.sin(a) * rr * self.flat,
                           th * (0.4 + 0.6 * edge), amt * (0.5 + 0.5 * edge))
 
 
@@ -256,6 +268,8 @@ class KyubiTails(Effect):
     def __init__(self, grow=18, life=78, seed=5):
         rng = np.random.default_rng(seed)
         self.t, self.grow, self.life = 0, grow, life
+        self.tips = [None] * 9          # 前のフレームの尾の先の位置（火球を撃つ位置）
+        self.fired = [None] * 9         # 撃った時刻（先の狐火が小さくなって、また灯る）
         self.tails = []
         for i in range(9):
             ang = math.radians(-118 + 132 * i / 8)        # 真上よりやや前(-118°)〜後ろ(+14°)へ扇状
@@ -282,9 +296,102 @@ class KyubiTails(Effect):
                             ry + math.sin(a) * s + math.sin(a + math.pi / 2) * bend))
             fx.fire_back.stroke(pts, 2.6 * w * fade + 0.2, 1.1 * fade + 0.2, 0.5 * fade + 0.04, step=1.0)
             tx, ty = pts[-1]
-            # 先端は狐火のしずく
-            fx.fire_back.blob(tx, ty, 2.0 * fade + 0.2, 0.75 * fade)
-            fx.fire_back.blob(tx + 0.4, ty - 2.6, 1.2 * fade + 0.1, 0.5 * fade)
+            i = self.tails.index((ang, L, ph, w))
+            self.tips[i] = (tx, ty)
+            # 先端は狐火のしずく。撃った直後は消えて、ゆっくり灯り直す
+            relit = 1.0 if self.fired[i] is None else min(1.0, (t - self.fired[i]) / 20)
+            fx.fire_back.blob(tx, ty, (2.0 * fade + 0.2) * relit, 0.75 * fade * relit)
+            fx.fire_back.blob(tx + 0.4, ty - 2.6, (1.2 * fade + 0.1) * relit, 0.5 * fade * relit)
+
+    def fire(self, i):
+        self.fired[i] = self.t
+        return self.tips[i]
+
+
+class Explosion(Effect):
+    """爆発。size 1 で直径 25 ドットほど。ground を渡すと地面の衝撃の輪と土煙も出す。
+    もこもこした火の玉の塊（重なりは明るい方を取る）が、白熱 → 黄 → 橙 → 緋と冷えながら昇り、黒煙に変わる"""
+
+    def __init__(self, x, y, size=1.0, rng=None, ground=None):
+        rng = rng or np.random.default_rng(13)
+        self.x, self.y, self.size, self.t = x, y, size, 0
+        self.life = int(18 + 10 * size)           # 火の玉が燃えている長さ
+        self.smoke_life = int(self.life * 2.2)
+        R_ = 9 * size
+        self.puffs = []
+        for _ in range(int(10 + 8 * size)):
+            a = rng.uniform(0, math.tau)
+            d = rng.uniform(0, 1) ** 0.7
+            ox, oy = math.cos(a) * d * R_, (math.sin(a) * 0.75 - 0.35) * d * R_      # 上へ偏る
+            sp = rng.uniform(0.3, 0.8) * size ** 0.6
+            self.puffs.append(dict(x=x + ox * 0.35, y=y + oy * 0.35, vx=math.cos(a) * sp, vy=math.sin(a) * sp * 0.6 - 0.25,
+                                   r0=rng.uniform(2.8, 4.6) * size ** 0.8, delay=int(rng.uniform(0, 4)),
+                                   heat=1.25 - 0.45 * d + rng.uniform(-0.1, 0.1)))   # 中心ほど熱い
+        self.spawn = [Sparks(x, y, -math.pi / 2, int(10 + 12 * size), 3.0 + 2.2 * size, 85, rng)]
+        for k in range(int(3 + 4 * size)):
+            a = -math.pi / 2 + rng.uniform(-1.3, 1.3)
+            sp = rng.uniform(1.0, 2.4) * size ** 0.5
+            self.spawn.append(Ember(x, y, math.cos(a) * sp, math.sin(a) * sp, int(rng.uniform(24, 40)),
+                                    rng.uniform(0.9, 1.3), k))
+        if ground is not None:
+            self.spawn.append(Shockwave(x, ground - 1, 0, 0.25 + 0.3 * size, rng, span=360, flat=0.2, thick=0.45))
+            self.spawn.append(Dust(x, ground, 0, 0.7 + 0.6 * size, rng))
+
+    def update(self):
+        self.t += 1
+        for q in self.puffs:
+            q["x"] += q["vx"]
+            q["y"] += q["vy"]
+            q["vx"] *= 0.84
+            q["vy"] = q["vy"] * 0.86 - 0.045 * self.size ** 0.5     # 熱で昇る
+        self.dead = self.t >= self.smoke_life
+
+    def draw(self, fx):
+        t, s = self.t, self.size
+        if t < 5:   # 白熱した芯
+            fx.boom.blob(self.x, self.y, (3 + 4 * s) * min(1, (t + 1) / 2), 1.6, mode="max")
+        for q in self.puffs:
+            if t < q["delay"]:
+                continue
+            k = t - q["delay"]
+            u = k / self.life
+            if u < 1:
+                grow = 0.6 + 0.9 * (1 - (1 - u) ** 2)
+                fx.boom.blob(q["x"], q["y"], q["r0"] * grow, q["heat"] * (1 - u) ** 1.3 + 0.05, mode="max")
+            v = k / self.smoke_life
+            if 0.3 < v < 1:      # 燃え尽きたところから黒煙。ふくらみながら昇って薄れる
+                w = min(1, (v - 0.3) / 0.15) * (1 - v) ** 0.9
+                fx.smoke_dark.blob(q["x"], q["y"] - 3 * v, q["r0"] * (1.2 + 0.9 * v), 1.05 * w, mode="max")
+
+
+class Meteor(Effect):
+    """狐火の火球。(x0,y0) から (x1,y1) へ frames フレームで放物線を描いて飛び、着いたら爆発する"""
+
+    def __init__(self, x0, y0, x1, y1, frames=10, arc=22, size=0.8, ground=None, rng=None):
+        self.p0, self.p1, self.n, self.arc, self.size = (x0, y0), (x1, y1), frames, arc, size
+        self.t, self.hist, self.ground, self.rng = 0, [], ground, rng
+        self.spawn, self.events = [], []
+
+    def pos(self, u):
+        x = self.p0[0] + (self.p1[0] - self.p0[0]) * u
+        y = self.p0[1] + (self.p1[1] - self.p0[1]) * u - self.arc * 4 * u * (1 - u)
+        return x, y
+
+    def update(self):
+        self.t += 1
+        self.hist.append(self.pos(min(1, self.t / self.n)))
+        self.hist = self.hist[-6:]
+        if self.t >= self.n:
+            self.dead = True
+            self.spawn.append(Explosion(self.p1[0], self.p1[1] - 6 * self.size, self.size, self.rng, self.ground))
+            self.events.append(("boom", self.size, self.p1))
+
+    def draw(self, fx):
+        if not self.hist:
+            return
+        fx.fire.stroke(self.hist, 0.5, 2.2 * self.size + 0.4, 0.9)
+        hx, hy = self.hist[-1]
+        fx.fire.blob(hx, hy, 2.6 * self.size + 0.6, 1.4)
 
 
 # ------------------------------------------------------------------ まとめて描く
@@ -294,6 +401,9 @@ class FX:
         self.items = []
         self.fire, self.fire_back = Field(w, h), Field(w, h)
         self.smoke, self.dust = Field(w, h), Field(w, h)
+        self.smoke_dark = Field(w, h)
+        self.boom = Field(w, h)          # 爆発の火の玉（重なりは明るい方を取る）
+        self.events = []          # 爆発など、anim 側でカメラの揺れや人形の反応に使う出来事
         self.lines = []
         self.center = (0, 0)
         self.rng = np.random.default_rng(7)
@@ -303,13 +413,20 @@ class FX:
         return e
 
     def update(self):
+        new = []
         for e in self.items:
             e.update()
-        self.items = [e for e in self.items if not e.dead]
+            if getattr(e, "spawn", None):
+                new.extend(e.spawn)
+                e.spawn = []
+            if getattr(e, "events", None):
+                self.events.extend(e.events)
+                e.events = []
+        self.items = [e for e in self.items if not e.dead] + new
 
     def render(self):
         """(キャラの後ろに置く層, キャラの前に置く層)"""
-        for f in (self.fire, self.fire_back, self.smoke, self.dust):
+        for f in (self.fire, self.fire_back, self.smoke, self.dust, self.smoke_dark, self.boom):
             f.clear()
         self.lines = []
         for e in self.items:
@@ -318,6 +435,8 @@ class FX:
         back.alpha_composite(self.dust.render(DUST, DUST_LV, 0.12))
         back.alpha_composite(self.fire_back.render(FIRE, FIRE_LV))
         front = Image.new("RGBA", (self.w, self.h))
+        front.alpha_composite(self.smoke_dark.render(SMOKE_DARK, SMOKE_DARK_LV, 0.14))
+        front.alpha_composite(self.boom.render(FIRE, FIRE_LV, 0.12))
         front.alpha_composite(self.smoke.render(SMOKE, SMOKE_LV, 0.14))
         front.alpha_composite(self.fire.render(FIRE, FIRE_LV))
         if self.lines:
