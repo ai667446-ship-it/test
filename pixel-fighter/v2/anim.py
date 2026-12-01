@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""白緋の技アニメ（5.5秒・60fps・横 1920×1080）を組み立てて書き出す。
+"""白緋の技アニメ（5.5秒・60fps・横 1920×1080・効果音つき）を組み立てて書き出す。
 
   python3 anim.py   → out/ に MP4（60fps）・確認用 GIF・コマ送りシート
 
@@ -34,6 +34,7 @@ import rig_q
 import stage
 import effects
 import mannequin
+import sound
 from poses import K, STAND, STAND_END, END_X, resolve, check, norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -415,7 +416,9 @@ DUST_EVENTS = [
     (3.10, "f", 0, 1.5),     # 着地（前足）
     (3.18, "b", +1, 0.9),    # 後ろ足が遅れて着く
 ]
-SWIRL_AT = (2.00, 0.82)      # 舞の狐火：出す時刻と続ける長さ（秒）
+SWIRL_AT = (2.00, 0.82)
+# 時刻（動きの時計）で鳴らす効果音：(秒, 種類, 大きさ)
+SFX_AT = [(0.86, "dash", 1.0), (2.14, "spin", 1.0), (3.875, "snap", 1.0)]      # 舞の狐火：出す時刻と続ける長さ（秒）
 
 
 def foot_pos(ks, t, side):
@@ -442,6 +445,9 @@ def build_frames():
     slam_at = {round(t * FPS): a for t, a in M_SLAMS}
     m_pulse = 0.0             # 当たったときの柔らかいつぶれ（横から押されて縮む）
     m_jolt = 0.0              # 爆風で跳ね上がる量
+    log = []                  # 効果音を置く出来事：(出力フレーム, 種類, 舞台の x, 大きさ)
+    last_swing = -99
+    sfx_at = {round(t * FPS): (kind, size) for t, kind, size in SFX_AT}
     tails = None
     bombs = {round(t * FPS): (i, off) for t, i, off in BOMBS}
     final_done = False
@@ -522,6 +528,7 @@ def build_frames():
             (_, p1), (_, p0) = trail[-1], trail[-2] if len(trail) >= 2 else trail[-1]
             d = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) if p1 != p0 else math.pi
             hit_at = (tx + math.cos(d) * 4, ty + math.sin(d) * 4)
+            log.append((f, "big" if big else "hit", hit_at[0], 1.0))
             fx.add(effects.Shockwave(*hit_at, d, 1.7 if big else 0.8, rng))
             fx.add(effects.Sparks(*hit_at, d, 30 if big else 14, 6 if big else 4.5, 70 if big else 55, rng))
             for k in range(10 if big else 4):
@@ -531,6 +538,7 @@ def build_frames():
             if big:
                 fx.add(effects.Kyubi(*hit_at, [q[1] for q in trail]))
                 tails = fx.add(effects.KyubiTails(18, life=104))
+                log.append((f + 6, "kyubi", hit_at[0] + 20, 1.0))
                 screen = (16, 16, (240, 64, 56))     # 最初の 2F は白、残り 14F で緋色が引く
             else:
                 fx.add(effects.Explosion(*hit_at, 0.45, rng))       # 斬撃の当たりにも小さな爆炎
@@ -538,13 +546,16 @@ def build_frames():
         if not stopped and f_src in dust_at:
             side, ddir, size, te = dust_at.pop(f_src)
             fx.add(effects.Dust(ORIGIN_X + foot_pos(ks, te, side), GROUND - 1, ddir, size, rng))
+            log.append((f, "step", ORIGIN_X + foot_pos(ks, te, side), size))
         # 九尾焔の爆撃：尾の先から火球を撃ち、倒れた人形のまわりに降らせる
         if not stopped and tails is not None and f_src in bombs:
             i, off = bombs.pop(f_src)
             tip = tails.fire(i)
             if tip:
-                fx.add(effects.Meteor(*tip, m_hip[0] + off, GROUND - 3, frames=int(rng.uniform(9, 13)),
+                nf = int(rng.uniform(9, 13))
+                fx.add(effects.Meteor(*tip, m_hip[0] + off, GROUND - 3, frames=nf,
                                       arc=rng.uniform(14, 26), size=rng.uniform(0.75, 1.05), ground=GROUND, rng=rng))
+                log.append((f, "launch", tip[0], nf / FPS))
         # とどめ：扇を閉じた瞬間に大爆発
         if not stopped and not final_done and t >= FINAL_T - 1e-9:
             final_done = True
@@ -552,11 +563,13 @@ def build_frames():
             fx.add(effects.Explosion(m_hip[0] - 18, GROUND - 8, 1.3, rng, GROUND))
             fx.add(effects.Explosion(m_hip[0] + 15, GROUND - 9, 1.5, rng, GROUND))
             screen = (22, 22, (255, 160, 70))
+            log.append((f, "final", m_hip[0], 1.0))
             shake_left, shake_amp = 22, 3
             glow = (m_hip[0], GROUND - 12, 12, 12, 80)
         # 爆発の出来事：揺れ・人形が跳ねる
         for kind, size, (ex, ey) in fx.events:
             if kind == "boom":
+                log.append((f, "boom", ex, size))
                 shake_left, shake_amp = max(shake_left, int(5 + 4 * size)), max(shake_amp if shake_left else 0, 1)
                 if abs(ex - m_hip[0]) < 26:
                     m_pulse = max(m_pulse, 0.12 * size)
@@ -565,11 +578,16 @@ def build_frames():
         # 人形が地面に当たる：土煙と揺れ
         if not stopped and f_src in slam_at:
             amp = slam_at.pop(f_src)
+            log.append((f, "slam", m_hip[0], amp))
             fx.add(effects.Dust(m_hip[0], GROUND - 1, 0, amp * 1.3, rng))
             shake_left, shake_amp = max(shake_left, int(8 * amp)), max(1, round(amp))
+        if not stopped and f_src in sfx_at:
+            kind, size = sfx_at.pop(f_src)
+            log.append((f, kind, ORIGIN_X + cur_hip[0], size))
         # 舞の狐火の渦
         if not stopped and abs(t - SWIRL_AT[0]) < 0.5 / FPS:
             fx.add(effects.FoxSwirl(5, int(SWIRL_AT[1] * FPS)))
+            log.append((f, "swirl", fx.center[0], 1.0))
         fx.center = (ORIGIN_X + cur_hip[0], GROUND + cur_hip[1] - 6)
         # 速く振っている間は扇の先から火の粉
         if not stopped and trail_vis >= 1.0 and trail and f % 2 == 0:
@@ -595,6 +613,9 @@ def build_frames():
         if stopped:
             pass
         elif tip_speed > TRAIL_FAST:
+            if trail_vis < 1.0 and f - last_swing > 12 and trail:
+                log.append((f, "swing", trail[-1][1][0], 1.0))      # 扇の風切り
+                last_swing = f
             trail_vis = 1.0
         else:
             trail_vis *= 0.6
@@ -653,7 +674,7 @@ def build_frames():
             stop_left -= 1
         else:
             f_src += 1
-    return frames, info, ks
+    return frames, info, ks, log
 
 
 def compose_stage(bg, fg):
@@ -710,15 +731,20 @@ def segments():
 def main():
     out = os.path.join(HERE, "out")
     os.makedirs(out, exist_ok=True)
-    frames, info, _ = build_frames()
+    frames, info, _, log = build_frames()
     print(f"{len(frames)}フレーム = {len(frames) / FPS:.2f}秒（{FPS}fps）")
 
     tmp = os.path.join(out, "_frames")
     os.makedirs(tmp, exist_ok=True)
     for i, f in enumerate(frames):
         f.save(os.path.join(tmp, f"{i:04d}.png"))
+    # 効果音（タイムラインの出来事から合成）
+    wav = os.path.join(out, "shirahi_sfx.wav")
+    sound.render(log, len(frames), FPS, wav, stage.SW)
+    print(f"効果音 {len(log)} 個")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(tmp, "%04d.png"),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-r", str(FPS),
+                    "-i", wav, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-r", str(FPS),
+                    "-c:a", "aac", "-b:a", "192k", "-shortest",
                     os.path.join(out, "shirahi_move_v2.mp4")], check=True)
     for fn in os.listdir(tmp):
         os.remove(os.path.join(tmp, fn))
