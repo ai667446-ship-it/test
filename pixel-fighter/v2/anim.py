@@ -1,13 +1,19 @@
 # -*- coding: utf-8 -*-
-"""白緋の技アニメ（約5.5秒・30fps）を組み立てて書き出す。
+"""白緋の技アニメ（5.5秒・60fps・横 1920×1080）を組み立てて書き出す。
 
-  python3 anim.py            → out/ に GIF（確認用）・MP4（横 1920×1080）・コマ一覧を書き出す
+  python3 anim.py   → out/ に MP4（60fps）・確認用 GIF・スロー GIF・コマ送りシート
 
-・キーポーズは poses.py。中割りはキー同士を補間して作る（脚は足首の位置を補間してから IK で膝を解くので、
-  足が地面を滑ったり膝が逆に曲がったりしない）。全コマに関節の可動域チェックをかける。
-・ドット絵らしく、1枚の絵を 2〜4 フレーム表示する（=約 8〜15 コマ/秒）。
-・速い動きのコマには残像（直前の絵の緋色のシルエット）を付ける。
-・当たった瞬間は白い発光1フレーム、決めはヒットストップ（4フレーム停止＋画面の揺れ）。
+■ 動きの作り方
+・キーポーズ（poses.py）を「時刻」に置き、その間を毎フレーム補間する（60fps で全フレーム絵が動く）。
+・区間ごとに緩急（イージング）を付ける：溜めはゆっくり減速して止まり、斬撃は数フレームで加速して振り抜く。
+・脚は 1 本ずつ扱う。地面に着いている足は位置で補間して IK で膝を解く（足が滑らない・膝が逆に曲がらない）。
+  空中の脚は「太ももの角度＋膝の曲げ角」で補間する。前腕・扇も肘・手首の曲げ角で補間する。
+・全フレームに関節の可動域チェックをかけ、外れたら止める。
+・髪と尻尾は腰の動きに引っぱられるバネで動かす（遅れて流れ、行き過ぎて戻る）。
+・扇が速く動いたフレームには、扇が通った面を緋色の帯で塗る（参考動画の「武器の軌跡」）。
+・縮地・跳躍・回転など体ごと速く動いたフレームには、数フレーム前の絵を緋色のシルエットで重ねる（体の残像）。
+・当たった瞬間は白い発光と光のにじみ、ヒットストップ（時間を止める）、画面の揺れ。
+・カメラはキャラの少し前を見て追い、跳べば上へ、当たるたびに少し寄る。
 """
 import math
 import os
@@ -18,158 +24,220 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import poses
 import rig
 import rig_fb
 import rig_q
+import stage
 from poses import K, STAND, STAND_END, END_X, resolve, check, norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-import stage
-FPS = 30
-GROUND = stage.GROUND  # 横長の舞台（320×180 ドット → 6倍で 1920×1080）
-ORIGIN_X = 214         # 構えの立ち位置（足元中央）の x。相手は左側に立つ
+FPS = 60
+TOP = 60                    # カメラが上へ追う分の空の余白
+GROUND = stage.GROUND + TOP  # 舞台（余白込み）での地面の y
+ORIGIN_X = 214              # 構えの立ち位置（足元中央）の x。相手は左側に立つ
+DURATION = 5.50
 
-ANGLES = ("f_up", "f_low", "b_up", "b_low", "f_thigh", "f_shin", "b_thigh", "b_shin", "fan_ang")
-LINEAR = ("lean", "tail", "hair", "fan_spread", "head_dy")
+
+# ------------------------------------------------------------------ イージング
+def ease(kind, u):
+    if kind == "lin":
+        return u
+    if kind == "in":        # 加速して当たる（振り抜き）
+        return u ** 3
+    if kind == "in2":
+        return u * u
+    if kind == "out":       # 減速して止まる（溜め・余韻）
+        return 1 - (1 - u) ** 3
+    if kind == "out2":
+        return 1 - (1 - u) ** 2
+    return u * u * (3 - 2 * u)   # io
 
 
 # ------------------------------------------------------------------ 補間
-def P(name):
-    return K[name][1]
-
-
 def lerp(a, b, t):
-    """2つの横向きポーズの中割り。両方が地上なら足首と腰を補間して IK、どちらかが空中なら角度を補間。"""
-    ground = "f_foot" in a and "f_foot" in b and not a.get("air") and not b.get("air")
-    if not ground:
-        a, b = resolve(a), resolve(b)
+    """横向きポーズの中割り。脚は1本ずつ：両方で足が地面なら足の位置を補間、そうでなければ角度で補間。"""
+    ra, rb = resolve(a), resolve(b)
     out = dict(b if t >= 0.5 else a)
     for k in ("fan", "face"):
         out[k] = (b if t >= 0.5 else a).get(k, out.get(k))
     out["hip"] = tuple(x + (y - x) * t for x, y in zip(a["hip"], b["hip"]))
-    if ground:
-        for k in ("f_foot", "b_foot"):
-            out[k] = tuple(x + (y - x) * t for x, y in zip(a[k], b[k]))
-        for k in ("f_thigh", "f_shin", "b_thigh", "b_shin"):
-            out.pop(k, None)
-    else:
-        out.pop("f_foot", None)
-        out.pop("b_foot", None)
-        out["air"] = True
-    # 親の骨（上腕・太もも）は角度を補間し、子の骨（前腕・すね・扇）は「関節の曲げ角」を補間する。
-    # こうすると中割りでも肘・膝が逆に曲がらない（実際の関節の回り方と同じ）
     for side in "fb":
+        fk = side + "_foot"
+        out.pop(fk, None)
+        out.pop(side + "_thigh", None)
+        out.pop(side + "_shin", None)
+        if fk in a and fk in b:
+            out[fk] = tuple(x + (y - x) * t for x, y in zip(a[fk], b[fk]))
+        else:
+            th_a, th_b = ra[side + "_thigh"], rb[side + "_thigh"]
+            th = th_a + norm(th_b - th_a) * t
+            kn_a, kn_b = norm(th_a - ra[side + "_shin"]), norm(th_b - rb[side + "_shin"])
+            out[side + "_thigh"], out[side + "_shin"] = th, th - (kn_a + (kn_b - kn_a) * t)
+        # 腕：上腕は角度、前腕は肘の曲げ角で補間
         up_a, up_b = a[side + "_up"], b[side + "_up"]
         up = up_a + norm(up_b - up_a) * t
         el_a, el_b = norm(a[side + "_low"] - up_a), norm(b[side + "_low"] - up_b)
         out[side + "_up"], out[side + "_low"] = up, up + el_a + (el_b - el_a) * t
-        if not ground:
-            th_a, th_b = a[side + "_thigh"], b[side + "_thigh"]
-            th = th_a + norm(th_b - th_a) * t
-            kn_a, kn_b = norm(th_a - a[side + "_shin"]), norm(th_b - b[side + "_shin"])
-            out[side + "_thigh"], out[side + "_shin"] = th, th - (kn_a + (kn_b - kn_a) * t)
     wr_a = norm(a.get("fan_ang", 90) - a["f_low"])
     wr_b = norm(b.get("fan_ang", 90) - b["f_low"])
     out["fan_ang"] = out["f_low"] + wr_a + (wr_b - wr_a) * t
-    for k in LINEAR:
-        va, vb = a.get(k, rig.STAND.get(k, 130 if k == "fan_spread" else 0)), b.get(k, rig.STAND.get(k, 130 if k == "fan_spread" else 0))
+    for k in ("lean", "tail", "hair", "fan_spread"):
+        d = 130 if k == "fan_spread" else 0
+        va, vb = a.get(k, d), b.get(k, d)
         out[k] = va + (vb - va) * t
+    out.pop("air", None)
     return out
 
 
-# ------------------------------------------------------------------ 1枚の絵
-class Cel:
-    """アニメの1枚（1つの絵）。view: s / s_flip / q / front / back"""
-
-    def __init__(self, label, view, pose=None, hold=2, lift=0, dx=0, flash=False, shake=False, ghost=0):
-        self.label, self.view, self.pose = label, view, pose or {}
-        self.hold, self.lift, self.dx = hold, lift, dx
-        self.flash, self.shake, self.ghost = flash, shake, ghost
-
-    def image(self):
-        """(RGBA 画像, 画像内での世界原点の位置)"""
-        v = self.view
-        if v in ("s", "s_flip"):
-            p = resolve(self.pose)
-            bad = check(p)
-            if bad:
-                raise ValueError(f"{self.label}: 関節の可動域外 {bad}")
-            im = rig.draw(p)
-            if v == "s_flip":
-                # 腰の位置を軸に左右反転（回転の途中で背中を相手に向けたコマ）
-                hx = p["hip"][0]
-                im = im.transpose(Image.FLIP_LEFT_RIGHT)
-                return im, (rig.W - 1 - rig.OX - 2 * hx, rig.OY)
-            return im, (rig.OX, rig.OY)
-        if v == "q":
-            return rig_q.draw(self.pose), (rig.OX, rig.OY)
-        if v == "front":
-            return rig_fb.front(), (rig.OX, rig.OY)
-        if v == "back":
-            return rig_fb.back(), (rig.OX, rig.OY)
-        raise ValueError(v)
+def P(name, **over):
+    p = dict(K[name][1])
+    p.update(over)
+    return p
 
 
-def timeline():
-    L = lerp
-    s = lambda n: P(n)
-    cels = []
+# ------------------------------------------------------------------ タイムライン
+class Key:
+    """時刻 t のキー。view: s / s_flip / q / back / front。ease は「この前のキーからここまで」の緩急。
+    hit: 当たり（発光フレーム数, ヒットストップのフレーム数, 揺れの強さ）"""
 
-    def add(*a, **k):
-        cels.append(Cel(*a, **k))
-
-    # 1 構え（0.0〜0.7秒）呼吸：上半身が1ドット上下、尻尾と髪が遅れて揺れる
-    add("構え", "q", dict(fan="closed"), hold=6)
-    add("構え b", "q", dict(fan="closed", tail=1, hair=0.5), hold=5)
-    add("構え c", "q", dict(fan="closed", bob=1, tail=2, hair=1), hold=5)
-    add("構え d", "q", dict(fan="closed", bob=1, tail=1, hair=1), hold=5)
-    # 2 踏み込み（0.7〜0.9秒）横を向きながら沈み、扇を担ぐ。ここで一瞬止める
-    add("踏み込み・中", "s", L(STAND, s("踏み込み"), 0.5), hold=2)
-    add("踏み込み", "s", s("踏み込み"), hold=4)
-    # 3 一閃（0.9〜1.3秒）
-    add("一閃・中", "s", L(s("踏み込み"), s("一閃"), 0.45), hold=2, ghost=1)
-    add("一閃", "s", s("一閃"), hold=1, flash=True, ghost=2)
-    add("一閃", "s", s("一閃"), hold=3, ghost=2)
-    add("一閃・抜け", "s", s("一閃・抜け"), hold=6)
-    # 4 二閃（1.3〜1.7秒）
-    add("二閃・振り上げ", "s", s("二閃・振り上げ"), hold=3, ghost=1)
-    add("二閃・中", "s", L(s("二閃・振り上げ"), s("二閃"), 0.5), hold=2, ghost=1)
-    add("二閃", "s", s("二閃"), hold=1, flash=True, ghost=2)
-    add("二閃", "s", s("二閃"), hold=6, ghost=2)
-    # 5 三閃（1.7〜2.1秒）
-    add("三閃・中", "s", L(s("二閃"), s("三閃"), 0.5), hold=2, ghost=1)
-    add("三閃", "s", s("三閃"), hold=1, flash=True, ghost=2)
-    add("三閃", "s", s("三閃"), hold=3, ghost=2)
-    add("三閃・余韻", "s", L(s("三閃"), s("舞・溜め"), 0.15), hold=6)
-    # 6 舞（2.1〜3.0秒）沈んで跳び、空中で1回転（左向き→背中→右向き→正面→左向き）
-    add("舞・溜め", "s", s("舞・溜め"), hold=4)
-    add("舞・離陸", "s", L(s("舞・溜め"), s("舞・回転"), 0.5), hold=3, lift=5, ghost=1)
-    add("舞・回転 背", "back", hold=4, lift=13, dx=-9, ghost=2)
-    add("舞・回転 右", "s_flip", s("舞・回転"), hold=4, lift=19, ghost=2)
-    add("舞・回転 正面", "front", hold=4, lift=22, dx=-9, ghost=2)
-    add("舞", "s", s("舞"), hold=8, lift=24, ghost=1)
-    # 7 決め（3.0〜3.6秒）空中から振り下ろす。当たった瞬間に発光＋ヒットストップ
-    add("決め・中", "s", L(s("舞"), s("決め"), 0.5), hold=2, lift=22, ghost=1)
-    add("決め", "s", s("決め"), hold=1, lift=18, flash=True, ghost=2)
-    add("決め・停止", "s", s("決め"), hold=4, lift=18, shake=True)
-    add("決め", "s", s("決め"), hold=7, lift=18)
-    add("落下 1", "s", L(s("決め"), s("着地"), 0.35), hold=2, lift=11, ghost=1)
-    add("落下 2", "s", L(s("決め"), s("着地"), 0.7), hold=2, lift=4, ghost=2)
-    # 8 着地（3.6〜4.0秒）膝と股関節で衝撃を吸収
-    add("着地", "s", s("着地"), hold=4, shake=True)
-    add("着地・戻り 1", "s", L(s("着地"), STAND_END, 0.12), hold=4)
-    add("着地・戻り 2", "s", L(s("着地"), STAND_END, 0.25), hold=4)
-    # 9 残心（4.0〜5.5秒）立ち上がって斜め前に戻り、扇をパチンと閉じて静止
-    add("残心・中", "s", L(s("着地"), STAND_END, 0.6), hold=4)
-    add("残心", "q", dict(fan="closed", face="closed"), hold=20, dx=END_X)
-    add("残心 b", "q", dict(fan="closed", face="closed", tail=1, hair=0.5), hold=21, dx=END_X)
-    return cels
+    def __init__(self, t, view, pose=None, ease="io", hit=None, label="", hip=None):
+        self.t, self.view, self.pose, self.ease = t, view, pose or {}, ease
+        self.hit, self.label = hit, label
+        self.hip = hip      # q/back/front の置き場所（世界座標の腰。None なら原点）
 
 
-# ------------------------------------------------------------------ 書き出し
-GHOST = [(255, 128, 112, 190), (240, 64, 84, 110)]     # 新しい残像 → 古い残像（明るい緋 → 濃い緋）
-SHAKE = [(2, -1), (-2, 1), (1, 1), (-1, 0)]
+def keys():
+    k = []
+    add = lambda *a, **kw: k.append(Key(*a, **kw))
+    # 1 構え：呼吸
+    add(0.00, "q", dict(fan="closed"), label="構え")
+    # 2 踏み込み：横を向き、減速しながら沈んで担ぐ → 一瞬止める
+    add(0.60, "s", lerp(STAND, P("踏み込み"), 0.35), label="踏み込み")
+    add(0.78, "s", P("踏み込み", hip=(3.5, -20.5), lean=-9), ease="out")   # 行き過ぎ（深く沈む）
+    add(0.86, "s", P("踏み込み"), ease="io")
+    # 3 一閃：4フレームで振り抜く
+    add(0.93, "s", P("一閃"), ease="in", hit=(2, 3, 1), label="一閃")
+    add(1.08, "s", P("一閃・抜け"), ease="out")
+    # 4 二閃
+    add(1.20, "s", P("二閃・振り上げ"), ease="io", label="二閃")
+    add(1.27, "s", P("二閃"), ease="in", hit=(2, 3, 1))
+    add(1.40, "s", P("二閃", hip=(-6, -18.5), lean=22), ease="out")
+    # 5 三閃：沈んだ所から伸び上がって斬り上げ
+    add(1.50, "s", P("三閃"), ease="in", hit=(2, 3, 1), label="三閃")
+    add(1.68, "s", P("三閃", lean=-11, f_up=232, f_low=246, fan_ang=250), ease="out")
+    # 6 舞：深く沈む → 前の膝から跳ぶ → 空中で1回転 → 扇を全開
+    add(1.86, "s", P("舞・溜め"), ease="out2", label="舞")
+    add(1.94, "s", P("舞・溜め", hip=(-8, -16)), ease="io")
+    add(2.00, "s", P("離陸1"), ease="in2")
+    add(2.08, "s", P("離陸2"), ease="out2")
+    add(2.16, "back", hip=(-13.5, -40))
+    add(2.23, "s_flip", P("舞・回転"))
+    add(2.30, "front", hip=(-14, -48))
+    add(2.37, "s", P("舞", hip=(-14, -49)), ease="out")
+    add(2.70, "s", P("舞", hip=(-14.5, -51), tail=6, hair=6), ease="io")    # 浮遊（超能力で少し滞空）
+    # 7 決め：体ごと振り下ろす。大きいヒットストップ
+    add(2.80, "s", P("決め"), ease="in", hit=(3, 10, 2), label="決め")
+    add(2.96, "s", P("決め", hip=(-16.5, -38), lean=27), ease="out2")
+    # 8 着地：前足から着き、後ろ足が遅れて着いて沈む
+    add(3.10, "s", P("接地"), ease="in2", hit=(0, 2, 2), label="着地")
+    add(3.18, "s", P("着地"), ease="out")
+    add(3.26, "s", P("着地", hip=(-16, -14.8)), ease="out")
+    add(3.55, "s", lerp(P("着地"), STAND_END, 0.3), ease="io")
+    # 9 残心：立ち上がって斜め前へ、扇をパチンと閉じる
+    add(3.80, "s", lerp(P("着地"), STAND_END, 0.85), ease="io", label="残心")
+    add(3.88, "q", dict(fan="closed", face="closed"), hip=(END_X, 0))
+    add(DURATION, "q", dict(fan="closed", face="closed"), hip=(END_X, 0))
+    # 縮地：踏み込みの溜めから一閃までの 4 フレームで、体ごと DASH ドット相手へ詰める（超能力の踏み込み）
+    for key in k:
+        if key.t >= 0.93 - 1e-9:
+            key.pose = shift(key.pose, DASH)
+            if key.hip is not None:
+                key.hip = (key.hip[0] + DASH, key.hip[1])
+    return k
+
+
+DASH = -18
+
+
+def shift(p, dx):
+    p = dict(p)
+    for k in ("hip", "f_foot", "b_foot"):
+        if k in p:
+            p[k] = (p[k][0] + dx, p[k][1])
+    return p
+
+
+def sample(ks, t):
+    """時刻 t の (view, pose, 置き場所)"""
+    i = max(j for j in range(len(ks)) if ks[j].t <= t + 1e-9)
+    a = ks[i]
+    b = ks[i + 1] if i + 1 < len(ks) else None
+    if a.view == "s" and b is not None and b.view == "s":
+        u = (t - a.t) / (b.t - a.t)
+        return "s", lerp(a.pose, b.pose, ease(b.ease, u)), None
+    if a.view == "q":
+        # 呼吸：0.6秒周期で上半身が1ドット上下
+        p = dict(a.pose)
+        p["bob"] = 1 if math.sin((t - a.t) / 0.6 * 2 * math.pi) > 0.3 else 0
+        return "q", p, a.hip or (0, 0)
+    return a.view, a.pose, a.hip or (0, 0)
+
+
+# ------------------------------------------------------------------ 描画
+def fan_points(p):
+    """前の手首と扇の先（世界座標）。扇の軌跡の帯と、速さの判定に使う"""
+    lean = p.get("lean", 0)
+    hx, hy = p["hip"]
+    up = math.radians(-90 - lean)
+    sx = hx + math.cos(up) * 11.5 - math.cos(up + math.pi / 2) * 0.5
+    sy = hy + math.sin(up) * 11.5 - math.sin(up + math.pi / 2) * 0.5
+    ex, ey = sx + math.cos(math.radians(p["f_up"])) * 6.5, sy + math.sin(math.radians(p["f_up"])) * 6.5
+    wx, wy = ex + math.cos(math.radians(p["f_low"])) * 7.6, ey + math.sin(math.radians(p["f_low"])) * 7.6
+    a = math.radians(p.get("fan_ang", 90))
+    r = 10.5 if p.get("fan") == "open" else 7
+    return (wx + math.cos(a) * 2.5, wy + math.sin(a) * 2.5), (wx + math.cos(a) * r, wy + math.sin(a) * r)
+
+
+def draw_cel(view, pose, hip):
+    """(画像, 世界原点が画像内のどこか, 解いたポーズ)"""
+    if view in ("s", "s_flip"):
+        r = resolve(pose)
+        bad = check(r)
+        if bad:
+            raise ValueError(f"関節の可動域外 {bad}")
+        # 描くときは腰が画像の中央に来るよう、x を腰基準に直す（大きく移動しても絵が切れない）
+        dx = round(r["hip"][0])
+        im = rig.draw(shift(r, -dx))
+        if view == "s":
+            return im, (rig.OX - dx, rig.OY), r
+        hx = r["hip"][0] - dx   # 腰を軸に左右反転（回転の途中で背中を相手に向けたコマ）
+        return im.transpose(Image.FLIP_LEFT_RIGHT), (rig.W - 1 - rig.OX - 2 * hx - dx, rig.OY), None
+    hx, hy = hip
+    if view == "q":
+        return rig_q.draw(pose), (rig.OX - hx, rig.OY - hy), None
+    # 正面・背面は腰が y=-24.5 の立ち姿なので、腰の位置に合わせてずらす
+    im = rig_fb.front() if view == "front" else rig_fb.back()
+    return im, (rig.OX - hx, rig.OY - (hy + 24.5)), None
+
+
+class Spring:
+    def __init__(self, k, c, x=0.0):
+        self.k, self.c, self.x, self.v = k, c, x, 0.0
+
+    def step(self, target):
+        self.v += (target - self.x) * self.k
+        self.v *= 1 - self.c
+        self.x += self.v
+        return self.x
+
+
+GHOST = [(255, 150, 130, 170), (250, 96, 96, 115), (230, 52, 72, 70)]   # 体の残像：新しい → 古い
+SHAKE = [(2, -1), (-2, 1), (1, 1), (-1, -1), (1, 0), (-1, 0)]
+TRAIL_LEN = 7      # 扇の軌跡：何フレーム前まで帯にするか
+TRAIL_FAST = 1.6   # 扇の先がこれ以上（ドット/フレーム）動いているときだけ帯を出す
+BODY_FAST = 2.0    # 腰がこれ以上（ドット/フレーム）動いたら（縮地・跳躍）体の残像
+OUT_W, OUT_H = 1920, 1080
+BASE_ZOOM = 1.45   # 参考動画と同じくらい（キャラが画面の高さの4割強）まで寄せる
 
 
 def silhouette(im, rgba):
@@ -180,96 +248,235 @@ def silhouette(im, rgba):
     return Image.fromarray(out, "RGBA")
 
 
-def place(stage, cel_img, origin, cel, color=None):
-    im, (ox, oy) = cel_img
-    if color is not None:
-        im = silhouette(im, color)
-    x = ORIGIN_X + cel.dx - ox
-    y = GROUND - cel.lift - oy
-    stage.alpha_composite(im, (int(round(x)), int(round(y))))
+def draw_trail(layer, pts, vis=1.0):
+    """扇の軌跡：手首側と先端側の道筋の間を塗る（扇が通った面＝三日月形の帯）。古いほど細く薄い"""
+    d = ImageDraw.Draw(layer)
+    n = len(pts)
+    for i in range(n - 1):
+        (w0, t0), (w1, t1) = pts[i], pts[i + 1]
+        age = (n - 2 - i) / max(1, n - 2)          # 0=最新, 1=最古
+        # 根元側を少し先端へ寄せて、古いほど細い帯にする
+        k = 0.05 + 0.55 * age
+        iw0 = (w0[0] + (t0[0] - w0[0]) * k, w0[1] + (t0[1] - w0[1]) * k)
+        iw1 = (w1[0] + (t1[0] - w1[0]) * min(1, k + 0.1), w1[1] + (t1[1] - w1[1]) * min(1, k + 0.1))
+        a = int((225 * (1 - age) + 50) * vis)
+        d.polygon([iw0, t0, t1, iw1], fill=(150, 26, 58, a))
+        # 先端側の明るい芯
+        c0 = (t0[0] + (iw0[0] - t0[0]) * 0.35, t0[1] + (iw0[1] - t0[1]) * 0.35)
+        c1 = (t1[0] + (iw1[0] - t1[0]) * 0.35, t1[1] + (iw1[1] - t1[1]) * 0.35)
+        d.polygon([c0, t0, t1, c1], fill=(236, 60, 84, a))
+        if age < 0.35:
+            d.line([t0, t1], fill=(255, 196, 200, a), width=1)
 
 
-def render_frames(cels):
-    bg = stage.background()
-    imgs = [c.image() for c in cels]
-    frames = []
-    shake_i = 0
-    for i, c in enumerate(cels):
-        for f in range(c.hold):
-            st = bg.copy()
-            # 残像：直前の絵を古い順に重ねる。出た直後の2フレームだけ濃く、その後は1段薄くする
-            if c.ghost:
-                fade = 0 if f < 2 else 1
-                for g in range(c.ghost, 0, -1):
-                    j = i - g
-                    if j < 0 or g + fade > len(GHOST):
+def bloom(size, cx, cy, r, strength):
+    """当たりの光：白〜ピンクのぼんやりした円（ドットではなくなめらかに）"""
+    W, H = size
+    yy, xx = np.mgrid[0:H, 0:W]
+    d = np.hypot(xx - cx, yy - cy) / r
+    a = np.clip(1 - d, 0, 1) ** 1.6 * strength
+    core = np.clip(1 - d * 2.2, 0, 1)
+    rgb = np.stack([np.full_like(a, 255), 236 + 19 * core, 244 + 11 * core], -1)
+    out = np.dstack([rgb, a * 255]).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+def build_frames():
+    ks = keys()
+    hits = {round(k.t * FPS): k.hit for k in ks if k.hit}
+    hair, tail = Spring(0.10, 0.18), Spring(0.06, 0.12)
+    zoom = Spring(0.12, 0.30, BASE_ZOOM)
+    bg = stage.background(TOP)
+    SW, SH = bg.size
+    frames, info = [], []
+    hist = []                 # 過去のフレーム（キャラ画像, 位置, 腰の速さ, 向き）
+    trail = []                # 扇の (手首, 先端) の舞台座標
+    trail_vis = 0.0
+    prev_hip = None
+    shake_left = flash_left = shake_amp = sh_i = 0
+    glow = None               # (x, y, 残りフレーム, 全フレーム, 大きさ)
+    camx, camy = float(ORIGIN_X - 34), float(GROUND - 52)
+    f_src = 0                 # 動きの時計（ヒットストップ中は進めない）
+    stop_left = 0
+    for f in range(int(round(DURATION * FPS))):
+        new_hit = None
+        if f_src in hits and stop_left == 0:
+            new_hit = hits.pop(f_src)
+            fl, stop, amp = new_hit
+            flash_left, stop_left, shake_left, shake_amp = fl, stop, max(stop + 4, 8), amp
+        stopped = stop_left > 0
+        t = f_src / FPS
+        view, pose, hip = sample(ks, t)
+        pose = dict(pose)
+        cur_hip = pose["hip"] if view in ("s", "s_flip") else (hip[0], hip[1] - 24.5)
+        vx = vy = 0.0
+        if prev_hip is not None and not stopped:
+            vx, vy = cur_hip[0] - prev_hip[0], cur_hip[1] - prev_hip[1]
+        prev_hip = cur_hip
+        # 髪と尻尾：腰の速さに引っぱられるバネ（左へ速く動く → 後ろへ流れる）。停止中は止める
+        if not stopped:
+            hair.step(max(-4, min(8, -vx * 3.0 + abs(vy) * 1.2)))
+            tail.step(max(-5, min(8, -vx * 3.5 + vy * 1.5)))
+        pose["hair"] = pose.get("hair", 0) * 0.5 + hair.x
+        pose["tail"] = pose.get("tail", 0) * 0.5 + tail.x
+        im, (ox, oy), r = draw_cel(view, pose, hip)
+        x, y = ORIGIN_X - ox, GROUND - oy
+        body_speed = math.hypot(vx, vy)
+        if hist and hist[-1][3] != view:
+            # 空中の回転は速い扱い。構え↔横向きの振り向きは残像を出さない
+            body_speed = 0.0 if "q" in (view, hist[-1][3]) else max(body_speed, 3)
+        if stopped and hist:
+            body_speed = hist[-1][2]
+        hist.append((im, (x, y), body_speed, view))
+
+        # 扇の軌跡
+        if r is not None:
+            w, tp = fan_points(r)
+            pt = ((ORIGIN_X + w[0], GROUND + w[1]), (ORIGIN_X + tp[0], GROUND + tp[1]))
+            if not trail or trail[-1] != pt:
+                trail.append(pt)
+        elif r is None:
+            trail.clear()
+        trail = trail[-TRAIL_LEN:]
+        tip_speed = 0.0
+        if len(trail) >= 2:
+            (_, a1), (_, a0) = trail[-1], trail[-2]
+            tip_speed = math.hypot(a1[0] - a0[0], a1[1] - a0[1])
+
+        if new_hit and trail and new_hit[0] > 0:
+            tx, ty = trail[-1][1]
+            big = new_hit[1] >= 8
+            glow = (tx, ty, 9 if big else 6, 9 if big else 6, 46 if big else 30)
+            zoom.v += 0.05 if big else 0.03
+
+        st = bg.copy()
+        # 体の残像：縮地・跳躍・回転のときだけ、4・8・12 フレーム前の絵を重ねる
+        if max(h[2] for h in hist[-6:]) > BODY_FAST:
+            for g, back in ((2, 12), (1, 8), (0, 4)):
+                if len(hist) > back:
+                    gim, gpos, _, _ = hist[-1 - back]
+                    if gpos == (x, y):
                         continue
-                    if cels[j].label.split(" ")[0] == c.label.split(" ")[0] and cels[j].view == c.view and cels[j].pose == c.pose:
-                        continue
-                    place(st, imgs[j], None, cels[j], GHOST[g - 1 + fade])
-            place(st, imgs[i], None, c, (255, 252, 244, 255) if c.flash else None)
-            if c.shake:
-                dx, dy = SHAKE[shake_i % len(SHAKE)]
-                shake_i += 1
-                st = Image.fromarray(np.roll(np.roll(np.array(st), dy, 0), dx, 1), "RGBA")
-            frames.append(st.convert("RGB"))
-    return frames
+                    st.alpha_composite(silhouette(gim, GHOST[g]), (int(round(gpos[0])), int(round(gpos[1]))))
+        # 扇の軌跡の帯（キャラの後ろ）
+        # 速いあいだは濃く、遅くなったら数フレームで消える。ヒットストップ中は止めたまま残す
+        if stopped:
+            pass
+        elif tip_speed > TRAIL_FAST:
+            trail_vis = 1.0
+        else:
+            trail_vis *= 0.6
+        recent_fast = trail_vis > 0.08
+        if recent_fast and len(trail) >= 2:
+            lay = Image.new("RGBA", st.size)
+            draw_trail(lay, trail, trail_vis)
+            st.alpha_composite(lay)
+        body = silhouette(im, (255, 252, 244, 255)) if flash_left > 0 else im
+        st.alpha_composite(body, (int(round(x)), int(round(y))))
+        # 当たりの光（なめらかなので、ここでは位置だけ覚えて拡大後に重ねる）
+
+        # カメラ：キャラの少し前（相手側）を見る。跳べば上へ追う。当たるたびに寄る
+        hip_sx, hip_sy = ORIGIN_X + cur_hip[0], GROUND + cur_hip[1]
+        lift = max(0.0, GROUND - 24.5 - hip_sy)
+        tx_, ty_ = hip_sx - 34, GROUND - 52 - lift * 0.6
+        camx += (tx_ - camx) * 0.08
+        camy += (ty_ - camy) * 0.18
+        # 跳ぶと少し引き（全身を入れる）、当たると寄る
+        z = zoom.step(BASE_ZOOM - lift * 0.008 + (0.08 if stopped else 0.0))
+        z = max(1.0, z)
+        vw, vh = stage.SW / z, stage.SH / z
+        cx = min(max(camx, vw / 2), SW - vw / 2)
+        cy = min(max(camy, vh / 2), SH - vh / 2)
+        if shake_left > 0:
+            dx, dy = SHAKE[sh_i % len(SHAKE)]
+            sh_i += 1
+            k = shake_left / 10
+            cx += dx * shake_amp * min(1, k)
+            cy += dy * shake_amp * min(1, k)
+            shake_left -= 1
+        cx = min(max(cx, vw / 2), SW - vw / 2)
+        cy = min(max(cy, vh / 2), SH - vh / 2)
+        x0, y0 = max(0.0, cx - vw / 2), max(0.0, cy - vh / 2)
+        box = (x0, y0, min(SW, x0 + vw), min(SH, y0 + vh))
+        frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
+        if glow:
+            gx, gy, left, total, rad = glow
+            s = OUT_W / vw
+            strength = 0.95 * (left / total) ** 0.7
+            frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * s, (gy - box[1]) * s, rad * s, strength))
+            glow = (gx, gy, left - 1, total, rad) if left > 1 else None
+        frames.append(frame.convert("RGB"))
+        info.append((t, view, flash_left > 0, stopped, recent_fast))
+        flash_left = max(0, flash_left - 1)
+        if stopped:
+            stop_left -= 1
+        else:
+            f_src += 1
+    return frames, info, ks
 
 
-def contact_sheet(cels, path):
-    """コマ一覧：使っている絵を順に並べ、表示フレーム数を添える（Aseprite で描き直すときの下絵用）"""
+# ------------------------------------------------------------------ 書き出し
+def strip_sheet(frames, info, path, start, end, step, cols=10, title=""):
+    """コマ送り：start〜end 秒のフレームを step 枚おきに並べる"""
     F = "/usr/share/fonts/opentype/unifont/unifont_jp.otf"
-    S, cw, chh, cols = 4, 64, 84, 8
-    rows = math.ceil(len(cels) / cols)
-    out = Image.new("RGB", (cols * cw * S, rows * (chh * S + 56) + 20), (40, 38, 48))
+    idx = [i for i in range(len(frames)) if start * FPS <= i < end * FPS][::step]
+    crop = (560, 60, 1520, 1080)        # カメラはキャラを画面の中央やや右に置くので、そこを切り出す
+    cw, ch = 288, 306
+    rows = math.ceil(len(idx) / cols)
+    out = Image.new("RGB", (cols * (cw + 6) + 6, rows * (ch + 30) + 50), (40, 38, 48))
     d = ImageDraw.Draw(out)
-    t = 0
-    for i, c in enumerate(cels):
-        im, (ox, oy) = c.image()
-        cell = Image.new("RGBA", (cw, chh), (124, 120, 134, 255))
-        ImageDraw.Draw(cell).rectangle([0, chh - 6, cw, chh], fill=(160, 156, 168, 255))
-        im = silhouette(im, (255, 252, 244, 255)) if c.flash else im
-        im = im.crop(im.getbbox())
-        # 地面からの高さは半分に縮めて表示（枠に収めるため）
-        bottom = chh - 6 - int(min(c.lift, 24) * 0.5) if c.lift else chh - 6 + (0 if c.view != "s" else 0)
-        cell.alpha_composite(im, ((cw - im.width) // 2, max(0, bottom - im.height)))
-        X, Y = (i % cols) * cw * S, (i // cols) * (chh * S + 56) + 10
-        out.paste(cell.resize((cw * S, chh * S), Image.NEAREST), (X, Y + 50))
-        d.text((X + 8, Y + 2), f"{i + 1}. {c.label}", font=ImageFont.truetype(F, 20), fill=(240, 236, 244))
-        tag = f"{t / FPS:.2f}秒〜 {c.hold}F" + ("  発光" if c.flash else "") + ("  揺れ" if c.shake else "") + (f"  残像{c.ghost}" if c.ghost else "")
-        d.text((X + 8, Y + 26), tag, font=ImageFont.truetype(F, 16), fill=(180, 174, 196))
-        t += c.hold
+    d.text((10, 10), title, font=ImageFont.truetype(F, 22), fill=(240, 236, 244))
+    for k, i in enumerate(idx):
+        X, Y = 6 + (k % cols) * (cw + 6), 46 + (k // cols) * (ch + 30)
+        out.paste(frames[i].crop(crop).resize((cw, ch), Image.BILINEAR), (X, Y + 24))
+        tag = f"{i}F {i / FPS:.2f}s" + (" 停止" if info[i][3] else "")
+        d.text((X + 2, Y + 2), tag, font=ImageFont.truetype(F, 16), fill=(180, 174, 196))
     out.save(path)
+
+
+def segments():
+    """ラベル付きキーごとの (ラベル, 開始秒, 終了秒, 発光F合計, 停止F合計)。ヒットストップ分を足した実際の時刻"""
+    ks = keys()
+    labeled = [k for k in ks if k.label]
+    stops_before = lambda t: sum(k.hit[1] for k in ks if k.hit and k.t < t - 1e-9) / FPS
+    out = []
+    for i, k in enumerate(labeled):
+        t1 = labeled[i + 1].t if i + 1 < len(labeled) else DURATION
+        inside = [x for x in ks if x.hit and k.t <= x.t < t1]
+        s0 = k.t + stops_before(k.t)
+        s1 = min(DURATION, t1 + stops_before(t1)) if i + 1 < len(labeled) else DURATION
+        out.append((k.label, s0, s1, sum(x.hit[0] for x in inside), sum(x.hit[1] for x in inside)))
+    return out
 
 
 def main():
     out = os.path.join(HERE, "out")
     os.makedirs(out, exist_ok=True)
-    cels = timeline()
-    frames = render_frames(cels)
-    print(f"{len(cels)}枚 / {len(frames)}フレーム = {len(frames) / FPS:.2f}秒")
+    frames, info, _ = build_frames()
+    print(f"{len(frames)}フレーム = {len(frames) / FPS:.2f}秒（{FPS}fps）")
 
-    # 確認用 GIF：キャラの周りを切り出して4倍
-    box = (130, 48, 250, 156)
-    g = [f.crop(box).resize(((box[2] - box[0]) * 4, (box[3] - box[1]) * 4), Image.NEAREST) for f in frames]
-    g[0].save(os.path.join(out, "shirahi_move_v1.gif"), save_all=True, append_images=g[1:],
-              duration=[33 if i % 3 else 34 for i in range(len(g))], loop=0, disposal=1)
-    # スロー（1/3速）
-    g[0].save(os.path.join(out, "shirahi_move_v1_slow.gif"), save_all=True, append_images=g[1:],
-              duration=100, loop=0, disposal=1)
-
-    # MP4（横 1920×1080、6倍ニアレスト）
     tmp = os.path.join(out, "_frames")
     os.makedirs(tmp, exist_ok=True)
     for i, f in enumerate(frames):
-        f.resize((1920, 1080), Image.NEAREST).save(os.path.join(tmp, f"{i:04d}.png"))
+        f.save(os.path.join(tmp, f"{i:04d}.png"))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(tmp, "%04d.png"),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", os.path.join(out, "shirahi_move_v1.mp4")],
-                   check=True)
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-r", str(FPS),
+                    os.path.join(out, "shirahi_move_v2.mp4")], check=True)
     for fn in os.listdir(tmp):
         os.remove(os.path.join(tmp, fn))
     os.rmdir(tmp)
-    contact_sheet(cels, os.path.join(out, "shirahi_cels_v1.png"))
+
+    # 確認用 GIF（GIF は 50fps が上限なので 1 フレームおき＝30fps 相当）とスロー（60fps の全フレームを 1/4 速）
+    g = [f.resize((640, 360), Image.BILINEAR) for f in frames]
+    half = g[::2]
+    half[0].save(os.path.join(out, "shirahi_move_v2.gif"), save_all=True, append_images=half[1:],
+                 duration=[33 if i % 3 else 34 for i in range(len(half))], loop=0)
+    g[0].save(os.path.join(out, "shirahi_move_v2_slow.gif"), save_all=True, append_images=g[1:],
+              duration=67, loop=0)
+    strip_sheet(frames, info, os.path.join(out, "shirahi_jump_v2.png"), 1.84, 3.40, 3,
+                title="跳躍〜着地のコマ送り（60fps を 3 フレームおき）：前の膝が先に上がり、着地は前足から")
+    strip_sheet(frames, info, os.path.join(out, "shirahi_slash_v2.png"), 0.58, 1.75, 3,
+                title="踏み込み〜三閃のコマ送り（60fps を 3 フレームおき）")
 
 
 if __name__ == "__main__":

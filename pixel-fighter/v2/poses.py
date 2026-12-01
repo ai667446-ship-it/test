@@ -134,35 +134,56 @@ K["舞・溜め"] = ("s", dict(
     f_up=120, f_low=230, b_up=80, b_low=150,
     fan="open", fan_ang=220, fan_spread=100, tail=2, hair=3, face="closed"))
 
+# 踏み切り①：後ろ脚はまだ地面を押している（ほぼ伸び切る）。前の膝が先に上へ振り上がり、腕も振り上げる
+K["離陸1"] = ("s", dict(
+    lean=10, hip=(-12.6, -23), b_foot=(-4, ANKLE_Y),
+    f_thigh=168, f_shin=112,
+    f_up=200, f_low=228, b_up=60, b_low=90,
+    fan="open", fan_ang=225, fan_spread=110, tail=1, hair=2, face="shout"))
+
+# 踏み切り②：体が浮く。前の膝は高く、後ろ脚は伸びたまま遅れてついてくる（両足が同時には上がらない）
+K["離陸2"] = ("s", dict(
+    lean=6, hip=(-13, -32), air=True,
+    f_thigh=188, f_shin=112, b_thigh=82, b_shin=74,
+    f_up=228, f_low=250, b_up=75, b_low=110,
+    fan="open", fan_ang=245, fan_spread=120, tail=1, hair=2, face="closed"))
+
 # 空中：膝を抱え込み、扇を頭上に掲げて全開（ここから回転を止めて振り下ろしへ）
 K["舞"] = ("s", dict(
-    lean=4, hip=(-10, -24), air=True,
+    lean=4, hip=(-14, -50), air=True,
     f_thigh=175, f_shin=100, b_thigh=125, b_shin=75,
     f_up=262, f_low=275, b_up=120, b_low=170,
     fan="open", fan_ang=270, fan_spread=160, tail=5, hair=5, face="closed"))
 
 # 決め：空中から体ごと振り下ろす。前脚は着地に向けて伸ばし、後ろ脚は畳んだまま
 K["決め"] = ("s", dict(
-    lean=24, hip=(-12, -24), air=True,
+    lean=24, hip=(-16, -42), air=True,
     f_thigh=135, f_shin=105, b_thigh=70, b_shin=20,
     f_up=125, f_low=140, b_up=40, b_low=70,
     fan="open", fan_ang=115, tail=6, hair=6, face="shout"))
 
+# 接地：前足が先に地面に着く。後ろ脚はまだ空中で畳んだまま
+K["接地"] = ("s", dict(
+    lean=20, hip=(-18, -21), f_foot=(-24, ANKLE_Y),
+    b_thigh=105, b_shin=35,
+    f_up=130, f_low=146, b_up=50, b_low=80,
+    fan="open", fan_ang=122, tail=6, hair=6, face="shout"))
+
 # 着地：衝撃を膝と股関節で吸収して低い姿勢。後ろ脚は膝を深く曲げて踏ん張る
 K["着地"] = ("s", dict(
-    lean=18, hip=(-11, -15.5), f_foot=(-19, ANKLE_Y), b_foot=(-1, ANKLE_Y),
+    lean=18, hip=(-16, -15.5), f_foot=(-24, ANKLE_Y), b_foot=(-6, ANKLE_Y),
     f_up=135, f_low=150, b_up=60, b_low=95,
     fan="open", fan_ang=130, tail=3, hair=4, face="normal"))
 
 # 空中で回る途中（横向きの1枚。左右反転して「背中を相手に向けた」コマに使う）
 K["舞・回転"] = ("s", dict(
-    lean=0, hip=(-9, -24), air=True,
+    lean=0, hip=(-13.5, -44), air=True,
     f_thigh=120, f_shin=95, b_thigh=95, b_shin=80,
     f_up=110, f_low=225, b_up=95, b_low=200,
     fan="open", fan_ang=230, fan_spread=90, tail=4, hair=4, face="closed"))
 
 # 残心の直前に通る横向きの立ち姿（着地した位置）
-STAND_END = dict(STAND, hip=(-10, -24.5), f_foot=(-13, ANKLE_Y), b_foot=(-7, ANKLE_Y),
+STAND_END = dict(STAND, hip=(-15, -24.5), f_foot=(-18, ANKLE_Y), b_foot=(-12, ANKLE_Y),
                  fan="open", fan_ang=120, face="closed")
 
 K["残心"] = ("q", dict(fan="closed", face="closed"))
@@ -171,7 +192,7 @@ K["残心"] = ("q", dict(fan="closed", face="closed"))
 ORDER = ["構え", "踏み込み", "一閃", "二閃", "三閃", "舞", "決め", "着地", "残心"]
 
 # 残心での立ち位置（q は自分の足の位置が固定なので、x だけずらして置く）
-END_X = -10
+END_X = -15
 
 
 if __name__ == "__main__":

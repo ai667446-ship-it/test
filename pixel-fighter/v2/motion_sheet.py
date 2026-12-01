@@ -28,12 +28,12 @@ ACC = (255, 140, 120)
 SEGS = [
     ("構え", "構え", "構え", 0, "立ち。呼吸で上半身が1ドット上下、尻尾と髪が遅れて揺れる"),
     ("踏み込み", "踏み込み（予備動作）", "踏み込み・中", 0, "横を向きながら腰を落とし、扇を頭の後ろへ担ぐ。一瞬止める"),
-    ("一閃", "一閃（横薙ぎ）", "一閃・中", 0, "大きく踏み出して横薙ぎ。当たる瞬間に白い発光＋残像"),
+    ("一閃", "一閃（横薙ぎ）", "一閃・中", 0, "縮地（4Fで18ドット詰める）から横薙ぎ。当たる瞬間に白い発光と光のにじみ"),
     ("二閃", "二閃（返し）", "二閃・振り上げ", 0, "肘から扇を振り上げ、腰を沈めて斬り下ろす"),
     ("三閃", "三閃（打ち上げ）", "三閃・中", 0, "前脚で地面を押して伸び上がり、斬り上げる"),
-    ("舞", "舞（空中で回る）", "舞・溜め", 24, "沈んで跳び、腕を引き寄せて1回転→扇を頭上で全開"),
-    ("決め", "決め：緋扇・九尾焔", "決め・中", 18, "空中から体ごと振り下ろす。発光＋ヒットストップ4F"),
-    ("着地", "着地", "着地", 0, "膝と股関節で衝撃を吸収して低い姿勢。画面の揺れ"),
+    ("舞", "舞（空中で回る）", "舞・溜め", 0, "深く沈み、前の膝から跳ぶ（後ろ脚は遅れて畳む）。腕を引き寄せて1回転→扇を全開"),
+    ("決め", "決め：緋扇・九尾焔", "決め・中", 0, "空中から体ごと振り下ろす。発光＋ヒットストップ10F（1/6秒）"),
+    ("着地", "着地", "着地", 0, "前足から着き、後ろ足が遅れて着く。膝と股関節で衝撃を吸収。画面の揺れ"),
     ("残心", "残心（扇を閉じる）", "残心・中", 0, "立ち上がり斜め前へ。扇をパチンと閉じて静止→ループ"),
 ]
 
@@ -43,34 +43,15 @@ def font(sz):
 
 
 def seg_times():
-    cels = anim.timeline()
-    starts, t = {}, 0
-    for c in cels:
-        starts.setdefault(c.label, t)
-        t += c.hold
-    out = []
-    for i, s in enumerate(SEGS):
-        t0 = starts[s[2]]
-        t1 = starts[SEGS[i + 1][2]] if i + 1 < len(SEGS) else t
-        out.append((t0 / anim.FPS, t1 / anim.FPS))
-    # 区間ごとの絵の枚数
-    counts = []
-    acc = 0
-    for c in cels:
-        c.t0 = acc
-        acc += c.hold
-    for t0, t1 in out:
-        cs = [c for c in cels if t0 * anim.FPS <= c.t0 < t1 * anim.FPS]
-        n = len({(c.view, repr(c.pose), c.lift) for c in cs if not c.flash})
-        extra = []
-        if any(c.flash for c in cs):
-            extra.append("発光1")
-        if any(c.shake and "停止" in c.label for c in cs):
-            extra.append("停止4")
-        if any(c.ghost for c in cs):
-            extra.append("残像")
-        counts.append(f"{n}枚" + ("＋" + "＋".join(extra) if extra else ""))
-    return out, counts
+    segs = {lab: (s0, s1, fl, st) for lab, s0, s1, fl, st in anim.segments()}
+    times, counts = [], []
+    for key, *_ in SEGS:
+        s0, s1, fl, st = segs[key]
+        times.append((s0, s1))
+        n = round((s1 - s0) * anim.FPS)
+        extra = (f"＋発光{fl}F" if fl else "") + (f"＋停止{st}F" if st else "")
+        counts.append(f"{n}F" + extra)
+    return times, counts
 
 
 def key_image(key):
@@ -92,8 +73,8 @@ def build(path):
     W, H = 1720, 1310
     out = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(out)
-    d.text((48, 26), "白緋（シラヒ）  動きの設定  v2", font=font(48), fill=TXT)
-    d.text((50, 86), "武器：緋扇（ひおうぎ）／ 1話 5.5秒・最後に静止してループ ／ 横長 16:9（320×180ドット→1920×1080）",
+    d.text((48, 26), "白緋（シラヒ）  動きの設定  v3", font=font(48), fill=TXT)
+    d.text((50, 86), "武器：緋扇（ひおうぎ）／ 1話 5.5秒・60fps・最後に静止してループ ／ 横長 16:9（320×180ドット→1920×1080）",
            font=font(24), fill=SUB)
 
     times, counts = seg_times()
@@ -122,7 +103,9 @@ def build(path):
         ly = (ch - 62 - floor_h) - (rig.OY + lift) * S
         layer.alpha_composite(big, (lx, ly)) if lx >= 0 and ly >= 0 else layer.paste(big, (lx, ly), big)
         out.paste(layer, (x, y + 62), layer)
-        if lift:
+        hy = poses.K[key][1].get("hip", (0, -24.5))[1] if poses.K[key][0] == "s" else -24.5
+        if -hy - 24.5 > 3:
+            lift = round(-hy - 24.5)
             d.text((x + cw - 130, y + ch - floor_h + 4), f"高さ {lift}ドット", font=font(16), fill=(90, 86, 100))
 
     # 扇
@@ -139,7 +122,7 @@ def build(path):
 
     # タイミング表
     ty = py0 + 2 * (ch + 16) + 8
-    d.text((48, ty), "タイミング表（30fps。1枚を2〜4フレーム表示＝約8〜15コマ/秒。anim.py のコマ割りから自動で計算）",
+    d.text((48, ty), "タイミング表（60fps・全フレームで絵が動く。ヒットストップ込みの実際の時刻。anim.py から自動で計算）",
            font=font(22), fill=TXT)
     for i, (key, title, _, _, txt) in enumerate(SEGS):
         yy = ty + 36 + i * 28
@@ -153,7 +136,7 @@ def build(path):
     notes = [
         "関節：膝・肘は曲がる向きと角度を制限（膝0〜150°／肘0〜150°／肩は真上まで・後ろ60°／股関節 前125°・後ろ35°）。全コマを自動で検査",
         "脚：地面に着いた足は位置で指定し、膝は逆運動学で解く（足が滑らない・膝が逆に曲がらない）。中割りは関節の曲げ角で補間",
-        "残像：速い動きのコマで直前の1〜2枚を緋色のシルエットで残す（新しい方が明るい）。滞空は超能力として長めに取る",
+        "残像（参考動画を解析して決定）：扇が通った面を緋色の帯で塗る。縮地・跳躍・回転では体の残像も重ねる。当たりは発光＋光のにじみ＋カメラの寄り",
     ]
     for k, n in enumerate(notes):
         d.text((50, ny + k * 26), n, font=font(17), fill=SUB)
@@ -161,4 +144,4 @@ def build(path):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else "shirahi_motion_v2.png")
+    build(sys.argv[1] if len(sys.argv) > 1 else "shirahi_motion_v3.png")
