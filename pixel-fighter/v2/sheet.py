@@ -34,7 +34,7 @@ def build(path):
     W, H = 1600, 1180
     out = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(out)
-    d.text((48, 32), "白緋（シラヒ）  キャラクター設定  v4", font=font(48), fill=TXT)
+    d.text((48, 32), "白緋（シラヒ）  キャラクター設定  v5", font=font(48), fill=TXT)
     d.text((50, 92), "白狐の巫女 ／ 主人公（毎回登場）／ 身長54ドット（耳まで）・約5頭身 ／ 輪郭線なし・各色2トーン", font=font(24), fill=SUB)
 
     # 三面図
@@ -52,7 +52,7 @@ def build(path):
     fx0, fy0 = 1080, 150
     d.rectangle([fx0, fy0, fx0 + 472, fy0 + 330], fill=PANEL)
     d.text((fx0 + 16, fy0 + 12), "顔（正面・斜め前）", font=font(28), fill=TXT)
-    fhead = front.crop((0, 0, 17, 17))
+    fhead = front.crop((0, 0, 17, 17))  # 正面の頭（左端から）
     shead = quarter.crop((0, 0, 16, 17))
     for i, hd in enumerate((fhead, shead)):
         b = hd.resize((hd.width * 12, hd.height * 12), Image.NEAREST)
@@ -86,6 +86,7 @@ def build(path):
 
     # 設定メモ
     notes = [
+        "■ v5：正面の頭を肩幅より小さく（頭17→13ドット幅、目の間5→3ドット、目は1ドット幅）",
         "■ v4 で直したところ",
         "  ・「斜め前（3/4）」を追加：開幕の立ち姿＝バトルの基本姿勢",
         "     体は相手（左）へ向けつつ胸と両肩を見せ、顔も斜め。足は肩幅で膝を軽く曲げる",

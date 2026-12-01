@@ -79,7 +79,7 @@ def front():
     c.paint(c.ellipse(10.4, -36.5, 0.6, 1.2) & tail, "O", on=tid)
     # 後ろ髪（両肩の後ろ）
     for side in (-1, 1):
-        c.add(c.poly([(side * 3, -46), (side * 6.5, -42), (side * 6.8, -30), (side * 5.6, -28.5), (side * 3.5, -33), (side * 3, -38)]), "H", "h", shade=(1 if side > 0 else 0, 0))
+        c.add(c.poly([(side * 3, -45), (side * 5.6, -41), (side * 6.2, -30), (side * 5.2, -28.5), (side * 3.5, -33), (side * 3, -38)]), "H", "h", shade=(1 if side > 0 else 0, 0))
     _body(c)
     c.add(c.limb((0, -37.5), (0, -38.5), 1.1, 1.1), "S", "s", shade=None)
     _stamp(c, heads.FRONT, heads.FRONT_ANCHOR, (0, -39.4))
@@ -90,7 +90,7 @@ def back():
     c = Flat(W, H, OX, OY, PAL)
     _body(c, back=True)
     # 長い後ろ髪（腰まで）
-    c.add(c.poly([(-5.5, -44), (5.5, -44), (6.4, -34), (5.6, -27.5), (3, -26.5), (0, -27.6), (-3, -26.5), (-5.6, -27.5), (-6.4, -34)]), "H", "h", shade=(1, 0))
+    c.add(c.poly([(-5.2, -44), (5.2, -44), (5.8, -34), (5.2, -27.5), (2.8, -26.5), (0, -27.6), (-2.8, -26.5), (-5.2, -27.5), (-5.8, -34)]), "H", "h", shade=(1, 0))
     _stamp(c, heads.BACK, heads.BACK_ANCHOR, (0, -39.4))
     hm = c.poly([(-5.5, -40), (5.5, -40), (6, -30), (-6, -30)])
     for x in (-2.5, 0.5, 3):

@@ -81,7 +81,7 @@ def draw(pose=None):
     c.dot(tp[4][0] - 0.5, tp[4][1] - 3, "R")
 
     # ======== 後ろ髪
-    hb = [(head[0] - 1, head[1] - 5), (head[0] + 5, head[1] - 3), (head[0] + 6, head[1] + 3),
+    hb = [(head[0] - 1, head[1] - 5), (head[0] + 3, head[1] - 3), (head[0] + 3.5, head[1] + 3),
           (shoulder[0] + 5 + hs * 0.4, shoulder[1] + 4), (waist[0] + 5 + hs, waist[1] + 1),
           (waist[0] + 3 + hs, waist[1] + 3), (waist[0] + 1 + hs * 0.8, waist[1] + 1),
           (chest[0] + 1, chest[1]), (neck[0] + 1, neck[1])]

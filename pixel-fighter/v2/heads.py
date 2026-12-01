@@ -7,126 +7,126 @@ ANCHOR = 首の付け根に合わせる点（グリッド内座標）
 # 横（左向き・やや斜め）
 SIDE = {
     "normal": """
-...H......H....
-..HRH....HRh...
-..HRHh..HRRh...
-.HHHHHHHHHHhh..
-HHHHHHHRHHHHhh.
-HHHHHHHHHHHHhhh
-HSHHSHHHHHHHhhh
-HSSSSSSSHHHHhhh
-SkSSSkkSHHHHhhh
-SaSSSkaRHHHhhhh
-SSSSSSSrHHHhhhh
-.SSSSSSSHHhhhh.
-..sSSSSHHHhhh..
-....sSSHHhhh...
+...H......H..
+..HRH....HR..
+..HRHh..HRR..
+.HHHHHHHHHH..
+HHHHHHHRHHHh.
+HHHHHHHHHHHhh
+HSHHSHHHHHHhh
+HSSSSSSSHHHhh
+SkSSSkkSHHHhh
+SaSSSkaRHHHhh
+SSSSSSSrHHHhh
+.SSSSSSSHHhh.
+..sSSSSHHHh..
+....sSSHHhh..
 """,
     "closed": """
-...H......H....
-..HRH....HRh...
-..HRHh..HRRh...
-.HHHHHHHHHHhh..
-HHHHHHHRHHHHhh.
-HHHHHHHHHHHHhhh
-HSHHSHHHHHHHhhh
-HSSSSSSSHHHHhhh
-SSSSSSSSHHHHhhh
-SkSSSkkRHHHhhhh
-SSSSSSSrHHHhhhh
-.SSSSSSSHHhhhh.
-..sSSSSHHHhhh..
-....sSSHHhhh...
+...H......H..
+..HRH....HR..
+..HRHh..HRR..
+.HHHHHHHHHH..
+HHHHHHHRHHHh.
+HHHHHHHHHHHhh
+HSHHSHHHHHHhh
+HSSSSSSSHHHhh
+SSSSSSSSHHHhh
+SkSSSkkRHHHhh
+SSSSSSSrHHHhh
+.SSSSSSSHHhh.
+..sSSSSHHHh..
+....sSSHHhh..
 """,
     "shout": """
-...H......H....
-..HRH....HRh...
-..HRHh..HRRh...
-.HHHHHHHHHHhh..
-HHHHHHHRHHHHhh.
-HHHHHHHHHHHHhhh
-HSHHSHHHHHHHhhh
-HSSSSSSSHHHHhhh
-kSSSSkkSHHHHhhh
-SaSSSaaRHHHhhhh
-SSSSSSSrHHHhhhh
-.SrrSSSSHHhhhh.
-..sSSSSHHHhhh..
-....sSSHHhhh...
+...H......H..
+..HRH....HR..
+..HRHh..HRR..
+.HHHHHHHHHH..
+HHHHHHHRHHHh.
+HHHHHHHHHHHhh
+HSHHSHHHHHHhh
+HSSSSSSSHHHhh
+kSSSSkkSHHHhh
+SaSSSaaRHHHhh
+SSSSSSSrHHHhh
+.SrrSSSSHHhh.
+..sSSSSHHHh..
+....sSSHHhh..
 """,
 }
 SIDE_ANCHOR = (6, 13)
 
 FRONT = """
-...H.........H...
-..HRH.......HRH..
-..HRHh.....hHRH..
-.HHHHHHHHHHHHHHh.
-HHHHHHHHRHHHHHHhh
-HHHHHHHHHHHHHHHhh
-HHHSHHSHHSHHSHHhh
-HHHHSSSSSSSSHHHhh
-HHHkkSSSSSkkHHHhh
-HHHkaSSSSSakHHHhh
-HHHRSSSSSSSRHHhhh
-HhHHSSSSSSSHHHhhh
-HhHHHSSSSSHHHhhh.
-HhhH..SSS..Hhhh..
+..H.......H..
+.HRH.....HRH.
+.HRHh...hHRh.
+HHHHHHHHHHHHh
+HHHHHHRHHHHHh
+HHHHHHHHHHHHh
+HHHSHHSHHSHHh
+HHHSSSSSSSHHh
+HHHkSSSSSkHHh
+HHRaSSSSSaRHh
+HHHSSSSSSSHHh
+HhHHSSSSSHHhh
+HhHHHSSSHHHhh
+.hH...S...Hh.
 """
-FRONT_ANCHOR = (8, 13)
+FRONT_ANCHOR = (6, 13)
 
 BACK = """
-...H.........H...
-..HRH.......HRH..
-..hRHh.....hHRh..
-.HHHHHHHHHHHHHHh.
-HHHHHHHHHHHHHHHhh
-HHHHHHHHHHHHHHHhh
-HHHHHHHHHHHHHHHhh
-HHHHHHHhHHHHHHHhh
-HHHHHHHhHHHHHHhhh
-HHHHHHhHhHHHHHhhh
-HHHHHHhHhHHHHHhhh
-HhHHHHhHhHHHHhhhh
-HhHHHhHHHhHHHhhhh
-HhhHHhHHHhHHhhhh.
+..H.......H..
+.HRH.....HRH.
+.hRHh...hHRh.
+HHHHHHHHHHHHh
+HHHHHHHHHHHHh
+HHHHHHHHHHHHh
+HHHHHHhHHHHHh
+HHHHHHhHHHHhh
+HHHHHhHhHHHhh
+HHHHHhHhHHHhh
+HhHHHhHhHHHhh
+HhHHhHHHhHhhh
+HhHHhHHHhHhhh
+.hHHhHHHhHhh.
 """
-BACK_ANCHOR = (8, 13)
+BACK_ANCHOR = (6, 13)
 
 
 # 斜め前（3/4・左向き）— 開幕の立ち姿用。顔の肌は6ドット幅
 QUARTER = {
     "normal": """
-...H......H....
-..HRH....HRh...
-..HRHh..HRRh...
-.HHHHHHHHHHhh..
-HHHHHRHHHHHHhh.
-HHHHHHHHHHHHhhh
-HSHHSHHHHHHHhhh
-HSSSSSHHHHHHhhh
-HkSSkkSHHHHhhhh
-HSSSkaRHHHHhhhh
-HSSSSSrHHHhhhh.
-.SSSSSSHHhhhh..
-..sSSSHHhhhh...
-...sSSHhhh.....
+...H......H..
+..HRH....HR..
+..HRHh..HRR..
+.HHHHHHHHHH..
+HHHHHRHHHHHh.
+HHHHHHHHHHHhh
+HSHHSHHHHHHhh
+HSSSSSHHHHHhh
+HkSSkkSHHHHhh
+HSSSkaRHHHHhh
+HSSSSSrHHHhh.
+.SSSSSSHHhh..
+..sSSSHHhhh..
+...sSSHhhh...
 """,
     "closed": """
-...H......H....
-..HRH....HRh...
-..HRHh..HRRh...
-.HHHHHHHHHHhh..
-HHHHHRHHHHHHhh.
-HHHHHHHHHHHHhhh
-HSHHSHHHHHHHhhh
-HSSSSSHHHHHHhhh
-HSSSSSSHHHHhhhh
-HkSSkkRHHHHhhhh
-HSSSSSrHHHhhhh.
-.SSSSSSHHhhhh..
-..sSSSHHhhhh...
-...sSSHhhh.....
+...H......H..
+..HRH....HR..
+..HRHh..HRR..
+.HHHHHHHHHH..
+HHHHHRHHHHHh.
+HHHHHHHHHHHhh
+HSHHSHHHHHHhh
+HSSSSSHHHHHhh
+HSSSSSSHHHHhh
+HkSSkkRHHHHhh
+HSSSSSrHHHhh.
+.SSSSSSHHhh..
+..sSSSHHhhh..
+...sSSHhhh...
 """,
 }
 QUARTER_ANCHOR = (4, 13)
