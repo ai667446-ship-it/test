@@ -85,6 +85,9 @@ def draw(pose=None):
     sid2 = c.add(sl2, "W", "w", shade=(1, 1))
     c.paint(c.line([(4.5, -23.7 + b), (7.5, -23.7 + b)], 1), "R", on=sid2)
     c.add(c.ellipse(4.2, -23.0 + b, 1.2, 1.2), "S", "s", shade=None)
+    if p.get("fan", "closed"):
+        from fan import draw_fan
+        draw_fan(c, (4.2, -23.0 + b), p.get("fan_ang", 100), p.get("fan", "closed"), p.get("fan_spread", 130))
     c.add(c.ellipse(-6.9, -27.0 + b, 1.2, 1.2), "S", "s", shade=None)
 
     # 首・頭

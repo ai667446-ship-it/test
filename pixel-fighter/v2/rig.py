@@ -135,16 +135,21 @@ def draw(pose=None):
 
     arm(sh_b, p["b_up"], p["b_low"], False)
 
-    # ======== 袴（膝上丈・ひだ）
-    kf = P(hip_f, 11, p["f_thigh"])
-    hem_y = max(kf[1], kb[1]) - 2.5
-    hk = [T(4.2, -3.6), T(4.2, 3.2), (hx + 4.2, hy + 4),
-          (max(kb[0], kf[0]) + 4.5, hem_y + 0.5), (min(kb[0], kf[0]) - 4.5, hem_y + 0.5),
-          (hx - 4.6, hy + 4)]
-    hkm = c.poly(hk)
-    hid = c.add(hkm, "R", "r", shade=(2, 1))
-    for k in (-2, 1.5):
-        c.paint(c.line([(hx + k * 0.6, hy - 1), (hx + k * 1.4, hem_y)], 1), "r", on=hid)
+    # ======== 袴（膝上丈）：ズボン状に左右の脚に沿う
+    def panel(hipj, th, flare=4.6, length=9.2):
+        dx_, dy_ = math.cos(D(th)), math.sin(D(th))
+        nx_, ny_ = -dy_, dx_
+        top = (hipj[0], hipj[1] - 2)
+        end = (hipj[0] + dx_ * length, hipj[1] + dy_ * length)
+        return c.poly([(top[0] - nx_ * 3.6, top[1] - ny_ * 3.6), (top[0] + nx_ * 3.6, top[1] + ny_ * 3.6),
+                       (end[0] + nx_ * flare, end[1] + ny_ * flare), (end[0] - nx_ * flare, end[1] - ny_ * flare)]), top, end
+    waist_blk = c.poly([T(4.2, -3.8), T(4.2, 3.4), (hx + 4.2, hy + 2.5), (hx - 4.6, hy + 2.5)])
+    pb, tb, eb = panel(hip_b, p["b_thigh"])
+    bid = c.add(pb | waist_blk, "R", "r", shade=(2, 1))
+    c.paint(c.line([tb, eb], 1), "r", on=bid)
+    pf, tf, ef = panel(hip_f, p["f_thigh"])
+    fid = c.add(pf, "R", "r", shade=(1, 1))
+    c.paint(c.line([(tf[0] - 1, tf[1]), (ef[0] - 1.2, ef[1])], 1), "r", on=fid)
 
     # ======== 前の脚
     leg(hip_f, p["f_thigh"], p["f_shin"], True)
@@ -177,5 +182,8 @@ def draw(pose=None):
                 c.dot(gx + i, gy + j, ch)
 
     # ======== 前の腕（いちばん手前）
-    arm(sh_f, p["f_up"], p["f_low"], True)
+    _, _, fh = arm(sh_f, p["f_up"], p["f_low"], True)
+    if p.get("fan"):
+        from fan import draw_fan
+        draw_fan(c, fh, p.get("fan_ang", 90), p["fan"], p.get("fan_spread", 130))
     return c.image()
