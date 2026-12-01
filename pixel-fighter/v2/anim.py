@@ -14,6 +14,7 @@
 ・縮地・跳躍・回転など体ごと速く動いたフレームには、数フレーム前の絵を緋色のシルエットで重ねる（体の残像）。
 ・当たった瞬間は白い発光と光のにじみ、ヒットストップ（時間を止める）、画面の揺れ。
 ・カメラはキャラの少し前を見て追い、跳べば上へ、当たるたびに少し寄る。
+・的はデッサン人形（mannequin.py）。同じ骨格・可動域で、のけぞり→くの字→打ち上げ→空中で回転→叩きつけ（柔らかくつぶれて跳ねる）。
 ・エフェクト（effects.py）：白い煙の衝撃波・火花・火の粉・床の土煙・舞の狐火の渦・決めの九尾焔。床にはキャラとエフェクトが薄く映る。
 """
 import math
@@ -31,6 +32,7 @@ import rig_fb
 import rig_q
 import stage
 import effects
+import mannequin
 from poses import K, STAND, STAND_END, END_X, resolve, check, norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -284,6 +286,113 @@ def bloom(size, cx, cy, r, strength):
     return Image.fromarray(out, "RGBA")
 
 
+# ------------------------------------------------------------------ 的（デッサン人形）
+class MKey:
+    """人形のキー。pose は人形自身の向き（前 = -x）で書き、置くときに左右反転して右向きにする。
+    pos：世界での原点（足元）の位置。y をマイナスにすると浮く。rot：腰を軸にした回転（度・反時計回り＝後ろへ倒れる）
+    squash：柔らかい体のつぶれ（+ で上下につぶれる）"""
+
+    def __init__(self, t, pose, pos=(0, 0), rot=0.0, squash=0.0, ease="io"):
+        self.t, self.pose, self.pos, self.rot, self.squash, self.ease = t, pose, pos, rot, squash, ease
+
+
+MX = -57          # 人形の立ち位置（白緋の一閃の扇の先が胸に届く距離）
+GY = poses.ANKLE_Y
+M_STAND = dict(lean=4, hip=(0.5, -23.6), f_foot=(-4, GY), b_foot=(4, GY),
+               f_up=125, f_low=172, b_up=112, b_low=160, head_tilt=0)
+
+
+def M(**over):
+    p = dict(M_STAND)
+    p.update(over)
+    return p
+
+
+def mkeys():
+    k = []
+    add = lambda *a, **kw: k.append(MKey(*a, **kw))
+    add(0.00, M(), (MX, 0))
+    add(0.50, M(lean=6, hip=(0.5, -23.3)), (MX, 0))
+    add(0.93, M(), (MX, 0))                                                   # 一閃が胸に当たる
+    # のけぞって後ろへ滑る。腕は慣性で前に残り、頭は後ろへ振られる
+    add(1.02, M(lean=-20, hip=(2.5, -23), f_up=150, f_low=196, b_up=140, b_low=182, head_tilt=-18),
+        (MX - 5, 0), ease="out")
+    add(1.12, M(lean=8, hip=(0, -23), f_up=80, f_low=96, b_up=75, b_low=90, head_tilt=4), (MX - 5, 0))
+    # 前へよろける（二閃を背中に受ける）
+    add(1.22, M(lean=22, hip=(-1.5, -22), f_foot=(-7, GY), f_up=96, f_low=110, b_up=90, b_low=104, head_tilt=10),
+        (MX - 5, 0))
+    add(1.27, M(lean=24, hip=(-1.5, -21.8), f_foot=(-7, GY), f_up=96, f_low=110, b_up=90, b_low=104, head_tilt=12),
+        (MX - 5, 0))
+    # くの字に折れて膝が落ちる。腕はだらりと下がる
+    add(1.36, M(lean=55, hip=(1, -17.5), f_foot=(-5.5, GY), f_up=92, f_low=100, b_up=88, b_low=96, head_tilt=30),
+        (MX - 5, 0), squash=0.06, ease="out")
+    add(1.46, M(lean=57, hip=(1.2, -17.3), f_foot=(-5.5, GY), f_up=92, f_low=98, b_up=86, b_low=94, head_tilt=40),
+        (MX - 5, 0))
+    add(1.50, M(lean=57, hip=(1.2, -17.3), f_foot=(-5.5, GY), f_up=92, f_low=98, b_up=86, b_low=94, head_tilt=34),
+        (MX - 5, 0))                                                          # 三閃があごを斬り上げる
+    # 打ち上げ：反り返って浮き、後ろへ回り始める
+    air = dict(lean=-28, hip=(0, -24.5), f_thigh=100, f_shin=86, b_thigh=88, b_shin=76,
+               f_up=248, f_low=262, b_up=228, b_low=246, head_tilt=-26)
+    add(1.60, air, (MX - 3, -16), rot=25, ease="out2")
+    add(1.92, dict(air, lean=-8, f_thigh=140, f_shin=100, b_thigh=72, b_shin=44,
+                   f_up=200, f_low=232, b_up=130, b_low=160, head_tilt=-10), (MX - 4, -44), rot=130, ease="out")
+    # 超能力で吊られたまま、ゆっくり回る
+    float_ = dict(air, lean=10, f_thigh=112, f_shin=74, b_thigh=72, b_shin=52,
+                  f_up=160, f_low=190, b_up=60, b_low=82, head_tilt=8)
+    add(2.40, float_, (MX - 2, -40), rot=205)
+    add(2.78, dict(float_, lean=20), (MX, -6), rot=262, ease="in2")         # 白緋の真下へ落ちてくる
+    add(2.80, dict(float_, lean=20), (MX, -5), rot=264)                      # 決め
+    # 地面に叩きつけられて柔らかくつぶれ、一度跳ねて横たわる
+    lie = dict(air, lean=2, f_thigh=96, f_shin=92, b_thigh=86, b_shin=84,
+               f_up=200, f_low=214, b_up=150, b_low=170, head_tilt=0)
+    add(2.87, lie, (MX - 4, 21), rot=270, squash=0.32, ease="in2")
+    add(2.96, dict(lie, f_thigh=130, f_shin=100, f_up=230, f_low=250, b_up=120, b_low=150),
+        (MX - 8, 12), rot=284, squash=-0.12, ease="out2")
+    add(3.04, lie, (MX - 11, 21), rot=271, squash=0.14, ease="in2")
+    add(3.16, dict(lie, f_up=185, f_low=200, b_up=165, b_low=180), (MX - 12.5, 21), rot=270, ease="out")
+    add(DURATION, dict(lie, f_up=185, f_low=200, b_up=165, b_low=180), (MX - 12.5, 21), rot=270)
+    return k
+
+
+M_SLAMS = [(2.87, 1.4), (3.04, 0.7)]     # 人形が地面に当たる時刻と強さ（土煙・揺れ）
+
+
+def msample(ks, t):
+    i = max(j for j in range(len(ks)) if ks[j].t <= t + 1e-9)
+    a = ks[i]
+    if i + 1 >= len(ks):
+        return a.pose, a.pos, a.rot, a.squash
+    b = ks[i + 1]
+    u = ease(b.ease, (t - a.t) / (b.t - a.t))
+    mix = lambda x, y: x + (y - x) * u
+    return (lerp(a.pose, b.pose, u), (mix(a.pos[0], b.pos[0]), mix(a.pos[1], b.pos[1])),
+            mix(a.rot, b.rot), mix(a.squash, b.squash))
+
+
+def draw_mannequin(pose, pos, rot, sq_x, sq_y, flash=False):
+    """(画像, 左上の舞台座標, 腰の舞台座標)"""
+    r = resolve(pose)
+    bad = check(r, lean_max=mannequin.LEAN_MAX, lean_min=-35)
+    if bad:
+        raise ValueError(f"人形の関節の可動域外 {bad}")
+    im = mannequin.draw(r).transpose(Image.FLIP_LEFT_RIGHT)
+    W, OXm, OYm = mannequin.W, mannequin.OX, mannequin.OY
+    hx, hy = r["hip"]
+    piv = (W - 1 - (OXm + hx), OYm + hy)                  # 反転後の腰の位置（画像内）
+    if rot:
+        im = im.rotate(rot, resample=Image.NEAREST, center=piv)
+    if sq_x != 1 or sq_y != 1:
+        nw, nh = max(1, round(im.width * sq_x)), max(1, round(im.height * sq_y))
+        im = im.resize((nw, nh), Image.NEAREST)
+        piv = (piv[0] * sq_x, piv[1] * sq_y)
+    if flash:
+        im = silhouette(im, (255, 252, 244, 255))
+    # 世界での腰の位置：原点 pos から、反転した腰（-hx, hy）
+    wx, wy = pos[0] - hx, pos[1] + hy
+    sx, sy = ORIGIN_X + wx, GROUND + wy
+    return im, (sx - piv[0], sy - piv[1]), (sx, sy)
+
+
 # 床のエフェクトを出す時刻（動きの時計）：(秒, どちらの足, 煙の向き, 大きさ)
 DUST_EVENTS = [
     (0.87, "b", +1, 1.1),    # 縮地の蹴り出し：後ろへ蹴り上げる
@@ -315,6 +424,10 @@ def build_frames():
     bg = stage.background(TOP)
     SW, SH = bg.size
     fx = effects.FX(SW, SH, GROUND)
+    mks = mkeys()
+    slam_at = {round(t * FPS): a for t, a in M_SLAMS}
+    m_pulse = 0.0             # 当たったときの柔らかいつぶれ（横から押されて縮む）
+    m_flash = 0
     rng = np.random.default_rng(11)
     screen = None             # 画面全体の色（決め）：(色, 残り, 全体)
     frames, info = [], []
@@ -351,6 +464,12 @@ def build_frames():
         pose["tail"] = pose.get("tail", 0) * 0.5 + tail.x
         im, (ox, oy), r = draw_cel(view, pose, hip)
         x, y = ORIGIN_X - ox, GROUND - oy
+        mp, mpos, mrot, msq = msample(mks, t)
+        sx_, sy_ = (1 - m_pulse) * (1 + msq * 0.6), (1 + m_pulse * 0.5) * (1 - msq)
+        m_im, m_xy, m_hip = draw_mannequin(mp, mpos, mrot, sx_, sy_, m_flash > 0)
+        if not stopped:
+            m_pulse *= 0.72
+        m_flash = max(0, m_flash - 1)
         body_speed = math.hypot(vx, vy)
         if hist and hist[-1][3] != view:
             # 空中の回転は速い扱い。構え↔横向きの振り向きは残像を出さない
@@ -373,6 +492,8 @@ def build_frames():
             (_, a1), (_, a0) = trail[-1], trail[-2]
             tip_speed = math.hypot(a1[0] - a0[0], a1[1] - a0[1])
 
+        if new_hit and new_hit[0] > 0:
+            m_flash, m_pulse = new_hit[0] + 1, (0.30 if new_hit[1] >= 8 else 0.2)
         if new_hit and trail and new_hit[0] > 0:
             tx, ty = trail[-1][1]
             big = new_hit[1] >= 8
@@ -396,6 +517,11 @@ def build_frames():
         if not stopped and f_src in dust_at:
             side, ddir, size, te = dust_at.pop(f_src)
             fx.add(effects.Dust(ORIGIN_X + foot_pos(ks, te, side), GROUND - 1, ddir, size, rng))
+        # 人形が地面に当たる：土煙と揺れ
+        if not stopped and f_src in slam_at:
+            amp = slam_at.pop(f_src)
+            fx.add(effects.Dust(m_hip[0], GROUND - 1, 0, amp * 1.3, rng))
+            shake_left, shake_amp = max(shake_left, int(8 * amp)), max(1, round(amp))
         # 舞の狐火の渦
         if not stopped and abs(t - SWIRL_AT[0]) < 0.5 / FPS:
             fx.add(effects.FoxSwirl(5, int(SWIRL_AT[1] * FPS)))
@@ -410,6 +536,7 @@ def build_frames():
 
         st = Image.new("RGBA", bg.size)       # キャラとエフェクトの層（あとで床に映す）
         st.alpha_composite(fx_back)
+        st.alpha_composite(m_im, (int(round(m_xy[0])), int(round(m_xy[1]))))
         # 体の残像：縮地・跳躍・回転のときだけ、4・8・12 フレーム前の絵を重ねる
         if max(h[2] for h in hist[-6:]) > BODY_FAST:
             for g, back in ((2, 12), (1, 8), (0, 4)):
@@ -431,15 +558,15 @@ def build_frames():
             lay = Image.new("RGBA", st.size)
             draw_trail(lay, trail, trail_vis)
             st.alpha_composite(lay)
-        body = silhouette(im, (255, 252, 244, 255)) if flash_left > 0 else im
-        st.alpha_composite(body, (int(round(x)), int(round(y))))
+        st.alpha_composite(im, (int(round(x)), int(round(y))))
         st.alpha_composite(fx_front)
         st = compose_stage(bg, st)
 
         # カメラ：キャラの少し前（相手側）を見る。跳べば上へ追う。当たるたびに寄る
         hip_sx, hip_sy = ORIGIN_X + cur_hip[0], GROUND + cur_hip[1]
         lift = max(0.0, GROUND - 24.5 - hip_sy)
-        tx_, ty_ = hip_sx - 34, GROUND - 52 - lift * 0.6
+        # 二人の間（白緋寄り）を見る。高さは白緋の跳躍を追う
+        tx_, ty_ = hip_sx * 0.6 + m_hip[0] * 0.4 - 8, GROUND - 52 - lift * 0.6
         camx += (tx_ - camx) * 0.08
         camy += (ty_ - camy) * 0.18
         # 跳ぶと少し引き（全身を入れる）、当たると寄る
@@ -469,7 +596,7 @@ def build_frames():
         if screen:
             # 決め：1〜2F 白く飛ばし、そのあと緋色がにじんで引いていく
             k, total = screen
-            ov = Image.new("RGBA", frame.size, (255, 250, 244, 90) if k >= 15 else
+            ov = Image.new("RGBA", frame.size, (255, 250, 244, 60) if k >= 15 else
                            (240, 64, 56, int(90 * (k / total) ** 1.5)))
             frame.alpha_composite(ov)
             screen = (k - 1, total) if k > 1 else None

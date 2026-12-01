@@ -55,12 +55,13 @@ def resolve(p):
     return p
 
 
-def check(p):
-    """可動域の外れを文字列のリストで返す（空なら OK）。p は resolve 済み。"""
+def check(p, lean_max=35, lean_min=-20):
+    """可動域の外れを文字列のリストで返す（空なら OK）。p は resolve 済み。
+    lean_max：体を前に倒せる角度（人形は腰から大きく折れるので 85 まで許す）"""
     bad = []
     lean = p.get("lean", 0)
     down = 90 - lean          # 胴体にとっての「真下」の向き
-    if not -20 <= lean <= 35:
+    if not lean_min <= lean <= lean_max:
         bad.append(f"体の傾き {lean:.0f}°")
     for k in "fb":
         th, sh = p[k + "_thigh"], p[k + "_shin"]
