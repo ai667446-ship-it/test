@@ -1,0 +1,150 @@
+{
+ "screen": [
+  180,
+  320
+ ],
+ "ground": 226,
+ "p1x": 50,
+ "p2x": 132,
+ "anims": {
+  "sprites/shirahi/idle": {
+   "frames": 8,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    44,
+    90
+   ]
+  },
+  "sprites/shirahi/guard": {
+   "frames": 4,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    44,
+    90
+   ]
+  },
+  "sprites/shirahi/charge": {
+   "frames": 8,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    44,
+    90
+   ]
+  },
+  "sprites/shirahi/cast": {
+   "frames": 6,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    44,
+    90
+   ]
+  },
+  "sprites/shirahi/win": {
+   "frames": 8,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    44,
+    90
+   ]
+  },
+  "sprites/touro/idle": {
+   "frames": 8,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    48,
+    90
+   ]
+  },
+  "sprites/touro/attack": {
+   "frames": 8,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    48,
+    90
+   ]
+  },
+  "sprites/touro/hit": {
+   "frames": 6,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    48,
+    90
+   ]
+  },
+  "sprites/touro/ko": {
+   "frames": 10,
+   "size": [
+    96,
+    96
+   ],
+   "origin": [
+    48,
+    90
+   ]
+  },
+  "fx/oppattack": {
+   "frames": 18,
+   "size": [
+    180,
+    320
+   ],
+   "origin": null
+  },
+  "fx/charge_back": {
+   "frames": 24,
+   "size": [
+    180,
+    320
+   ],
+   "origin": null
+  },
+  "fx/charge_front": {
+   "frames": 24,
+   "size": [
+    180,
+    320
+   ],
+   "origin": null
+  },
+  "fx/special": {
+   "frames": 26,
+   "size": [
+    180,
+    320
+   ],
+   "origin": null
+  },
+  "fx/dust": {
+   "frames": 12,
+   "size": [
+    180,
+    320
+   ],
+   "origin": null
+  }
+ }
+}
