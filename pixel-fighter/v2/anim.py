@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """白緋の技アニメ（5.5秒・60fps・横 1920×1080）を組み立てて書き出す。
 
-  python3 anim.py   → out/ に MP4（60fps）・確認用 GIF・スロー GIF・コマ送りシート
+  python3 anim.py   → out/ に MP4（60fps）・確認用 GIF・コマ送りシート
 
 ■ 動きの作り方
 ・キーポーズ（poses.py）を「時刻」に置き、その間を毎フレーム補間する（60fps で全フレーム絵が動く）。
@@ -14,6 +14,7 @@
 ・縮地・跳躍・回転など体ごと速く動いたフレームには、数フレーム前の絵を緋色のシルエットで重ねる（体の残像）。
 ・当たった瞬間は白い発光と光のにじみ、ヒットストップ（時間を止める）、画面の揺れ。
 ・カメラはキャラの少し前を見て追い、跳べば上へ、当たるたびに少し寄る。
+・エフェクト（effects.py）：白い煙の衝撃波・火花・火の粉・床の土煙・舞の狐火の渦・決めの九尾焔。床にはキャラとエフェクトが薄く映る。
 """
 import math
 import os
@@ -24,10 +25,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import poses
 import rig
 import rig_fb
 import rig_q
 import stage
+import effects
 from poses import K, STAND, STAND_END, END_X, resolve, check, norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -281,13 +284,39 @@ def bloom(size, cx, cy, r, strength):
     return Image.fromarray(out, "RGBA")
 
 
+# 床のエフェクトを出す時刻（動きの時計）：(秒, どちらの足, 煙の向き, 大きさ)
+DUST_EVENTS = [
+    (0.87, "b", +1, 1.1),    # 縮地の蹴り出し：後ろへ蹴り上げる
+    (0.93, "f", -1, 0.8),    # 縮地の着き：前へ滑る
+    (2.00, "b", 0, 1.0),     # 踏み切り
+    (3.10, "f", 0, 1.5),     # 着地（前足）
+    (3.18, "b", +1, 0.9),    # 後ろ足が遅れて着く
+]
+SWIRL_AT = (2.00, 0.82)      # 舞の狐火：出す時刻と続ける長さ（秒）
+
+
+def foot_pos(ks, t, side):
+    view, pose, hip = sample(ks, t)
+    r = resolve(pose)
+    hx, hy = r["hip"]
+    th, sh = r[side + "_thigh"], r[side + "_shin"]
+    jx = hx + (poses.HIP_F if side == "f" else poses.HIP_B)[0]
+    kx = jx + math.cos(math.radians(th)) * poses.THIGH
+    return kx + math.cos(math.radians(sh)) * poses.SHIN
+
+
 def build_frames():
     ks = keys()
+    fx = None
+    dust_at = {round(t * FPS): (side, d, size, t) for t, side, d, size in DUST_EVENTS}
     hits = {round(k.t * FPS): k.hit for k in ks if k.hit}
     hair, tail = Spring(0.10, 0.18), Spring(0.06, 0.12)
     zoom = Spring(0.12, 0.30, BASE_ZOOM)
     bg = stage.background(TOP)
     SW, SH = bg.size
+    fx = effects.FX(SW, SH, GROUND)
+    rng = np.random.default_rng(11)
+    screen = None             # 画面全体の色（決め）：(色, 残り, 全体)
     frames, info = [], []
     hist = []                 # 過去のフレーム（キャラ画像, 位置, 腰の速さ, 向き）
     trail = []                # 扇の (手首, 先端) の舞台座標
@@ -308,7 +337,8 @@ def build_frames():
         t = f_src / FPS
         view, pose, hip = sample(ks, t)
         pose = dict(pose)
-        cur_hip = pose["hip"] if view in ("s", "s_flip") else (hip[0], hip[1] - 24.5)
+        # 腰の位置（世界座標）。正面・背面は hip がそのまま腰、斜め前（構え・残心）は足元なので腰は 24.5 上
+        cur_hip = pose["hip"] if view in ("s", "s_flip") else (hip if view in ("back", "front") else (hip[0], hip[1] - 24.5))
         vx = vy = 0.0
         if prev_hip is not None and not stopped:
             vx, vy = cur_hip[0] - prev_hip[0], cur_hip[1] - prev_hip[1]
@@ -348,8 +378,38 @@ def build_frames():
             big = new_hit[1] >= 8
             glow = (tx, ty, 9 if big else 6, 9 if big else 6, 46 if big else 30)
             zoom.v += 0.05 if big else 0.03
+            # 打った向き：扇の先が最後に動いた向き
+            (_, p1), (_, p0) = trail[-1], trail[-2] if len(trail) >= 2 else trail[-1]
+            d = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) if p1 != p0 else math.pi
+            hit_at = (tx + math.cos(d) * 4, ty + math.sin(d) * 4)
+            fx.add(effects.Shockwave(*hit_at, d, 1.7 if big else 0.8, rng))
+            fx.add(effects.Sparks(*hit_at, d, 30 if big else 14, 6 if big else 4.5, 70 if big else 55, rng))
+            for k in range(10 if big else 4):
+                a = d + rng.uniform(-1.2, 1.2)
+                fx.add(effects.Ember(*hit_at, math.cos(a) * rng.uniform(0.5, 2), math.sin(a) * rng.uniform(0.5, 1.5) - 0.6,
+                                     int(rng.uniform(18, 34)), rng.uniform(0.8, 1.3), k))
+            if big:
+                fx.add(effects.Kyubi(*hit_at, [q[1] for q in trail]))
+                fx.add(effects.KyubiTails(18))
+                screen = (16, 16)     # 最初の 2F は白、残り 14F で緋色が引く
+        # 床の土煙（動きの時計がその時刻を通ったとき）
+        if not stopped and f_src in dust_at:
+            side, ddir, size, te = dust_at.pop(f_src)
+            fx.add(effects.Dust(ORIGIN_X + foot_pos(ks, te, side), GROUND - 1, ddir, size, rng))
+        # 舞の狐火の渦
+        if not stopped and abs(t - SWIRL_AT[0]) < 0.5 / FPS:
+            fx.add(effects.FoxSwirl(5, int(SWIRL_AT[1] * FPS)))
+        fx.center = (ORIGIN_X + cur_hip[0], GROUND + cur_hip[1] - 6)
+        # 速く振っている間は扇の先から火の粉
+        if not stopped and trail_vis >= 1.0 and trail and f % 2 == 0:
+            ex, ey = trail[-1][1]
+            fx.add(effects.Ember(ex, ey, rng.uniform(-0.4, 0.4), rng.uniform(-0.8, -0.2), int(rng.uniform(14, 24)),
+                                 rng.uniform(0.6, 1.0), f))
+        fx.update()
+        fx_back, fx_front = fx.render()
 
-        st = bg.copy()
+        st = Image.new("RGBA", bg.size)       # キャラとエフェクトの層（あとで床に映す）
+        st.alpha_composite(fx_back)
         # 体の残像：縮地・跳躍・回転のときだけ、4・8・12 フレーム前の絵を重ねる
         if max(h[2] for h in hist[-6:]) > BODY_FAST:
             for g, back in ((2, 12), (1, 8), (0, 4)):
@@ -373,7 +433,8 @@ def build_frames():
             st.alpha_composite(lay)
         body = silhouette(im, (255, 252, 244, 255)) if flash_left > 0 else im
         st.alpha_composite(body, (int(round(x)), int(round(y))))
-        # 当たりの光（なめらかなので、ここでは位置だけ覚えて拡大後に重ねる）
+        st.alpha_composite(fx_front)
+        st = compose_stage(bg, st)
 
         # カメラ：キャラの少し前（相手側）を見る。跳べば上へ追う。当たるたびに寄る
         hip_sx, hip_sy = ORIGIN_X + cur_hip[0], GROUND + cur_hip[1]
@@ -405,6 +466,13 @@ def build_frames():
             strength = 0.95 * (left / total) ** 0.7
             frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * s, (gy - box[1]) * s, rad * s, strength))
             glow = (gx, gy, left - 1, total, rad) if left > 1 else None
+        if screen:
+            # 決め：1〜2F 白く飛ばし、そのあと緋色がにじんで引いていく
+            k, total = screen
+            ov = Image.new("RGBA", frame.size, (255, 250, 244, 90) if k >= 15 else
+                           (240, 64, 56, int(90 * (k / total) ** 1.5)))
+            frame.alpha_composite(ov)
+            screen = (k - 1, total) if k > 1 else None
         frames.append(frame.convert("RGB"))
         info.append((t, view, flash_left > 0, stopped, recent_fast))
         flash_left = max(0, flash_left - 1)
@@ -413,6 +481,23 @@ def build_frames():
         else:
             f_src += 1
     return frames, info, ks
+
+
+def compose_stage(bg, fg):
+    """背景＋床への映り込み＋キャラとエフェクト。地面より下に、地面より上を上下反転して薄く映す"""
+    out = bg.copy()
+    a = np.array(fg)
+    rows = out.height - GROUND - 1
+    src = a[GROUND - rows:GROUND][::-1].copy()
+    src[..., 3] = (src[..., 3] * 0.26).astype(np.uint8)
+    # 奥へいくほど（下へ）薄く
+    fade = np.linspace(1.0, 0.2, rows)[:, None]
+    src[..., 3] = (src[..., 3] * fade).astype(np.uint8)
+    refl = np.zeros_like(a)
+    refl[GROUND + 1:GROUND + 1 + rows] = src
+    out.alpha_composite(Image.fromarray(refl, "RGBA"))
+    out.alpha_composite(fg)
+    return out
 
 
 # ------------------------------------------------------------------ 書き出し
@@ -466,13 +551,11 @@ def main():
         os.remove(os.path.join(tmp, fn))
     os.rmdir(tmp)
 
-    # 確認用 GIF（GIF は 50fps が上限なので 1 フレームおき＝30fps 相当）とスロー（60fps の全フレームを 1/4 速）
+    # 確認用 GIF（GIF は 50fps が上限なので 1 フレームおき＝30fps 相当）
     g = [f.resize((640, 360), Image.BILINEAR) for f in frames]
     half = g[::2]
     half[0].save(os.path.join(out, "shirahi_move_v2.gif"), save_all=True, append_images=half[1:],
                  duration=[33 if i % 3 else 34 for i in range(len(half))], loop=0)
-    g[0].save(os.path.join(out, "shirahi_move_v2_slow.gif"), save_all=True, append_images=g[1:],
-              duration=67, loop=0)
     strip_sheet(frames, info, os.path.join(out, "shirahi_jump_v2.png"), 1.84, 3.40, 3,
                 title="跳躍〜着地のコマ送り（60fps を 3 フレームおき）：前の膝が先に上がり、着地は前足から")
     strip_sheet(frames, info, os.path.join(out, "shirahi_slash_v2.png"), 0.58, 1.75, 3,
