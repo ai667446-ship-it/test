@@ -108,6 +108,24 @@ def norm(x, peak=1.0):
 
 
 # ------------------------------------------------------------------ 音
+def punch(f0, f1, d, decay, drive=3.0, a=0.0015):
+    """重い打撃の芯：f0 から f1 へ一気に落ちる正弦を歪ませて倍音を足す（スマホでも重さが聞こえる）"""
+    n = int(SR * d)
+    t = T(d)
+    f = f1 + (f0 - f1) * np.exp(-t * 28)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    # 歪ませてから減衰をかける（先に減衰させると、歪みで尾が持ち上がって切れが悪くなる）
+    e = env(n, a, decay)
+    sat = np.tanh(x * drive * (0.4 + 0.6 * e)) / np.tanh(drive)
+    return sat * e
+
+
+def riser(d, f0=200, f1=3000):
+    """逆回しのような吸い込み：だんだん大きく・高くなって、ぷつっと切れる"""
+    w = swept_noise(d, lambda u: f0 * (f1 / f0) ** (u ** 1.5), q=1.0)
+    return w * np.linspace(0, 1, len(w)) ** 2.5
+
+
 def s_swing(size=1.0):
     d = 0.16 + 0.06 * size
     w = swept_noise(d, lambda u: 900 + 2600 * math.sin(math.pi * min(1, u * 1.2)) * size, q=1.3)
@@ -119,27 +137,28 @@ def s_swing(size=1.0):
 
 
 def s_hit(size=1.0):
-    d = 0.45
+    """当たり：重い芯（160→45Hz を歪ませる）＋詰まった中低音の「ドスッ」＋破裂の立ち上がり"""
+    d = 0.5
     n = int(SR * d)
-    t = T(d)
-    thump = np.sin(2 * np.pi * np.cumsum(110 * np.exp(-t * 18) + 48) / SR) * env(n, 0.002, 0.16)   # 詰まった低音
-    cloth = fft_filter(noise(n), lo=180, hi=1500) * env(n, 0.001, 0.07)                       # 布の擦れ（柔らかい体）
-    crack = fft_filter(noise(n), lo=2500, hi=12000) * env(n, 0.0005, 0.018)                   # 破裂の立ち上がり
-    pop = crackle(d, 40, 0.12) * 0.5                                                          # 小さな炎のはぜ
-    x = thump * 1.0 + norm(cloth) * 0.55 + norm(crack) * 0.45 + pop
-    return norm(x, 0.85 * min(1.0, 0.7 + 0.3 * size))
+    core = punch(170, 46, d, 0.13, drive=3.5)
+    knock = fft_filter(noise(n), lo=120, hi=700) * env(n, 0.001, 0.06)      # 柔らかい体の詰まった音
+    crack = fft_filter(noise(n), lo=2500, hi=12000) * env(n, 0.0004, 0.012)
+    pop = crackle(0.3, 30, 0.08)
+    x = core * 1.0 + norm(knock) * 0.6 + norm(crack) * 0.5
+    x[:len(pop)] += pop * 0.35
+    return norm(x, 1.0)
 
 
 def s_big():
-    d = 1.2
+    """決めの当たり：いちばん重い。長い低音の芯＋地を割る中音＋炎の轟き"""
+    d = 1.3
     n = int(SR * d)
-    t = T(d)
-    sub = np.sin(2 * np.pi * np.cumsum(90 * np.exp(-t * 6) + 32) / SR) * env(n, 0.003, 0.6)
-    body = fft_filter(noise(n), hi=700) * env(n, 0.002, 0.35)
-    crack = fft_filter(noise(n), lo=2000, hi=14000) * env(n, 0.0005, 0.03)
-    roar = swept_noise(d, lambda u: 500 + 900 * (1 - u), q=0.8) * env(n, 0.03, 0.6) * 0.4
-    x = sub * 1.0 + norm(body) * 0.7 + norm(crack) * 0.5 + roar + crackle(d, 60, 0.5) * 0.5
-    return norm(x, 0.95)
+    core = punch(150, 34, d, 0.38, drive=4.5)
+    body = np.tanh(fft_filter(noise(n), lo=60, hi=500) * env(n, 0.001, 0.18) * 4) * 0.9
+    crack = fft_filter(noise(n), lo=2000, hi=14000) * env(n, 0.0004, 0.02)
+    roar = swept_noise(d, lambda u: 600 + 900 * (1 - u), q=0.8) * env(n, 0.04, 0.45) * 0.3
+    x = core * 1.0 + norm(body) * 0.6 + norm(crack) * 0.55 + roar + crackle(d, 40, 0.35) * 0.4
+    return norm(x, 1.0)
 
 
 def s_dash():
@@ -195,28 +214,34 @@ def s_launch(flight=0.18):
 
 
 def s_boom(size=1.0):
-    d = 0.5 + 0.45 * size
+    """爆撃の一発：短く重い「ドン」。尾は短く切って、連続しても一発ずつ聞こえるように"""
+    d = 0.45 + 0.25 * size
     n = int(SR * d)
-    t = T(d)
-    f0 = 75 / (0.7 + 0.3 * size)
-    sub = np.sin(2 * np.pi * np.cumsum(f0 * 1.8 * np.exp(-t * 9) + f0 * 0.5) / SR) * env(n, 0.002, 0.25 + 0.2 * size)
-    body = fft_filter(noise(n), hi=500 + 300 / size) * env(n, 0.002, 0.16 + 0.12 * size)
-    crack = fft_filter(noise(n), lo=1800, hi=12000) * env(n, 0.0005, 0.025)
-    tail = fft_filter(noise(n), hi=220) * env(n, 0.04, 0.25 * size) * 0.5
-    x = sub + norm(body) * 0.8 + norm(crack) * 0.4 + norm(tail) * 0.4 + crackle(d, 35 * size, 0.3 * size) * 0.4
-    return norm(x, min(0.95, 0.55 + 0.2 * size))
+    core = punch(130 / size ** 0.3, 40, d, 0.09 + 0.05 * size, drive=4.0)
+    body = fft_filter(noise(n), lo=80, hi=900) * env(n, 0.001, 0.08 + 0.05 * size)
+    crack = fft_filter(noise(n), lo=1800, hi=12000) * env(n, 0.0004, 0.015)
+    x = core + norm(body) * 0.55 + norm(crack) * 0.4 + crackle(d, 25 * size, 0.15) * 0.3
+    return norm(x, 1.0)
 
 
 def s_final():
+    """とどめの大爆発：芯を二段（ドッ・ゴォン）に重ね、長い地鳴りと炎の尾を引く"""
     d = 3.2
     n = int(SR * d)
-    t = T(d)
-    sub = np.sin(2 * np.pi * np.cumsum(70 * np.exp(-t * 4) + 26) / SR) * env(n, 0.003, 1.2)
-    body = fft_filter(noise(n), hi=600) * env(n, 0.002, 0.6)
-    rumble = fft_filter(noise(n), hi=120) * env(n, 0.08, 2.2)
-    crack = fft_filter(noise(n), lo=1500, hi=14000) * env(n, 0.0005, 0.05)
-    x = sub * 1.1 + norm(body) * 0.8 + norm(rumble) * 0.8 + norm(crack) * 0.5 + crackle(d, 160, 1.4)
+    core = punch(140, 30, d, 0.75, drive=5.0)
+    core2 = np.zeros(n)
+    k = int(SR * 0.07)
+    core2[k:] = punch(110, 38, d, 0.6, drive=4.0)[:n - k] * 0.8
+    body = np.tanh(fft_filter(noise(n), lo=50, hi=700) * env(n, 0.001, 0.35) * 5)
+    rumble = fft_filter(noise(n), lo=35, hi=140) * env(n, 0.1, 2.2)
+    crack = fft_filter(noise(n), lo=1500, hi=14000) * env(n, 0.0004, 0.04)
+    x = core + core2 + norm(body) * 0.7 + norm(rumble) * 0.55 + norm(crack) * 0.6 + crackle(d, 120, 1.2) * 0.6
     return norm(x, 1.0)
+
+
+def s_suck():
+    """とどめの直前の吸い込み（このあと一瞬の無音）"""
+    return norm(riser(0.42, 250, 4500), 0.5)
 
 
 def s_snap():
@@ -230,13 +255,13 @@ def s_snap():
 
 
 def s_slam(size=1.0):
+    """人形が地面に叩きつけられる：重く鈍い「ドサッ」"""
     d = 0.6
     n = int(SR * d)
-    t = T(d)
-    thud = np.sin(2 * np.pi * np.cumsum(95 * np.exp(-t * 20) + 42) / SR) * env(n, 0.002, 0.2)
-    flop = fft_filter(noise(n), lo=120, hi=900) * env(n, 0.002, 0.12)
-    dust = fft_filter(noise(n), lo=800, hi=5000) * env(n, 0.01, 0.25) * 0.3
-    return norm(thud + norm(flop) * 0.5 + norm(dust), 0.5 + 0.3 * min(size, 1.5))
+    core = punch(120, 40, d, 0.12, drive=3.0)
+    flop = fft_filter(noise(n), lo=100, hi=800) * env(n, 0.002, 0.1)
+    dust = fft_filter(noise(n), lo=900, hi=5000) * env(n, 0.01, 0.22) * 0.25
+    return norm(core + norm(flop) * 0.6 + norm(dust), 0.6 + 0.4 * min(size, 1.0))
 
 
 def ambience(d):
@@ -251,51 +276,78 @@ SOUNDS = {
     "dash": lambda s: s_dash(), "step": lambda s: s_step(s), "spin": lambda s: s_spin(),
     "swirl": lambda s: s_swirl(), "kyubi": lambda s: s_kyubi(), "launch": lambda s: s_launch(s),
     "boom": lambda s: s_boom(s), "final": lambda s: s_final(), "snap": lambda s: s_snap(),
-    "slam": lambda s: s_slam(s),
+    "slam": lambda s: s_slam(s), "suck": lambda s: s_suck(),
 }
-GAIN = {"swing": 0.7, "hit": 0.8, "big": 0.85, "dash": 0.7, "step": 0.7, "spin": 0.6, "swirl": 0.55,
-        "kyubi": 0.42, "launch": 0.45, "boom": 0.42, "final": 1.0, "snap": 0.85, "slam": 0.65}
+# 音量：打撃（当たり・爆発・叩きつけ）は大きく、それ以外は控えめにして差をつける
+GAIN = {"swing": 0.45, "hit": 1.0, "big": 1.0, "dash": 0.5, "step": 0.35, "spin": 0.35, "swirl": 0.3,
+        "kyubi": 0.35, "launch": 0.28, "boom": 0.75, "final": 1.0, "snap": 0.9, "slam": 0.7, "suck": 0.8}
+IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0}   # 打撃の直前にほかの音を引っ込める長さ（秒）
 
 
-# ------------------------------------------------------------------ 並べる
 def render(log, nframes, fps, path, stage_w=320, tail=1.2):
     """log: [(フレーム, 種類, 舞台の x, 大きさ)] → path に WAV を書き、(L, R) を返す"""
     d = nframes / fps + tail
     n = int(SR * d)
-    L, R = np.zeros(n), np.zeros(n)          # ふつうの音
-    FL, FR = np.zeros(n), np.zeros(n)        # とどめの大爆発（ほかの音を引っ込めて際立たせる）
-    amb = ambience(d)
-    L += amb
-    R += amb
+    # 攻撃の直前でない風切り・小さな足音は鳴らさない（音を絞ってメリハリを出す）
+    hits = [f for f, k, _, _ in log if k in ("hit", "big")]
+    log = [e for e in log if not (e[1] == "swing" and not any(0 <= h - e[0] <= 10 for h in hits))
+           and not (e[1] == "step" and e[3] < 0.95)]
+    # とどめの 0.42 秒前から吸い込み
+    log = log + [(f - 0.47 * fps, "suck", x, 1.0) for f, k, x, _ in log if k == "final"]
+    B = {k: (np.zeros(n), np.zeros(n)) for k in ("other", "impact", "final")}
+    amb = ambience(d) * 0.6
+    B["other"][0][:] += amb
+    B["other"][1][:] += amb
     for f, kind, x, size in log:
         snd = SOUNDS[kind](size) * GAIN[kind]
         p = int(f / fps * SR)
-        if p >= n:
+        if p >= n or p < 0:
             continue
         snd = snd[:n - p]
         pan = max(-1.0, min(1.0, (x - stage_w / 2) / (stage_w / 2))) * 0.6
         gl, gr = math.cos((pan + 1) * math.pi / 4), math.sin((pan + 1) * math.pi / 4)
-        bl, br = (FL, FR) if kind in ("final", "snap") else (L, R)
-        bl[p:p + len(snd)] += snd * gl * 1.41
-        br[p:p + len(snd)] += snd * gr * 1.41
-    # とどめの直前 0.12 秒でほかの音をすっと引っ込め（溜め）、爆発のあと 1.2 秒かけて戻す
-    finals = [int(f / fps * SR) for f, k, _, _ in log if k == "final"]
+        bus = "final" if kind in ("final", "snap", "suck") else ("impact" if kind in IMPACT else "other")
+        B[bus][0][p:p + len(snd)] += snd * gl * 1.41
+        B[bus][1][p:p + len(snd)] += snd * gr * 1.41
+    # 打撃のたびに、直前でほかの音を引っ込め（一瞬の間）、当たってから 0.25 秒かけて戻す
     duck = np.ones(n)
-    for p in finals:
-        a = max(0, p - int(SR * 0.12))
-        duck[a:p] = np.minimum(duck[a:p], np.linspace(1, 0.08, p - a))
+    for f, kind, _, _ in log:
+        if kind not in IMPACT:
+            continue
+        p = int(f / fps * SR)
+        pre = int(SR * IMPACT[kind])
+        depth = 0.25 if kind != "boom" else 0.6
+        if pre:
+            a = max(0, p - pre)
+            duck[a:p] = np.minimum(duck[a:p], np.linspace(1, depth, p - a))
+        r = min(n, p + int(SR * 0.25))
+        duck[p:r] = np.minimum(duck[p:r], depth + (1 - depth) * np.linspace(0, 1, r - p) ** 2)
+    # とどめ：吸い込みのあと 0.05 秒の完全な無音を作り、爆発のあと 1.2 秒かけて戻す
+    duck_all = np.ones(n)
+    for f, kind, _, _ in log:
+        if kind != "final":
+            continue
+        p = int(f / fps * SR)
+        a = max(0, p - int(SR * 0.05))
+        duck[max(0, p - int(SR * 0.5)):p] = np.minimum(duck[max(0, p - int(SR * 0.5)):p], 0.15)
+        duck_all[a:p] = 0.0
         r = min(n, p + int(SR * 1.2))
-        duck[p:r] = np.minimum(duck[p:r], np.linspace(0.08, 1, r - p) ** 2)
-    L = L * duck + FL
-    R = R * duck + FR
-    # スマホで鳴らない 30Hz 未満と直流のずれを切る（音量の余裕を食うだけなので）
+        duck[p:r] = np.minimum(duck[p:r], np.linspace(0.1, 1, r - p) ** 2)
+    L = (B["other"][0] * duck + B["impact"][0] * np.maximum(duck, 0.6)) * duck_all + B["final"][0]
+    R = (B["other"][1] * duck + B["impact"][1] * np.maximum(duck, 0.6)) * duck_all + B["final"][1]
+    # 吸い込みは無音の手前で切る（final バスの中の suck にも無音をかける）
+    for f, kind, _, _ in log:
+        if kind == "final":
+            p = int(f / fps * SR)
+            a = max(0, p - int(SR * 0.05))
+            L[a:p] = 0
+            R[a:p] = 0
+    # スマホで鳴らない 30Hz 未満と直流のずれを切る
     L, R = fft_filter(L, lo=30, slope=3), fft_filter(R, lo=30, slope=3)
-    # 重なりで割れないよう、なだらかに頭を抑える（ソフトリミッタ）
-    st = np.stack([L, R], 1)
-    st = st * 0.55
-    st = np.tanh(st * 1.2) / np.tanh(1.2)
-    st = st / max(1.0, np.max(np.abs(st)) / 0.97)
-    # 動画の長さに合わせて切り、最後の 0.3 秒はフェードアウト
+    # 仕上げ：全体は潰さず、0.8 を超えた頭だけなだらかに抑える（大小の差＝メリハリを残す）
+    st = np.stack([L, R], 1) * MASTER
+    a_ = np.abs(st)
+    st = np.where(a_ < 0.8, st, np.sign(st) * (0.8 + 0.1 * np.tanh((a_ - 0.8) / 0.1)))   # 上限 0.9（約 -0.9dBFS）
     st = st[:int(SR * nframes / fps)]
     fo = int(SR * 0.3)
     st[-fo:] *= np.linspace(1, 0, fo)[:, None]
@@ -305,3 +357,6 @@ def render(log, nframes, fps, path, stage_w=320, tail=1.2):
         w.setframerate(SR)
         w.writeframes((st * 32767).astype(np.int16).tobytes())
     return st
+
+
+MASTER = 1.2
