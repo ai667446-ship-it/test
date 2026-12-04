@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""新キャラ（仮名：花）の確認シート：白緋との背丈比べ・キーポーズ・パレット。
+"""宵蓮（よいはす）の確認シート：白緋との背丈比べ・キーポーズ・パレット。
 
   python3 hana_sheet.py hana_sheet_v1.png
 """
@@ -41,7 +41,7 @@ def build(path):
     W_, H_ = 1700, 980
     out = Image.new("RGB", (W_, H_), BG)
     d = ImageDraw.Draw(out)
-    d.text((40, 24), "新キャラ（仮名：花）  ドット絵 v1", font=font(44), fill=TXT)
+    d.text((40, 24), "宵蓮（よいはす）  ドット絵 v1", font=font(44), fill=TXT)
     d.text((42, 80), "設定資料 5754.png をもとに作成。白緋と同じ骨格・関節の可動域・IK で動かす（太もも・すね 13、白緋は 11）",
            font=font(20), fill=SUB)
 
@@ -58,7 +58,7 @@ def build(path):
     big = lay.resize((lay.width * S, lay.height * S), Image.NEAREST)
     out.paste(big, (px, py), big)
     d.text((px + 60, py + ph - 26), "白緋 約56", font=font(18), fill=(70, 66, 80))
-    d.text((px + 210, py + ph - 26), "花 約62（7頭身）", font=font(18), fill=(70, 66, 80))
+    d.text((px + 210, py + ph - 26), "宵蓮 約62（7頭身）", font=font(18), fill=(70, 66, 80))
 
     # キーポーズ
     x0 = px + pw + 16
@@ -91,8 +91,8 @@ def build(path):
         d.rectangle([x, y, x + 36, y + 36], fill=hana.PAL[key])
         d.text((x + 46, y + 8), nm, font=font(18), fill=SUB)
     notes = [
-        "体術：脚が長いので蹴りが主役（上段蹴り・回し蹴り）。掌打の先から花弁が飛ぶ",
-        "魔法：花環の展開（足もとに蓮の輪）／天華の開花（必殺：巨大な蓮が咲いて爆ぜる）",
+        "魔術師：浮いたまま距離を取り、近づかない。花弁の刃（花びらの飛び道具）を連射する",
+        "花環の罠（相手の足もとに蓮の輪→花びらの柱）／天華の開花（必殺：背後に巨大な蓮が咲く）",
         "ケープ・リボン・ボブの毛先は動きに合わせてなびく（白緋の髪・尻尾と同じバネ）",
     ]
     for k, n in enumerate(notes):

@@ -1,17 +1,19 @@
 # -*- coding: utf-8 -*-
-"""第2戦：白緋 vs 花（仮名）— 約10秒・60fps・横 1920×1080・効果音つき。
+"""第2戦：白緋 vs 宵蓮（よいはす）— 約10秒・60fps・横 1920×1080・効果音つき。
 
   python3 fight2.py   → out/fight2.mp4（＋コマ送りシート）
 
+宵蓮は魔術師：地面から少し浮いたまま距離を取り、近づかずに魔法だけで戦う。
 ■ 流れ（動きの時計。ヒットストップの分だけ実際の動画は少し長くなる）
-  0.0–1.2  にらみ合い＋対戦表示（VS）
-  1.2–2.3  花の攻め：踏み込み → 掌打2発（白緋は扇で受ける）→ 上段蹴りでガードを崩す → 花弁の衝撃で白緋を吹き飛ばす
-  2.3–3.5  花：跳び下がって花環の展開 → 天華の開花（背後で大きな蓮がひらき始める）
-  3.2–     白緋：縮地の一閃で割り込み、蓮ごと斬り散らす → 二閃・三閃 → 舞 → 決め → 九尾焔の爆撃 → とどめ（第1話と同じ動き）
-  〜9.6    花はダウン。決着の表示
+  0.0–1.2  にらみ合い＋対戦表示（VS）。宵蓮は浮いている
+  1.2–2.0  花弁の刃：宵蓮が花びらの刃を3連射 → 白緋は扇で弾きながら前へ進む
+  1.9–2.7  花環の罠：白緋の足もとに蓮の輪 → 花びらの柱が噴き上がり、白緋を打ち上げる
+  2.6–3.5  天華の開花：宵蓮が浮いたまま詠唱し、背後に巨大な蓮がひらいていく
+  3.2–     白緋：縮地の一閃で飛び込み、蓮ごと斬り散らす → 二閃・三閃 → 舞 → 決め → 九尾焔の爆撃 → とどめ
+  〜9.6    宵蓮はダウン。決着の表示
 
-白緋の反撃パートは anim.py のタイムラインを SHIFT 秒ずらして使う。花のやられ方は人形（anim.mkeys）の動きを
-花の背丈（脚 13・13）に合わせて写したもの。全フレームで二人とも関節の可動域を検査する。
+白緋の反撃パートは anim.py のタイムラインを SHIFT 秒・XC ドットずらして使う。宵蓮のやられ方は人形（anim.mkeys）の
+動きを宵蓮の背丈（脚 13・13）に合わせて写したもの。全フレームで二人とも関節の可動域を検査する。
 """
 import math
 import os
@@ -35,77 +37,85 @@ from poses import resolve, check
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHIFT = 2.60                 # 白緋の反撃（anim.py のタイムライン）をずらす秒数
+XC = 12                      # 同じく横にずらすドット数（宵蓮と距離を取るため、全体を右へ）
 DURATION = 9.6
 G = poses.ANKLE_Y
 LEGS = (hana.THIGH, hana.SHIN)
-NAME_L, NAME_R = "花", "白緋"   # 表示名（花は仮名）
+NAME_L, NAME_R = "宵蓮", "白緋"   # 表示名
 FINAL_T = anim.FINAL_T + SHIFT
 
 # ------------------------------------------------------------------ 白緋
-XS = -16          # 白緋の最初の立ち位置
+XS = XC + 12      # 白緋の最初の立ち位置（宵蓮から遠い）
 
 
 def S(pose, dx):
     return shift(pose, dx)
 
 
-SG = dict(STAND, lean=-4, hip=(0.5, -23.5), f_foot=(-4, G), b_foot=(5, G), f_up=205, f_low=275,
-          b_up=150, b_low=230, fan="closed", fan_ang=275, face="normal")
-SG_PUSH = dict(SG, lean=-9, hip=(1.5, -23.2))
-S_BROKEN = dict(STAND, lean=-15, hip=(1.5, -23.5), f_foot=(-4, G), b_foot=(5, G), f_up=235, f_low=250,
-                b_up=165, b_low=205, fan="closed", fan_ang=250, face="shout")
-S_RECOIL = dict(STAND, lean=-18, hip=(2, -23), f_foot=(-3, G), b_foot=(6, G), f_up=150, f_low=175,
-                b_up=130, b_low=160, fan="closed", fan_ang=170, face="closed")
+def AIR(pose):
+    """足の位置指定を外して空中のポーズにする"""
+    p = dict(pose)
+    p.pop("f_foot", None)
+    p.pop("b_foot", None)
+    return p
+
+
+# 扇を開いて構える／上で弾く／下で弾く
+SP_READY = dict(STAND, lean=2, hip=(0, -23.5), f_foot=(-4, G), b_foot=(5, G), f_up=130, f_low=200,
+                b_up=100, b_low=140, fan="open", fan_ang=200, face="normal")
+SP_HIGH = dict(STAND, lean=-6, hip=(0.5, -23), f_foot=(-5, G), b_foot=(5, G), f_up=215, f_low=235,
+               b_up=120, b_low=170, fan="open", fan_ang=230, face="normal")
+SP_LOW = dict(STAND, lean=10, hip=(-0.5, -22), f_foot=(-6, G), b_foot=(5, G), f_up=150, f_low=165,
+              b_up=70, b_low=100, fan="open", fan_ang=160, face="shout")
+S_AIR_HIT = AIR(dict(STAND, lean=-15, hip=(0, -36), f_thigh=100, f_shin=82, b_thigh=82, b_shin=70,
+                     f_up=150, f_low=172, b_up=128, b_low=150, fan="open", fan_ang=172, face="closed"))
 S_CROUCH = dict(STAND, lean=16, hip=(0, -17), f_foot=(-8, G), b_foot=(7, G), f_up=105, f_low=120,
-                b_up=60, b_low=90, fan="closed", fan_ang=120, face="normal")
+                b_up=60, b_low=90, fan="open", fan_ang=130, face="normal")
 
 
 def shirahi_keys():
     k = []
     add = lambda *a, **kw: k.append(Key(*a, **kw))
     add(0.00, "q", dict(fan="closed"), hip=(XS, 0), label="構え")
-    add(1.38, "s", S(SG, XS), label="受け")
-    add(1.45, "s", S(SG, XS))
-    add(1.52, "s", S(SG_PUSH, XS + 3), ease="out")
-    add(1.60, "s", S(SG, XS + 3))
-    add(1.62, "s", S(SG, XS + 3))
-    add(1.69, "s", S(SG_PUSH, XS + 6), ease="out")
-    add(1.78, "s", S(SG, XS + 6))
-    add(1.82, "s", S(SG, XS + 6))
-    add(1.92, "s", S(S_BROKEN, XS + 11), ease="out")
-    add(2.04, "s", S(dict(SG, lean=-6), XS + 11))
-    add(2.10, "s", S(dict(SG, lean=-6), XS + 11), label="被弾")
-    add(2.20, "s", S(S_RECOIL, XS + 19), ease="out")
-    add(2.36, "s", S(S_CROUCH, XS + 20), ease="out")
-    add(2.85, "s", S(dict(S_CROUCH, hip=(0, -17.5), lean=13), XS + 20))
-    add(3.08, "s", S(dict(STAND, fan="closed"), 0.5), ease="io")
+    add(1.22, "s", S(SP_READY, XS), label="弾き")
+    # 花弁の刃を3つ弾きながら、1歩ずつ前へ
+    for t_hit, pose, dx in ((1.50, SP_HIGH, -3), (1.68, SP_LOW, -6), (1.86, SP_HIGH, -9)):
+        add(t_hit - 0.06, "s", S(SP_READY, XS + dx + 2))
+        add(t_hit, "s", S(pose, XS + dx), ease="in")
+        add(t_hit + 0.08, "s", S(SP_READY, XS + dx), ease="out")
+    add(2.10, "s", S(dict(SP_READY, lean=8, hip=(0, -22)), XS - 9), label="罠")       # 足もとの輪に気づく
+    add(2.22, "s", S(dict(SP_READY, lean=8, hip=(0, -22)), XS - 9), label="被弾")
+    add(2.36, "s", S(S_AIR_HIT, XS - 5), ease="out2")                                # 花びらの柱に打ち上げられる
+    add(2.52, "s", S(dict(S_AIR_HIT, hip=(0, -30), lean=-6), XS - 2), ease="in2")
+    add(2.62, "s", S(S_CROUCH, XS - 1), ease="out")
+    add(2.95, "s", S(dict(S_CROUCH, hip=(0, -17.5), lean=13), XS - 1))
+    add(3.08, "s", S(dict(STAND, fan="closed"), XC + 0.5), ease="io")
     for key in anim.keys():
         if key.t >= 0.60 - 1e-9:
             key.t += SHIFT
+            key.pose = shift(key.pose, XC) if key.view in ("s", "s_flip") else key.pose
+            if key.hip is not None:
+                key.hip = (key.hip[0] + XC, key.hip[1])
             k.append(key)
     k[-1].t = DURATION
     return k
 
 
-# ------------------------------------------------------------------ 花
-HS = dict(hana.STAND, lean=6, hip=(0, -26), f_foot=(-7, G), b_foot=(7, G), f_up=150, f_low=250, b_up=128, b_low=232)
+# ------------------------------------------------------------------ 宵蓮（魔術師：浮いたまま戦う）
+# 浮いているときの脚：つま先を下に軽く膝を曲げて垂らす（足は地面に着かない）
+HV = dict(hana.STAND, lean=-2, hip=(0, -28.5), f_thigh=100, f_shin=96, b_thigh=88, b_shin=86,
+          f_up=100, f_low=120, b_up=92, b_low=110, face="normal")
+HX = anim.MX + XC       # 宵蓮の位置（白緋の反撃の一閃がちょうど届く距離）
 
 
-def H(**over):
-    p = dict(HS)
-    p.update(over)
-    return p
-
-
-def Hair(**over):
-    """空中（足を角度で指定）"""
-    p = dict(hana.STAND)
+def Hv(**over):
+    p = dict(HV)
     p.update(over)
     return p
 
 
 def from_mannequin(mk):
-    """人形のやられ方を花の背丈に写す：腰の高さを 26/22 倍、空中のときは世界での腰の高さを保つ"""
+    """人形のやられ方を宵蓮の背丈に写す：腰の高さを 26/22 倍、空中のときは世界での腰の高さを保つ"""
     p = dict(hana.STAND)
     p.update({k: v for k, v in mk.pose.items() if k not in ("head_tilt",)})
     sc = (hana.THIGH + hana.SHIN) / (poses.THIGH + poses.SHIN)
@@ -114,45 +124,32 @@ def from_mannequin(mk):
     grounded = "f_foot" in p or "b_foot" in p
     pos = mk.pos if grounded else (mk.pos[0], mk.pos[1] + hy - hy * sc)
     p["face"] = "closed" if mk.rot > 200 else "shout"
-    return MKey(mk.t + SHIFT, p, pos, mk.rot, mk.squash, mk.ease)
+    return MKey(mk.t + SHIFT, p, (pos[0] + XC, pos[1]), mk.rot, mk.squash, mk.ease)
 
 
 def hana_keys():
     k = []
     add = lambda *a, **kw: k.append(MKey(*a, **kw))
-    X0 = -62
-    add(0.00, H(), (X0, 0))
-    add(0.70, H(lean=7, hip=(0, -25.6)), (X0, 0))
-    add(1.20, H(), (X0, 0))
-    add(1.30, H(lean=26, hip=(-5, -23), f_foot=(-13, G), b_foot=(9, G), f_up=70, f_low=95, b_up=60, b_low=85),
-        (-52, 0), ease="in2")                                                   # 踏み込み（滑るように詰める）
-    add(1.40, H(lean=10, hip=(-2, -25), f_foot=(-10, G), b_foot=(7, G)), (-43, 0), ease="out")
-    add(1.45, H(lean=14, hip=(-3, -25), f_foot=(-12, G), b_foot=(7, G), f_up=182, f_low=186, face="shout"),
-        (-43, 0), ease="in")                                                    # 掌打 1
-    add(1.54, H(lean=10, hip=(-2, -25), f_foot=(-12, G), b_foot=(7, G), f_up=140, f_low=240, b_up=150, b_low=200),
-        (-43, 0))
-    add(1.62, H(lean=16, hip=(-4, -25), f_foot=(-12, G), b_foot=(7, G), b_up=180, b_low=186, f_up=140, f_low=240,
-                face="shout"), (-43, 0), ease="in")                             # 掌打 2（奥の手）
-    add(1.70, H(lean=4, f_foot=(-10, G)), (-43, 0))
-    add(1.76, Hair(lean=-10, hip=(1, -28), b_foot=(5, G), f_thigh=175, f_shin=100, f_up=150, f_low=240,
-                   b_up=120, b_low=220), (-43, 0))                              # 蹴りの溜め（膝を抱える）
-    add(1.82, Hair(lean=-20, hip=(1.5, -28.5), b_foot=(5, G), f_thigh=216, f_shin=212, f_up=165, f_low=185,
-                   b_up=58, b_low=80, face="shout"), (-43, 0), ease="in")       # 上段蹴り
-    add(1.92, H(f_foot=(-6, G), b_foot=(5, G)), (-43, 0), ease="out")
-    add(2.00, H(lean=-6, hip=(2, -26), f_foot=(-8, G), b_foot=(7, G), f_up=70, f_low=150, b_up=140, b_low=200),
-        (-43, 0))                                                               # 花弁の衝撃：掌を腰へ引く
-    add(2.10, H(lean=14, hip=(-4, -25), f_foot=(-14, G), b_foot=(7, G), f_up=182, f_low=186, b_up=60, b_low=118,
-                face="shout"), (-43, 0), ease="in")                             # 掌を突き出す
-    add(2.25, H(lean=10, hip=(-2, -21), f_foot=(-12, G), b_foot=(7, G), f_up=150, f_low=230), (-43, 0))
-    add(2.45, Hair(lean=-6, hip=(0, -28.5), f_thigh=150, f_shin=90, b_thigh=120, b_shin=70, f_up=140, f_low=200,
-                   b_up=100, b_low=150), (-52, -14), ease="out2")               # 跳び下がる
-    add(2.62, H(lean=12, hip=(0, -22), f_foot=(-8, G), b_foot=(8, G)), (-57, 0), ease="in2")
-    add(2.78, H(lean=2, hip=(0, -25.5), f_foot=(-8, G), b_foot=(8, G), f_up=150, f_low=165, b_up=50, b_low=62,
-                face="closed"), (-57, 0))                                       # 花環の展開
-    add(3.10, H(lean=-6, hip=(0, -27.5), f_foot=(-8, G), b_foot=(8, G), f_up=212, f_low=240, b_up=226, b_low=252,
-                face="closed"), (-57, 0))                                       # 天華の開花（詠唱）
-    add(3.52, H(lean=-8, hip=(0, -27.8), f_foot=(-8, G), b_foot=(8, G), f_up=215, f_low=243, b_up=229, b_low=255,
-                face="closed"), (-57, 0))
+    add(0.00, Hv(), (HX - 6, -8))
+    add(0.60, Hv(hip=(0, -28.2)), (HX - 5, -10))                                   # ふわりと浮いて揺れる
+    add(1.10, Hv(), (HX - 2, -8))
+    add(1.22, Hv(lean=-6, f_up=140, f_low=200, b_up=60, b_low=80), (HX, -9))     # 手を引いて溜める
+    # 花弁の刃 ×3（手前の手 → 奥の手 → 両手）
+    add(1.30, Hv(lean=8, f_up=178, f_low=182, b_up=60, b_low=90, face="shout"), (HX, -9), ease="in")
+    add(1.40, Hv(lean=2, f_up=150, f_low=200, b_up=120, b_low=180), (HX, -9))
+    add(1.48, Hv(lean=8, b_up=178, b_low=182, f_up=120, f_low=200, face="shout"), (HX, -9), ease="in")
+    add(1.58, Hv(lean=2, f_up=140, f_low=170, b_up=130, b_low=175), (HX, -9))
+    add(1.66, Hv(lean=10, f_up=182, f_low=186, b_up=170, b_low=176, face="shout"), (HX, -9), ease="in")
+    add(1.80, Hv(), (HX, -9))
+    # 花環の罠：手のひらを白緋の足もとへ向け、振り上げて柱を噴かせる
+    add(1.92, Hv(lean=6, f_up=150, f_low=162, b_up=140, b_low=150, face="closed"), (HX, -10))
+    add(2.14, Hv(lean=6, f_up=145, f_low=158, b_up=136, b_low=146, face="closed"), (HX, -10))
+    add(2.22, Hv(lean=-4, f_up=215, f_low=240, b_up=200, b_low=225, face="shout"), (HX, -11), ease="in")
+    add(2.42, Hv(), (HX, -11))
+    # 天華の開花：浮き上がりながら詠唱
+    add(2.62, Hv(lean=-6, f_up=212, f_low=240, b_up=226, b_low=252, face="closed"), (HX, -12))
+    add(3.10, Hv(lean=-7, f_up=214, f_low=242, b_up=228, b_low=254, face="closed"), (HX, -14))
+    add(3.52, Hv(lean=-8, f_up=215, f_low=243, b_up=229, b_low=255, face="closed"), (HX, -15))
     for mk in anim.mkeys():
         if mk.t >= 1.0:
             k.append(from_mannequin(mk))
@@ -195,16 +192,18 @@ def draw_hana(pose, pos, rot, sq_x, sq_y, flash=False):
 
 
 # ------------------------------------------------------------------ 出来事
-# 花の攻撃が白緋に当たる：(時刻, 種類, 白緋が光る F, ヒットストップ F, 揺れ)
-HANA_HITS = [(1.45, "guard", 0, 3, 1), (1.62, "guard", 0, 3, 1), (1.82, "guard", 0, 5, 2), (2.10, "petal", 2, 7, 2)]
+# 宵蓮の魔法が白緋に当たる：(時刻, 種類, 白緋が光る F, ヒットストップ F, 揺れ)。guard＝扇で弾く
+HANA_HITS = [(1.50, "guard", 0, 3, 1), (1.68, "guard", 0, 3, 1), (1.86, "guard", 0, 3, 1), (2.22, "petal", 2, 7, 2)]
+# 花弁の刃：(撃つ時刻, 着く時刻, 白緋の腰からの高さ)
+SHOTS = [(1.30, 1.50, -12), (1.48, 1.68, -5), (1.66, 1.86, -12)]
+TRAP_AT, PILLAR_AT = 1.94, 2.22          # 足もとの輪、花びらの柱
 # 床の土煙：(時刻, 誰, 足, 向き, 大きさ)
 DUST = ([(t + SHIFT, "s", side, d, size) for t, side, d, size in anim.DUST_EVENTS] +
-        [(1.22, "h", "b", -1, 0.9), (1.40, "h", "f", +1, 0.7), (2.20, "s", "b", +1, 1.0), (2.36, "s", "f", 0, 0.8),
-         (2.62, "h", "f", 0, 1.0)])
+        [(2.62, "s", "f", 0, 1.0)])
 SFX = ([(t + SHIFT, kind, size, "s") for t, kind, size in anim.SFX_AT] +
-       [(1.20, "dash", 1.0, "h"), (1.42, "punch", 1.0, "h"), (1.59, "punch", 1.0, "h"), (1.77, "swing", 1.3, "h"),
-        (2.78, "ring", 1.0, "h"), (3.02, "bloom", 1.0, "h")])
-RING_AT, LOTUS_AT, CUT_AT = 2.78, 3.10, 0.93 + SHIFT      # 花環・蓮を出す時刻、一閃で斬り散らす時刻
+       [(t0, "cast", 1.0, "h") for t0, _, _ in SHOTS] +
+       [(TRAP_AT, "ring", 1.0, "s"), (2.62, "ring", 1.0, "h"), (2.95, "bloom", 1.0, "h")])
+RING_AT, LOTUS_AT, CUT_AT = 2.62, 2.66, 0.93 + SHIFT      # 宵蓮の輪・蓮を出す時刻、一閃で斬り散らす時刻
 
 
 def foot_world_s(ks, t, side):
@@ -242,12 +241,12 @@ def overlay(frame, t):
         u = min(1, t / 0.25)
         a = 255 if t < 1.0 else int(255 * max(0, (1.3 - t) / 0.3))
         sl = (1 - u) ** 3 * 600
-        text_c(frame, "第2戦", OUT_W / 2, 250, 64, (240, 236, 244), a, 6)
-        text_c(frame, NAME_L, OUT_W / 2 - 430 - sl, 540, 150, (255, 178, 196), a)
-        text_c(frame, NAME_R, OUT_W / 2 + 430 + sl, 540, 150, (255, 110, 96), a)
+        text_c(frame, "第2戦", OUT_W / 2, 130, 64, (240, 236, 244), a, 6)
+        text_c(frame, NAME_L, OUT_W / 2 - 430 - sl, 300, 150, (255, 178, 196), a)
+        text_c(frame, NAME_R, OUT_W / 2 + 430 + sl, 300, 150, (255, 110, 96), a)
         if t > 0.18:
             s = 1 + 0.6 * max(0, (0.3 - t) / 0.12)
-            text_c(frame, "VS", OUT_W / 2, 540, int(170 * s), (255, 226, 140), a)
+            text_c(frame, "VS", OUT_W / 2, 300, int(170 * s), (255, 226, 140), a)
     t_ko = FINAL_T + 0.75 + 0.55            # とどめの後、ヒットストップ分を見込んだ実時間
     if t >= t_ko:
         u = min(1, (t - t_ko) / 0.12)
@@ -290,7 +289,7 @@ def build_frames():
     screen = None
     s_flash = m_flash = 0
     m_pulse = m_jolt = 0.0
-    tails = ring = lotus = None
+    tails = ring = lotus = trap = None
     final_done = False
     last_swing = -99
     camx, camy = float(ORIGIN_X - 40), float(GROUND - 52)
@@ -380,17 +379,19 @@ def build_frames():
         # ---- 当たり
         if new_hit and new_hit[0] == "h":
             _, kind, fl, stop, amp = new_hit
-            at = (s_hip[0] - 5, s_hip[1] - 9)
+            at = (s_hip[0] - 8, s_hip[1] - 9)
+            if kind == "petal":
+                at = (s_hip[0], s_hip[1] - 6)
             if kind == "guard":
-                fx.add(effects.Sparks(*at, 0.0, 12, 4.0, 70, rng))
-                fx.add(effects.Petals(*at, 0.0, 6, 2.5, 60, rng))
+                fx.add(effects.Sparks(*at, math.pi, 12, 4.0, 70, rng))
+                fx.add(effects.Petals(*at, math.pi, 10, 3.0, 70, rng))
                 fx.add(effects.Shockwave(*at, 0.0, 0.5, rng))
                 glow = (at[0], at[1], 4, 4, 22)
                 log.append((f, "guard", at[0], 1.0))
                 zoom.v += 0.02
             else:
                 s_flash = fl + 1
-                fx.add(effects.Petals(at[0] - 10, at[1], 0.0, 46, 5.5, 32, rng))
+                fx.add(effects.Petals(at[0], at[1] + 6, -math.pi / 2, 30, 5.0, 40, rng))
                 fx.add(effects.Shockwave(*at, 0.0, 1.1, rng))
                 fx.add(effects.Sparks(*at, 0.0, 16, 4.5, 60, rng))
                 glow = (at[0], at[1], 8, 8, 40)
@@ -424,10 +425,24 @@ def build_frames():
                 log.append((f, "shatter", hit_at[0], 1.0))
 
         # ---- 花の魔法
+        # 花弁の刃：撃つ瞬間に、着く時刻の白緋の位置を狙って飛ばす
+        for t0, t1, dy in SHOTS:
+            if not stopped and f_src == round(t0 * FPS):
+                _, tp_, _ = sample(ks, t1)
+                th = resolve(tp_)["hip"]
+                tgt = (ORIGIN_X + th[0] - 6, GROUND + th[1] + dy)
+                fx.add(effects.PetalBlade(m_hip[0] + 9, m_hip[1] - 10, *tgt, frames=round((t1 - t0) * FPS),
+                                          arc=rng.uniform(6, 14), rng=rng))
+        # 花環の罠：白緋の足もとに輪 → 花びらの柱
+        if not stopped and f_src == round(TRAP_AT * FPS):
+            trap = fx.add(effects.LotusRing(s_hip[0], GROUND, 14, rng=rng))
+        if not stopped and f_src == round(PILLAR_AT * FPS):
+            fx.add(effects.PetalPillar(s_hip[0], GROUND, 80, 34, rng))
+            trap.end()
         if not stopped and f_src == round(RING_AT * FPS):
             ring = fx.add(effects.LotusRing(m_hip[0], GROUND, 20, rng=rng))
         if not stopped and f_src == round(LOTUS_AT * FPS):
-            lotus = fx.add(effects.Lotus(m_hip[0] - 4, GROUND - 40, 1.7, 40, rng))
+            lotus = fx.add(effects.Lotus(m_hip[0] - 4, GROUND - 46, 1.8, 50, rng))
 
         # ---- 床の土煙・時刻で鳴る音
         if not stopped and f_src in dust_at:

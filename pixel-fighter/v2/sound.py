@@ -345,6 +345,18 @@ def s_ko(size=1.0):
     return norm(core + bell * 0.3, 0.95)
 
 
+def s_cast(size=1.0):
+    """魔法を放つ：きらめく和音＋「シュッ」と飛び出す風"""
+    d = 0.45
+    n = int(SR * d)
+    t = T(d)
+    x = np.zeros(n)
+    for f in (1047, 1319, 1568, 2093):
+        x += np.sin(2 * np.pi * f * t * (1 + 0.02 * t)) * env(n, 0.003, 0.18)
+    whoosh = swept_noise(d, lambda u: 1200 + 3500 * u, q=1.1) * env(n, 0.01, 0.12)
+    return norm(norm(x) * 0.5 + whoosh * 0.6, 0.6)
+
+
 def ambience(d):
     n = int(SR * d)
     wind = swept_noise(d, lambda u: 300 + 120 * math.sin(u * 7.0), q=0.6)
@@ -360,13 +372,13 @@ SOUNDS = {
     "slam": lambda s: s_slam(s), "suck": lambda s: s_suck(),
     "guard": lambda s: s_guard(s), "petal": lambda s: s_petal(s), "ring": lambda s: s_ring(),
     "bloom": lambda s: s_bloom(s), "shatter": lambda s: s_shatter(s), "intro": lambda s: s_intro(s),
-    "ko": lambda s: s_ko(s), "punch": lambda s: s_swing(0.7),
+    "ko": lambda s: s_ko(s), "punch": lambda s: s_swing(0.7), "cast": lambda s: s_cast(s),
 }
 # 音量：打撃（当たり・爆発・叩きつけ）は大きく、それ以外は控えめにして差をつける
 GAIN = {"swing": 0.45, "hit": 1.0, "big": 1.0, "dash": 0.5, "step": 0.35, "spin": 0.35, "swirl": 0.3,
         "kyubi": 0.35, "launch": 0.28, "boom": 0.75, "final": 1.0, "snap": 0.9, "slam": 0.7, "suck": 0.8,
         "guard": 0.85, "petal": 0.85, "ring": 0.45, "bloom": 0.55, "shatter": 0.7, "intro": 0.9, "ko": 0.85,
-        "punch": 0.45}
+        "punch": 0.45, "cast": 0.55}
 IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0, "guard": 0.03, "petal": 0.05}   # 打撃の直前にほかの音を引っ込める長さ（秒）
 
 

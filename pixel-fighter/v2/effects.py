@@ -15,6 +15,8 @@
   Petals     花の魔法の花びら（花弁の衝撃・ガードの火花・蓮が散るとき）
   LotusRing  花環の展開：足もとに広がる蓮の輪（回る花びらと立ちのぼる光の粒）
   Lotus      天華の開花：背後で大きな蓮がひらく。shatter() で斬り散らされる
+  PetalBlade 花弁の刃：弧を描いて飛ぶ大きな花びら（宵蓮の飛び道具）
+  PetalPillar 花環の罠：足もとから噴き上がる花びらの柱
 """
 import math
 import os
@@ -530,6 +532,72 @@ class Lotus(Effect):
                 fx.polys_back.append((petal_poly(self.x, self.y, a, Ls, (3.6 - layer * 0.5) * s),
                                       LOTUS[col] + (int(255 * fade),)))
         fx.polys_back.append((petal_poly(self.x, self.y + 1, -math.pi / 2, 6 * s * u, 3 * s), GOLD + (int(255 * fade),)))
+
+
+class PetalBlade(Effect):
+    """花弁の刃：大きな蓮の花びらが弧を描いて飛び、花びらと光の粒を引く。frames フレームで (x1,y1) に着く"""
+
+    def __init__(self, x0, y0, x1, y1, frames=12, arc=10, rng=None):
+        self.p0, self.p1, self.n, self.arc = (x0, y0), (x1, y1), frames, arc
+        self.t, self.hist = 0, []
+        self.rng = rng or np.random.default_rng(12)
+        self.spawn = []
+
+    def pos(self, u):
+        x = self.p0[0] + (self.p1[0] - self.p0[0]) * u
+        y = self.p0[1] + (self.p1[1] - self.p0[1]) * u - self.arc * 4 * u * (1 - u)
+        return x, y
+
+    def update(self):
+        self.t += 1
+        self.hist.append(self.pos(min(1, self.t / self.n)))
+        self.hist = self.hist[-6:]
+        if self.t % 2 == 0:
+            x, y = self.hist[-1]
+            self.spawn.append(Petals(x, y, math.pi, 1, 0.8, 60, self.rng, (12, 22), gravity=0.03))
+        self.dead = self.t >= self.n
+
+    def draw(self, fx):
+        if len(self.hist) < 2:
+            return
+        (x0, y0), (x1, y1) = self.hist[-2], self.hist[-1]
+        ang = math.atan2(y1 - y0, x1 - x0)
+        for k, (hx, hy) in enumerate(self.hist[:-1]):          # 残光
+            u = (k + 1) / len(self.hist)
+            fx.polys.append((petal_poly(hx, hy, ang + math.pi, 5 * u, 1.2 * u), LOTUS[2] + (int(150 * u),)))
+        fx.polys.append((petal_poly(x1, y1, ang + math.pi, 10, 2.8), LOTUS[1] + (255,)))
+        fx.polys.append((petal_poly(x1, y1, ang + math.pi, 6, 1.2), LOTUS[0] + (255,)))
+        fx.glows.append((x1, y1, 9, 0.35))
+
+
+class PetalPillar(Effect):
+    """花環の罠：足もとの輪から花びらの柱が噴き上がる"""
+
+    def __init__(self, x, ground, height=70, frames=30, rng=None):
+        self.x, self.g, self.h, self.t, self.n = x, ground, height, 0, frames
+        rng = rng or np.random.default_rng(14)
+        self.spawn = [Petals(x, ground - 4, -math.pi / 2, 40, 6.5, 22, rng, (24, 44), gravity=0.05)]
+        self.seeds = rng.uniform(0, math.tau, 18)
+
+    def update(self):
+        self.t += 1
+        self.dead = self.t >= self.n
+
+    def draw(self, fx):
+        u = self.t / self.n
+        rise = min(1, self.t / 6)
+        fade = 1 - max(0, (u - 0.5) / 0.5)
+        top = self.h * rise
+        for k, ph in enumerate(self.seeds):
+            hgt = (self.t * 5 + k * 9) % max(1, top)
+            a = ph + self.t * 0.35
+            px = self.x + math.cos(a) * (5 + 3 * math.sin(k))
+            py = self.g - 2 - hgt
+            c = LOTUS[0 if math.sin(a) > 0 else 2]
+            target = fx.polys if math.sin(a) > 0 else fx.polys_back
+            target.append((petal_poly(px, py, -math.pi / 2 + math.sin(a) * 0.6, 6, 1.8), c + (int(255 * fade),)))
+        for k in range(5):           # 光の柱
+            fx.glows.append((self.x, self.g - top * (k + 0.5) / 5, 10, 0.3 * fade))
 
 
 # ------------------------------------------------------------------ まとめて描く
