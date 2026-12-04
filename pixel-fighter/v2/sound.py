@@ -434,6 +434,9 @@ def render(log, nframes, fps, path, stage_w=320, tail=1.2):
     st = np.stack([L, R], 1) * MASTER
     a_ = np.abs(st)
     st = np.where(a_ < 0.75, st, np.sign(st) * (0.75 + 0.07 * np.tanh((a_ - 0.75) / 0.07)))   # 上限 0.82（約 -1.7dBFS。AAC 変換で少し上がる分の余裕）
+    # 15kHz より上を落として、歪みの鋭い角を丸める（AAC に変換したときにピークが跳ね上がるのを防ぐ）
+    st = np.stack([fft_filter(st[:, 0], hi=15000, slope=4), fft_filter(st[:, 1], hi=15000, slope=4)], 1)
+    st = st / max(1.0, np.max(np.abs(st)) / 0.76)
     st = st[:int(SR * nframes / fps)]
     fo = int(SR * 0.3)
     st[-fo:] *= np.linspace(1, 0, fo)[:, None]
