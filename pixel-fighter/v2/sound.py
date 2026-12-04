@@ -433,7 +433,7 @@ def render(log, nframes, fps, path, stage_w=320, tail=1.2):
     # 仕上げ：全体は潰さず、0.8 を超えた頭だけなだらかに抑える（大小の差＝メリハリを残す）
     st = np.stack([L, R], 1) * MASTER
     a_ = np.abs(st)
-    st = np.where(a_ < 0.8, st, np.sign(st) * (0.8 + 0.1 * np.tanh((a_ - 0.8) / 0.1)))   # 上限 0.9（約 -0.9dBFS）
+    st = np.where(a_ < 0.75, st, np.sign(st) * (0.75 + 0.07 * np.tanh((a_ - 0.75) / 0.07)))   # 上限 0.82（約 -1.7dBFS。AAC 変換で少し上がる分の余裕）
     st = st[:int(SR * nframes / fps)]
     fo = int(SR * 0.3)
     st[-fo:] *= np.linspace(1, 0, fo)[:, None]
