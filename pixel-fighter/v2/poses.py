@@ -27,30 +27,33 @@ def norm(a):
     return (a + 180.0) % 360.0 - 180.0
 
 
-def ik_leg(hip, ankle):
-    """付け根 hip → 足首 ankle を結ぶ脚の (太もも角, すね角)。膝は前（-x）に出す。"""
+def ik_leg(hip, ankle, thigh=THIGH, shin=SHIN):
+    """付け根 hip → 足首 ankle を結ぶ脚の (太もも角, すね角)。膝は前（-x）に出す。
+    thigh, shin：脚の長さ（キャラごとに違う。白緋は 11・11）"""
     dx, dy = ankle[0] - hip[0], ankle[1] - hip[1]
-    d = min(math.hypot(dx, dy), THIGH + SHIN - 0.01)
+    d = min(math.hypot(dx, dy), thigh + shin - 0.01)
     base = math.degrees(math.atan2(dy, dx))
-    a = math.degrees(math.acos(d / (2 * THIGH)))
+    # 余弦定理：太もも側の角
+    a = math.degrees(math.acos(max(-1, min(1, (thigh * thigh + d * d - shin * shin) / (2 * thigh * d)))))
     best = None
     for s in (1, -1):
         th = base + s * a
-        kx = hip[0] + math.cos(math.radians(th)) * THIGH
+        kx = hip[0] + math.cos(math.radians(th)) * thigh
+        ky = hip[1] + math.sin(math.radians(th)) * thigh
         if best is None or kx < best[0]:
-            sh = base - s * a
+            sh = math.degrees(math.atan2(ankle[1] - ky, ankle[0] - kx))
             best = (kx, th, sh)
     return best[1] % 360, best[2] % 360
 
 
-def resolve(p):
+def resolve(p, thigh=THIGH, shin=SHIN):
     """足首指定の脚を角度に直した完全なポーズを返す。"""
     p = dict(p)
     hx, hy = p["hip"]
     for k, off in (("f", HIP_F), ("b", HIP_B)):
         if k + "_foot" in p:
             fx, fy = p[k + "_foot"]
-            th, sh = ik_leg((hx + off[0], hy + off[1]), (fx, fy))
+            th, sh = ik_leg((hx + off[0], hy + off[1]), (fx, fy), thigh, shin)
             p[k + "_thigh"], p[k + "_shin"] = th, sh
     return p
 
