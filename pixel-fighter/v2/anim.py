@@ -61,9 +61,10 @@ def ease(kind, u):
 
 
 # ------------------------------------------------------------------ 補間
-def lerp(a, b, t):
-    """横向きポーズの中割り。脚は1本ずつ：両方で足が地面なら足の位置を補間、そうでなければ角度で補間。"""
-    ra, rb = resolve(a), resolve(b)
+def lerp(a, b, t, legs=(poses.THIGH, poses.SHIN)):
+    """横向きポーズの中割り。脚は1本ずつ：両方で足が地面なら足の位置を補間、そうでなければ角度で補間。
+    legs：(太もも, すね) の長さ（キャラごとに違う）"""
+    ra, rb = resolve(a, *legs), resolve(b, *legs)
     out = dict(b if t >= 0.5 else a)
     for k in ("fan", "face"):
         out[k] = (b if t >= 0.5 else a).get(k, out.get(k))
@@ -88,7 +89,7 @@ def lerp(a, b, t):
     wr_a = norm(a.get("fan_ang", 90) - a["f_low"])
     wr_b = norm(b.get("fan_ang", 90) - b["f_low"])
     out["fan_ang"] = out["f_low"] + wr_a + (wr_b - wr_a) * t
-    for k in ("lean", "tail", "hair", "fan_spread"):
+    for k in ("lean", "tail", "hair", "fan_spread", "cape", "head_tilt"):
         d = 130 if k == "fan_spread" else 0
         va, vb = a.get(k, d), b.get(k, d)
         out[k] = va + (vb - va) * t

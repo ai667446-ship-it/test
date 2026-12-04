@@ -264,6 +264,87 @@ def s_slam(size=1.0):
     return norm(core + norm(flop) * 0.6 + norm(dust), 0.6 + 0.4 * min(size, 1.0))
 
 
+def s_guard(size=1.0):
+    """ガード：扇で受け止める硬い「ガッ」。芯は軽め、擦れと硬い打音を強く"""
+    d = 0.35
+    n = int(SR * d)
+    t = T(d)
+    core = punch(220, 90, d, 0.06, drive=3.0)
+    knock = (np.sin(2 * np.pi * 1450 * t) + 0.5 * np.sin(2 * np.pi * 2380 * t)) * env(n, 0.0004, 0.03)
+    scrape = fft_filter(noise(n), lo=1500, hi=9000) * env(n, 0.001, 0.08)
+    return norm(core * 0.8 + knock * 0.6 + norm(scrape) * 0.5, 0.9)
+
+
+def s_petal(size=1.0):
+    """花弁の衝撃：ふわっと吸ってから「ボフッ」と花びらの風が噴き出す＋きらめき"""
+    d = 0.9
+    n = int(SR * d)
+    t = T(d)
+    gust = swept_noise(d, lambda u: 2200 * (1 - u) + 500, q=0.9) * env(n, 0.006, 0.35)
+    core = punch(140, 50, d, 0.12, drive=3.0)
+    shimmer = np.zeros(n)
+    for f in (1567, 2093, 2637, 3136):
+        shimmer += np.sin(2 * np.pi * f * t) * env(n, 0.002, 0.35 + rng.uniform(0, 0.2))
+    return norm(norm(gust) * 0.7 + core * 0.8 + norm(shimmer) * 0.25, 0.9)
+
+
+def s_ring(d=0.9):
+    """花環の展開：鈴のような和音がふくらむ"""
+    n = int(SR * d)
+    t = T(d)
+    x = np.zeros(n)
+    for k, f in enumerate((523, 659, 784, 1047, 1319)):
+        x += np.sin(2 * np.pi * f * t + k) * (0.6 + 0.4 * np.sin(2 * np.pi * (4 + k) * t))
+    return norm(x * swell(n, 0.4, 1.4, 1.4), 0.4)
+
+
+def s_bloom(d=1.0):
+    """天華の開花の溜め：低い唸りと高い和音が重なって高まっていく（途中で斬られる）"""
+    n = int(SR * d)
+    t = T(d)
+    x = np.zeros(n)
+    for f in (130.8, 196, 261.6, 392, 523, 784):
+        x += np.sin(2 * np.pi * f * t * (1 + 0.15 * (t / d) ** 2)) / (1 + f / 400)
+    air = swept_noise(d, lambda u: 400 + 3000 * u ** 2, q=1.2) * 0.3
+    return norm((x + air) * np.linspace(0.05, 1, n) ** 1.5, 0.6)
+
+
+def s_shatter(size=1.0):
+    """蓮が斬り散らされる：ガラスのような高いきらめきが散る"""
+    d = 1.0
+    n = int(SR * d)
+    out = np.zeros(n)
+    for _ in range(26):
+        p = int(rng.uniform(0, n * 0.5))
+        f = rng.uniform(2500, 7000)
+        L = int(SR * rng.uniform(0.05, 0.25))
+        L = min(L, n - p)
+        tt = np.arange(L) / SR
+        out[p:p + L] += np.sin(2 * np.pi * f * tt) * np.exp(-tt * rng.uniform(10, 30)) * rng.uniform(0.3, 1)
+    burst = fft_filter(noise(n), lo=3000, hi=14000) * env(n, 0.001, 0.12)
+    return norm(out + norm(burst) * 0.6, 0.7)
+
+
+def s_intro(size=1.0):
+    """対戦表示：重い「ドン」と金属的な残響"""
+    d = 1.6
+    n = int(SR * d)
+    t = T(d)
+    core = punch(120, 38, d, 0.3, drive=4.0)
+    ring = (np.sin(2 * np.pi * 220 * t) + 0.5 * np.sin(2 * np.pi * 330 * t) + 0.3 * np.sin(2 * np.pi * 523 * t)) * env(n, 0.002, 0.9)
+    return norm(core + ring * 0.35, 0.95)
+
+
+def s_ko(size=1.0):
+    """決着：残響の長い低い一撃と高い鈴"""
+    d = 2.4
+    n = int(SR * d)
+    t = T(d)
+    core = punch(100, 34, d, 0.5, drive=4.0)
+    bell = (np.sin(2 * np.pi * 784 * t) + 0.6 * np.sin(2 * np.pi * 1175 * t) + 0.3 * np.sin(2 * np.pi * 1568 * t)) * env(n, 0.002, 1.6)
+    return norm(core + bell * 0.3, 0.95)
+
+
 def ambience(d):
     n = int(SR * d)
     wind = swept_noise(d, lambda u: 300 + 120 * math.sin(u * 7.0), q=0.6)
@@ -277,11 +358,16 @@ SOUNDS = {
     "swirl": lambda s: s_swirl(), "kyubi": lambda s: s_kyubi(), "launch": lambda s: s_launch(s),
     "boom": lambda s: s_boom(s), "final": lambda s: s_final(), "snap": lambda s: s_snap(),
     "slam": lambda s: s_slam(s), "suck": lambda s: s_suck(),
+    "guard": lambda s: s_guard(s), "petal": lambda s: s_petal(s), "ring": lambda s: s_ring(),
+    "bloom": lambda s: s_bloom(s), "shatter": lambda s: s_shatter(s), "intro": lambda s: s_intro(s),
+    "ko": lambda s: s_ko(s), "punch": lambda s: s_swing(0.7),
 }
 # 音量：打撃（当たり・爆発・叩きつけ）は大きく、それ以外は控えめにして差をつける
 GAIN = {"swing": 0.45, "hit": 1.0, "big": 1.0, "dash": 0.5, "step": 0.35, "spin": 0.35, "swirl": 0.3,
-        "kyubi": 0.35, "launch": 0.28, "boom": 0.75, "final": 1.0, "snap": 0.9, "slam": 0.7, "suck": 0.8}
-IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0}   # 打撃の直前にほかの音を引っ込める長さ（秒）
+        "kyubi": 0.35, "launch": 0.28, "boom": 0.75, "final": 1.0, "snap": 0.9, "slam": 0.7, "suck": 0.8,
+        "guard": 0.85, "petal": 0.85, "ring": 0.45, "bloom": 0.55, "shatter": 0.7, "intro": 0.9, "ko": 0.85,
+        "punch": 0.45}
+IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0, "guard": 0.03, "petal": 0.05}   # 打撃の直前にほかの音を引っ込める長さ（秒）
 
 
 def render(log, nframes, fps, path, stage_w=320, tail=1.2):
@@ -289,7 +375,7 @@ def render(log, nframes, fps, path, stage_w=320, tail=1.2):
     d = nframes / fps + tail
     n = int(SR * d)
     # 攻撃の直前でない風切り・小さな足音は鳴らさない（音を絞ってメリハリを出す）
-    hits = [f for f, k, _, _ in log if k in ("hit", "big")]
+    hits = [f for f, k, _, _ in log if k in ("hit", "big", "guard", "petal")]
     log = [e for e in log if not (e[1] == "swing" and not any(0 <= h - e[0] <= 10 for h in hits))
            and not (e[1] == "step" and e[3] < 0.95)]
     # とどめの 0.42 秒前から吸い込み

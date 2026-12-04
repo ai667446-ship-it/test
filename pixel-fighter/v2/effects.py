@@ -12,6 +12,9 @@
   Kyubi      決め「緋扇・九尾焔」：振り下ろした軌跡の炎の三日月＋扇から伸びる九本の炎の尾
   Explosion  爆発：白熱した芯 → 火の玉（ふくらみながら昇って冷える）→ 黒煙。破片と地面の衝撃の輪つき
   Meteor     狐火の火球：九本の尾の先から放物線で飛び、着いた所で爆発する（爆撃）
+  Petals     花の魔法の花びら（花弁の衝撃・ガードの火花・蓮が散るとき）
+  LotusRing  花環の展開：足もとに広がる蓮の輪（回る花びらと立ちのぼる光の粒）
+  Lotus      天華の開花：背後で大きな蓮がひらく。shatter() で斬り散らされる
 """
 import math
 import os
@@ -394,6 +397,141 @@ class Meteor(Effect):
         fx.fire.blob(hx, hy, 2.6 * self.size + 0.6, 1.4)
 
 
+PETAL = [(255, 236, 240), (255, 196, 212), (246, 150, 182), (214, 100, 150)]   # 明るい → 濃い
+LOTUS = [(255, 240, 244), (255, 206, 222), (240, 150, 186), (190, 90, 140)]
+GOLD = (255, 214, 130)
+
+
+def petal_poly(x, y, ang, L, w):
+    """先のとがった花びら（しずく形）の頂点"""
+    ca, sa = math.cos(ang), math.sin(ang)
+    pts = []
+    for k in range(9):
+        u = k / 8
+        r = math.sin(math.pi * u) ** 0.8 * w * (1 - 0.35 * u)
+        px, py = u * L, r
+        pts.append((x + px * ca - py * sa, y + px * sa + py * ca))
+    for k in range(7, 0, -1):
+        u = k / 8
+        r = math.sin(math.pi * u) ** 0.8 * w * (1 - 0.35 * u)
+        px, py = u * L, -r
+        pts.append((x + px * ca - py * sa, y + px * sa + py * ca))
+    return pts
+
+
+class Petals(Effect):
+    """花びらの粒：dir へ扇状に飛び、ひらひら回りながら減速して落ちる"""
+
+    def __init__(self, x, y, dir, n=20, speed=4.0, spread=40, rng=None, life=(24, 44), gravity=0.04):
+        rng = rng or np.random.default_rng(4)
+        self.p = []
+        self.g = gravity
+        for _ in range(n):
+            a = dir + math.radians(rng.uniform(-spread, spread))
+            sp = speed * rng.uniform(0.35, 1.15)
+            self.p.append([x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), math.cos(a) * sp, math.sin(a) * sp,
+                           rng.uniform(0, math.tau), rng.uniform(-0.35, 0.35), 0, int(rng.uniform(*life)),
+                           int(rng.integers(0, 3)), rng.uniform(1.6, 2.8)])
+
+    def update(self):
+        for q in self.p:
+            q[0] += q[2]
+            q[1] += q[3]
+            q[2] *= 0.9
+            q[3] = q[3] * 0.9 + self.g
+            q[4] += q[5]
+            q[6] += 1
+        self.p = [q for q in self.p if q[6] < q[7]]
+        self.dead = not self.p
+
+    def draw(self, fx):
+        for x, y, vx, vy, ang, _, age, life, col, L in self.p:
+            u = age / life
+            flip = abs(math.cos(ang * 1.7))          # ひらひら：幅が変わる
+            c = PETAL[min(3, col + int(u * 2))]
+            fx.polys.append((petal_poly(x, y, ang, L * (1 - 0.4 * u), 0.5 + 0.8 * flip), c + (255,)))
+
+
+class LotusRing(Effect):
+    """花環の展開：足もとに蓮の輪。花びらが輪の上を回り、光の粒が立ちのぼる"""
+    layer = "back"
+
+    def __init__(self, x, ground, r=20, life=60, rng=None):
+        self.x, self.g, self.r, self.t, self.life = x, ground, r, 0, life
+        self.rng = rng or np.random.default_rng(6)
+        self.spawn = []
+        self.ended = None
+
+    def end(self):
+        self.ended = self.t
+
+    def update(self):
+        self.t += 1
+        if self.ended is None and self.t % 3 == 0:
+            a = self.rng.uniform(0, math.tau)
+            self.spawn.append(Petals(self.x + math.cos(a) * self.r, self.g - 1 + math.sin(a) * self.r * 0.25,
+                                     -math.pi / 2, 1, 0.9, 20, self.rng, (20, 34), gravity=-0.02))
+        if self.ended is not None and self.t - self.ended > 12:
+            self.dead = True
+
+    def draw(self, fx):
+        grow = min(1, self.t / 14)
+        fade = 1.0 if self.ended is None else max(0, 1 - (self.t - self.ended) / 12)
+        r = self.r * (1 - (1 - grow) ** 3)
+        for k in range(12):         # 輪の上に寝かせた花びら（回る）
+            a = self.t * 0.05 + k * math.tau / 12
+            px, py = self.x + math.cos(a) * r, self.g - 1 + math.sin(a) * r * 0.25
+            c = LOTUS[1 if math.sin(a) > 0 else 2]
+            fx.polys_back.append((petal_poly(px, py, a + math.pi / 2, 5 * grow, 1.4), c + (int(255 * fade),)))
+        # 光る輪
+        fx.rings.append((self.x, self.g - 1, r, r * 0.25, GOLD + (int(220 * fade),)))
+        fx.rings.append((self.x, self.g - 1, r * 0.7, r * 0.7 * 0.25, LOTUS[1] + (int(160 * fade),)))
+
+
+class Lotus(Effect):
+    """天華の開花：中心 (x, y) に大きな蓮がつぼみから開いていく。shatter() で花びらが斬り散らされる"""
+    layer = "back"
+
+    def __init__(self, x, y, size=1.0, open_frames=40, rng=None):
+        self.x, self.y, self.size, self.t, self.n = x, y, size, 0, open_frames
+        self.rng = rng or np.random.default_rng(8)
+        self.spawn = []
+        self.broken = None
+
+    def shatter(self):
+        if self.broken is not None:
+            return
+        self.broken = self.t
+        u = min(1, self.t / self.n)
+        for layer in range(3):
+            for k in range(8):
+                a = -math.pi / 2 + (k - 3.5) * (0.42 - layer * 0.08) * (0.4 + u)
+                self.spawn.append(Petals(self.x + math.cos(a) * 10 * self.size, self.y + math.sin(a) * 10 * self.size,
+                                         a, 2, 4.5, 25, self.rng, (30, 50), gravity=0.05))
+
+    def update(self):
+        self.t += 1
+        if self.broken is not None and self.t - self.broken > 8:
+            self.dead = True
+
+    def draw(self, fx):
+        u = min(1.0, self.t / self.n)
+        u = 1 - (1 - u) ** 2
+        fade = 1.0 if self.broken is None else max(0.0, 1 - (self.t - self.broken) / 8)
+        s = self.size
+        # 金の光（中心）
+        fx.glows.append((self.x, self.y - 4 * s, (10 + 14 * u) * s, 0.35 * u * fade))
+        # 外側の大きな花びら → 内側の小さな花びら（後ろから順に）
+        for layer, (n, L, spread, col) in enumerate(((7, 26, 1.25, 3), (7, 22, 0.95, 2), (5, 17, 0.6, 1), (3, 11, 0.3, 0))):
+            for k in range(n):
+                off = (k - (n - 1) / 2) / max(1, (n - 1) / 2)
+                a = -math.pi / 2 + off * spread * (0.25 + 0.75 * u)
+                Ls = L * s * (0.35 + 0.65 * u)
+                fx.polys_back.append((petal_poly(self.x, self.y, a, Ls, (3.6 - layer * 0.5) * s),
+                                      LOTUS[col] + (int(255 * fade),)))
+        fx.polys_back.append((petal_poly(self.x, self.y + 1, -math.pi / 2, 6 * s * u, 3 * s), GOLD + (int(255 * fade),)))
+
+
 # ------------------------------------------------------------------ まとめて描く
 class FX:
     def __init__(self, w, h, ground):
@@ -403,6 +541,8 @@ class FX:
         self.smoke, self.dust = Field(w, h), Field(w, h)
         self.smoke_dark = Field(w, h)
         self.boom = Field(w, h)          # 爆発の火の玉（重なりは明るい方を取る）
+        self.polys, self.polys_back = [], []     # 花びらなどの形（前・後ろ）
+        self.rings, self.glows = [], []          # 楕円の輪、なめらかな光（anim 側で拡大後に重ねる）
         self.events = []          # 爆発など、anim 側でカメラの揺れや人形の反応に使う出来事
         self.lines = []
         self.center = (0, 0)
@@ -429,18 +569,33 @@ class FX:
         for f in (self.fire, self.fire_back, self.smoke, self.dust, self.smoke_dark, self.boom):
             f.clear()
         self.lines = []
+        self.polys, self.polys_back, self.rings, self.glows = [], [], [], []
         for e in self.items:
             e.draw(self)
         back = Image.new("RGBA", (self.w, self.h))
         back.alpha_composite(self.dust.render(DUST, DUST_LV, 0.12))
         back.alpha_composite(self.fire_back.render(FIRE, FIRE_LV))
+        from PIL import ImageDraw
+        if self.polys_back or self.rings:
+            lay = Image.new("RGBA", (self.w, self.h))
+            d = ImageDraw.Draw(lay)
+            for x, y, rx, ry, c in self.rings:
+                d.ellipse([x - rx, y - ry, x + rx, y + ry], outline=c, width=1)
+            for pts, c in self.polys_back:
+                d.polygon(pts, fill=c, outline=tuple(int(v * 0.8) for v in c[:3]) + (c[3],))
+            back.alpha_composite(lay)
         front = Image.new("RGBA", (self.w, self.h))
         front.alpha_composite(self.smoke_dark.render(SMOKE_DARK, SMOKE_DARK_LV, 0.14))
         front.alpha_composite(self.boom.render(FIRE, FIRE_LV, 0.12))
         front.alpha_composite(self.smoke.render(SMOKE, SMOKE_LV, 0.14))
         front.alpha_composite(self.fire.render(FIRE, FIRE_LV))
+        if self.polys:
+            lay = Image.new("RGBA", (self.w, self.h))
+            d = ImageDraw.Draw(lay)
+            for pts, c in self.polys:
+                d.polygon(pts, fill=c)
+            front.alpha_composite(lay)
         if self.lines:
-            from PIL import ImageDraw
             d = ImageDraw.Draw(front)
             for a, b, c in self.lines:
                 d.line([a, b], fill=c, width=1)
