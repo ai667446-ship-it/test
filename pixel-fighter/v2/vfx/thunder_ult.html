@@ -1,0 +1,216 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- 雷霆の咆哮（銀霆の必殺）：右向きの雷の光線。1400×600、手もと＝(120,300)、床＝y 470。全体 1.8 秒。
+     層：Environment / Glow / Main(光線の体) / Core / Bolts(稲妻) / Spiral / Trail(流れ) / Shockwave / Particles / Residual
+     段階：蓄積 0–0.35 → 放出 0.35–0.43 → 最大出力 0.43–1.25 → 消失 1.25–1.45 → 残留 1.45–1.8 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; overflow: visible; }
+  .ab { transform-box: fill-box; }
+  /* ---- 段階ごとの包絡（各層の出入り） */
+  @keyframes life-beam   { 0%,19.4% {opacity:0; transform:scaleY(.2)} 21% {opacity:1; transform:scaleY(1.5)} 24% {transform:scaleY(1)}
+                           66% {opacity:1; transform:scaleY(1.08)} 78% {opacity:.85; transform:scaleY(.35)} 80.5%,100% {opacity:0; transform:scaleY(0)} }
+  @keyframes draw-beam   { 0%,19.4% {stroke-dashoffset:1300} 24% {stroke-dashoffset:0} 100% {stroke-dashoffset:0} }
+  @keyframes shrink-tail { 0%,69% {stroke-dashoffset:0} 80% {stroke-dashoffset:-1300} 100% {stroke-dashoffset:-1300} }
+  @keyframes pulse-w     { 0% {stroke-width:var(--w)} 50% {stroke-width:calc(var(--w) * 1.18)} 100% {stroke-width:var(--w)} }
+  @keyframes charge-in   { 0% {opacity:0; transform:rotate(var(--r0)) translateX(var(--d0)) scale(1.4)}
+                           15% {opacity:1}
+                           100% {opacity:0; transform:rotate(calc(var(--r0) + 300deg)) translateX(0) scale(.3)} }
+  @keyframes core-grow   { 0% {transform:scale(0); opacity:0} 8% {opacity:1} 18% {transform:scale(1)} 19.4% {transform:scale(1.7)}
+                           23% {transform:scale(1.05)} 66% {transform:scale(1.15)} 80% {transform:scale(.5); opacity:.8} 88%,100% {transform:scale(0); opacity:0} }
+  @keyframes spin        { from {transform:rotate(0)} to {transform:rotate(360deg)} }
+  @keyframes spin-r      { from {transform:rotate(0)} to {transform:rotate(-360deg)} }
+  @keyframes sigil       { 0% {opacity:0; transform:scale(.4) rotate(0)} 12% {opacity:.9} 19% {opacity:1; transform:scale(1.1) rotate(80deg)}
+                           24% {opacity:.0; transform:scale(1.9) rotate(110deg)} 100% {opacity:0} }
+  @keyframes flick       { 0% {opacity:1} 33% {opacity:0} 100% {opacity:0} }
+  @keyframes bolt-env    { 0%,20% {opacity:0} 22% {opacity:1} 70% {opacity:1} 80%,100% {opacity:0} }
+  @keyframes helix-run   { from {stroke-dashoffset:0} to {stroke-dashoffset:-240} }
+  @keyframes muzzle      { 0%,19.4% {opacity:0; transform:scale(.2) rotate(0)} 20.5% {opacity:1; transform:scale(1.2) rotate(8deg)}
+                           26% {opacity:.0; transform:scale(1.9) rotate(20deg)} 100% {opacity:0} }
+  @keyframes ring        { 0%,19.4% {opacity:0; transform:scale(.2)} 20% {opacity:1}
+                           34% {opacity:0; transform:scale(var(--s))} 100% {opacity:0; transform:scale(var(--s))} }
+  @keyframes pulse-run   { 0% {transform:translateX(0) scaleY(.6); opacity:0} 15% {opacity:1} 100% {transform:translateX(1150px) scaleY(1.3); opacity:0} }
+  @keyframes stream      { 0% {transform:translateX(0); opacity:0} 10% {opacity:1} 100% {transform:translateX(var(--dx)) translateY(var(--dy)); opacity:0} }
+  @keyframes side-arc    { 0%,100% {opacity:0} 10%,30% {opacity:1} 45% {opacity:0} }
+  @keyframes residual    { 0%,80% {opacity:0} 82% {opacity:1} 92% {opacity:.6} 100% {opacity:0} }
+  @keyframes drift       { 0%,79% {opacity:0; transform:translate(0,0)} 82% {opacity:1}
+                           100% {opacity:0; transform:translate(var(--dx), var(--dy))} }
+  @keyframes floor-light { 0%,19% {opacity:0; transform:scaleX(.1)} 24% {opacity:1; transform:scaleX(1)} 70% {opacity:.9} 85%,100% {opacity:0; transform:scaleX(1)} }
+  @keyframes floor-dust  { 0%,20% {opacity:0; transform:translate(0,0)} 23% {opacity:.9}
+                           60% {opacity:0; transform:translate(var(--dx), var(--dy))} 100% {opacity:0} }
+</style></head>
+<body>
+<svg id="s" width="1400" height="600" viewBox="0 0 1400 600">
+  <defs>
+    <filter id="blurL" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="blurM" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="blurS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <linearGradient id="beamCore" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fe0ff" stop-opacity="0"/><stop offset=".3" stop-color="#d8f8ff"/>
+      <stop offset=".5" stop-color="#ffffff"/><stop offset=".7" stop-color="#d8f8ff"/><stop offset="1" stop-color="#7fe0ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamFade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="tipFade"><rect x="0" y="0" width="1400" height="600" fill="url(#beamFade)"/></mask>
+    <radialGradient id="coreR"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#e6fbff"/>
+      <stop offset=".7" stop-color="#5cc8ff" stop-opacity=".8"/><stop offset="1" stop-color="#2050ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorR"><stop offset="0" stop-color="#8fe4ff" stop-opacity=".8"/><stop offset="1" stop-color="#2050ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="env"></g>
+  <g id="glow" mask="url(#tipFade)"></g>
+  <g id="main" mask="url(#tipFade)"></g>
+  <g id="bolts" mask="url(#tipFade)"></g>
+  <g id="spiral" mask="url(#tipFade)"></g>
+  <g id="trail"></g>
+  <g id="core"></g>
+  <g id="shock"></g>
+  <g id="parts"></g>
+  <g id="resid"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el, bolt, helix, spikes, arcs, jag, d } = VFX;
+const r = rng(7);
+const T = 1.8;                         // 全体の秒数
+const HX = 120, HY = 300, X1 = 1340, FY = 470;
+const anim = (e, name, dur, extra = "") => e.style.animation = `${name} ${dur}s ${extra}`;
+const S = id => document.getElementById(id);
+
+// ---------------- Environment：床を照らす光、蹴り上がる塵
+{
+  const g = S("env");
+  const fl = el("ellipse", { cx: (HX + X1) / 2, cy: FY, rx: 640, ry: 26, fill: "url(#floorR)" }, g);
+  fl.style.transformOrigin = `${HX}px ${FY}px`; anim(fl, "floor-light", T, "linear forwards");
+  for (let i = 0; i < 26; i++) {
+    const x = HX + 40 + r() * 900, w = 6 + r() * 18;
+    const p = el("path", { d: `M${x} ${FY} l${w} ${-2 - r() * 4} l${w * .4} ${3}Z`, fill: "#9fdcff", opacity: .8 }, g);
+    p.style.setProperty("--dx", `${30 + r() * 90}px`); p.style.setProperty("--dy", `${-10 - r() * 40}px`);
+    anim(p, "floor-dust", T, `linear forwards`); p.style.animationDelay = `${-r() * 0.05}s`;
+  }
+}
+// ---------------- Glow：4 層（広く弱い光 → 中間の鮮やかな光 → 輪郭の強い光 → 芯）
+const beamLine = `M${HX} ${HY} L${X1} ${HY}`;
+function beamLayer(parent, w, color, opacity, filter, extraDelay = 0) {
+  const g = el("g", {}, parent);
+  g.style.transformOrigin = `${HX}px ${HY}px`; anim(g, "life-beam", T, "linear forwards");
+  const p = el("path", { d: beamLine, stroke: color, "stroke-width": w, "stroke-linecap": "round", fill: "none",
+                         opacity, "stroke-dasharray": "1300 1300", filter: filter || "" }, g);
+  p.style.setProperty("--w", w);
+  p.style.animation = `draw-beam ${T}s linear forwards, pulse-w ${0.11 + extraDelay}s ease-in-out infinite`;
+  const q = el("g", {}, parent); // 消失：根元から細くなる（tail 側を消していく）
+  return p;
+}
+beamLayer(S("glow"), 190, "#2b5dff", .35, "url(#blurL)");
+beamLayer(S("glow"), 110, "#39b8ff", .55, "url(#blurM)", .02);
+beamLayer(S("main"), 64, "#7fdcff", .95, "url(#blurS)", .03);
+beamLayer(S("main"), 40, "#c9f4ff", 1, "", .015);
+{
+  const g = el("g", {}, S("main"));
+  g.style.transformOrigin = `${HX}px ${HY}px`; anim(g, "life-beam", T, "linear forwards");
+  const core = el("rect", { x: HX, y: HY - 13, width: X1 - HX, height: 26, rx: 13, fill: "url(#beamCore)" }, g);
+}
+// ---------------- Bolts：光線に沿う枝分かれの稲妻。3 つの形を 1/30 秒ずつ切り替えて、毎フレーム形が変わる
+for (let line = 0; line < 6; line++) {
+  const g = el("g", {}, S("bolts"));
+  anim(g, "bolt-env", T, "linear forwards");
+  const off = (line - 2.5) * 9;
+  for (let v = 0; v < 3; v++) {
+    const vg = el("g", {}, g);
+    vg.style.animation = `flick 0.1s steps(1) infinite`; vg.style.animationDelay = `${-v * 0.0333}s`;
+    for (const b of bolt(r, HX + 10, HY + off * .3, X1 - r() * 60, HY + off + (r() - .5) * 20, 28, 26 + line * 4, 7, 70)) {
+      el("path", { d: b.d, stroke: "#5fd0ff", "stroke-width": 7 * b.w, fill: "none", opacity: .55, filter: "url(#blurS)",
+                   "stroke-linejoin": "round" }, vg);
+      el("path", { d: b.d, stroke: "#ffffff", "stroke-width": 2.4 * b.w, fill: "none", "stroke-linejoin": "round" }, vg);
+    }
+  }
+}
+// 光線から外へ跳ねる短い放電（横の枝）
+for (let i = 0; i < 30; i++) {
+  const x = HX + 120 + r() * 1050, up = r() < .5 ? -1 : 1;
+  const pts = jag(r, x, HY + up * 26, x + 20 + r() * 50, HY + up * (60 + r() * 70), 6, 10);
+  const p = el("path", { d: d(pts), stroke: "#e9fbff", "stroke-width": 2, fill: "none" }, S("bolts"));
+  const p2 = el("path", { d: d(pts), stroke: "#49b6ff", "stroke-width": 7, fill: "none", opacity: .5, filter: "url(#blurS)" }, S("bolts"));
+  for (const q of [p, p2]) { q.style.animation = `side-arc ${0.18 + r() * 0.2}s linear infinite`; q.style.animationDelay = `${-r()}s`; }
+  for (const q of [p, p2]) { const w = el("g", {}, S("bolts")); }
+}
+// ---------------- Spiral：光線に巻きつく 2 本の螺旋（流れながら回る）
+for (const ph of [0, Math.PI]) {
+  const g = el("g", {}, S("spiral"));
+  g.style.transformOrigin = `${HX}px ${HY}px`; anim(g, "life-beam", T, "linear forwards");
+  const h = helix(HX, X1, HY, 58, 240, ph);
+  el("path", { d: h, stroke: "#9fe6ff", "stroke-width": 10, fill: "none", opacity: .5, filter: "url(#blurS)",
+               "stroke-dasharray": "120 120" }, g).style.animation = `helix-run 0.22s linear infinite`;
+  el("path", { d: h, stroke: "#ffffff", "stroke-width": 3, fill: "none", "stroke-dasharray": "120 120" }, g)
+    .style.animation = `helix-run 0.22s linear infinite`;
+}
+// ---------------- Trail：光線の中を流れる脈動の輪（形の違う楕円が先へ走る）
+for (let i = 0; i < 8; i++) {
+  const p = el("ellipse", { cx: HX + 20, cy: HY, rx: 10 + r() * 8, ry: 56 + r() * 30, fill: "none", stroke: "#e8fbff",
+                            "stroke-width": 3, opacity: .9 }, S("trail"));
+  const w = el("g", {}, S("trail")); w.appendChild(p);
+  anim(w, "bolt-env", T, "linear forwards");
+  p.style.animation = `pulse-run ${0.32 + r() * 0.12}s cubic-bezier(.3,.1,.6,1) infinite`; p.style.animationDelay = `${-i * 0.05}s`;
+}
+// ---------------- Core：手もとの核（蓄積で育ち、放出で弾け、出力中は脈打つ）＋回る雷の紋
+{
+  const g = el("g", {}, S("core"));
+  const glow = el("circle", { cx: HX, cy: HY, r: 90, fill: "url(#coreR)", opacity: .9 }, g);
+  const c = el("circle", { cx: HX, cy: HY, r: 34, fill: "url(#coreR)" }, g);
+  for (const e of [glow, c]) { e.style.transformOrigin = `${HX}px ${HY}px`; anim(e, "core-grow", T, "linear forwards"); }
+  const sg = el("g", {}, g); sg.style.transformOrigin = `${HX}px ${HY}px`; anim(sg, "sigil", T, "linear forwards");
+  const inner = el("g", {}, sg); inner.style.transformOrigin = `${HX}px ${HY}px`;
+  inner.style.animation = "spin .9s linear infinite";
+  el("path", { d: arcs(HX, HY, 110, 110, 6, .35, r), stroke: "#9fe6ff", "stroke-width": 4, fill: "none" }, inner);
+  el("path", { d: spikes(HX, HY, 6, 96, 30, r), stroke: "#e9fbff", "stroke-width": 2, fill: "none" }, inner);
+  const inner2 = el("g", {}, sg); inner2.style.transformOrigin = `${HX}px ${HY}px`; inner2.style.animation = "spin-r 1.3s linear infinite";
+  el("path", { d: arcs(HX, HY, 74, 74, 9, .5, r), stroke: "#5cc8ff", "stroke-width": 6, fill: "none" }, inner2);
+  // 蓄積：螺旋を描いて吸い込まれる粒
+  for (let i = 0; i < 40; i++) {
+    const p = el("path", { d: `M${HX} ${HY - 2} l14 2 l-14 2Z`, fill: i % 3 ? "#bdf1ff" : "#ffffff" }, g);
+    p.style.transformOrigin = `${HX}px ${HY}px`;
+    p.style.setProperty("--r0", `${r() * 360}deg`); p.style.setProperty("--d0", `${120 + r() * 160}px`);
+    p.style.animation = `charge-in ${0.18 + r() * 0.14}s cubic-bezier(.5,0,1,1) ${r() * 0.22}s 1 both`;
+  }
+}
+// ---------------- Shockwave：放出の瞬間。尖った閃光、途切れた輪（縦長＝光線の向きに合わせて潰す）
+{
+  const g = el("g", {}, S("shock"));
+  const st = el("path", { d: spikes(HX + 30, HY, 9, 230, 38, r, .2), fill: "#ffffff", opacity: .95 }, g);
+  const st2 = el("path", { d: spikes(HX + 30, HY, 7, 160, 26, r, .5), fill: "#7fdcff", opacity: .8, filter: "url(#blurS)" }, g);
+  for (const e of [st, st2]) { e.style.transformOrigin = `${HX + 30}px ${HY}px`; anim(e, "muzzle", T, "linear forwards"); }
+  for (let k = 0; k < 4; k++) {
+    const p = el("path", { d: arcs(HX + 40 + k * 60, HY, 60 + k * 18, 150 + k * 40, 5 + k, .3, r), stroke: k % 2 ? "#7fdcff" : "#ffffff",
+                           "stroke-width": 6 - k, fill: "none" }, g);
+    p.style.transformOrigin = `${HX + 40 + k * 60}px ${HY}px`; p.style.setProperty("--s", 1.4 + k * .35);
+    p.style.animation = `ring ${T}s cubic-bezier(.1,.6,.3,1) ${k * 0.025}s 1 both`;
+  }
+}
+// ---------------- Particles：光線に沿って流れる火花（速さ・太さ・揺れが違う）
+for (let i = 0; i < 90; i++) {
+  const y = HY + (r() - .5) * 120, len = 10 + r() * 34;
+  const wrap = el("g", {}, S("parts")); anim(wrap, "bolt-env", T, "linear forwards");
+  const p = el("path", { d: `M${HX + 30} ${y} l${len} ${(r() - .5) * 3}`, stroke: r() < .3 ? "#ffffff" : "#8fe4ff",
+                         "stroke-width": 1.5 + r() * 2.5, "stroke-linecap": "round" }, wrap);
+  p.style.setProperty("--dx", `${600 + r() * 700}px`); p.style.setProperty("--dy", `${(r() - .5) * 120}px`);
+  p.style.animation = `stream ${0.25 + r() * 0.35}s cubic-bezier(.2,.6,.4,1) infinite`; p.style.animationDelay = `${-r()}s`;
+}
+// ---------------- Residual：消えた後に残る小さな放電と漂う光の粒
+for (let i = 0; i < 14; i++) {
+  const x = HX + r() * 700, y = HY + (r() - .5) * 60;
+  const g = el("g", {}, S("resid")); anim(g, "residual", T, "linear forwards");
+  for (let v = 0; v < 2; v++) {
+    const vg = el("g", {}, g); vg.style.animation = `flick 0.12s steps(1) infinite`; vg.style.animationDelay = `${-v * 0.04 - r() * .1}s`;
+    const pts = jag(r, x, y, x + (r() - .5) * 60, y + (r() - .5) * 60, 4, 8);
+    el("path", { d: d(pts), stroke: "#d9f6ff", "stroke-width": 1.8, fill: "none" }, vg);
+  }
+}
+for (let i = 0; i < 40; i++) {
+  const x = HX + r() * 1000, y = HY + (r() - .5) * 90;
+  const p = el("circle", { cx: x, cy: y, r: 1.5 + r() * 2.5, fill: r() < .4 ? "#ffffff" : "#7fdcff" }, S("resid"));
+  p.style.setProperty("--dx", `${(r() - .3) * 60}px`); p.style.setProperty("--dy", `${-20 - r() * 60}px`);
+  anim(p, "drift", T, "ease-out forwards");
+}
+window.VFX_READY = true;
+</script>
+</body></html>

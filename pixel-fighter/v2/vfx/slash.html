@@ -1,0 +1,364 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>緋扇・一閃（斬撃エフェクト）</title>
+<!-- 斬撃：緋扇・一閃（白緋）。設計は DESIGN.md。基準の向きは +x（右へ攻撃）。1000×760、振りの中心 C=(420,380)。
+     全体 0.9 秒：発生 0–.05 → 成長・放出 .05–.15（攻撃判定 .13）→ 最大出力 .15–.22 → 消失 .22–.45 → 残留 .45–.9
+     ブラウンザで開き #loop を付けるとループ再生（#slow で 1/4 速）。 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  body.preview svg { width: min(100vw, 1000px); height: auto; }
+  svg { display: block; overflow: visible; }
+  /* ---------- 刃の窓（マスクの太い円弧）：描かれる → 全体が見える → 尾の側から消える */
+  @keyframes reveal   { 0%,5.6% {stroke-dashoffset: var(--L)} 16.7% {stroke-dashoffset: 0} 24.4% {stroke-dashoffset: 0}
+                        58% {stroke-dashoffset: var(--Ln)} 100% {stroke-dashoffset: var(--Ln)} }
+  @keyframes reveal-trail { 0%,8% {stroke-dashoffset: var(--L)} 19% {stroke-dashoffset: 0} 22% {stroke-dashoffset: 0}
+                        40% {stroke-dashoffset: var(--Ln)} 100% {stroke-dashoffset: var(--Ln)} }
+  /* ---------- 色の温度：白熱 → 緋 → 暗い緋 */
+  @keyframes hot      { 0%,10% {opacity: 0} 15% {opacity: 1} 24% {opacity: .9} 36% {opacity: 0} 100% {opacity: 0} }
+  @keyframes body-in  { 0%,6% {opacity: 0} 12% {opacity: 1} 44% {opacity: 1} 60% {opacity: 0} 100% {opacity: 0} }
+  @keyframes ember-tone { 0%,24% {opacity: 0} 40% {opacity: .85} 60% {opacity: 0} 100% {opacity: 0} }
+  @keyframes glow-out { 0%,6% {opacity: 0} 15% {opacity: 1} 28% {opacity: .9} 56% {opacity: 0} 100% {opacity: 0} }
+  @keyframes edge-flash { 0%,14% {opacity: 0} 17% {opacity: 1} 21% {opacity: .7} 32% {opacity: 0} 100% {opacity: 0} }
+  /* ---------- 発生：振り始めの閃き */
+  @keyframes glint    { 0% {opacity: 0; transform: scale(.2) rotate(0)} 3% {opacity: 1; transform: scale(1) rotate(25deg)}
+                        8% {opacity: 0; transform: scale(.6) rotate(45deg)} 100% {opacity: 0} }
+  @keyframes gather   { 0% {opacity: 0; transform: translate(var(--dx), var(--dy))} 2% {opacity: 1}
+                        6% {opacity: 0; transform: translate(0, 0)} 100% {opacity: 0} }
+  /* ---------- 炎の舌：伸びる → 巻き上がりながら外へ流れて細る */
+  @keyframes tongue   { 0% {opacity: 0; transform: translate(0,0) rotate(0) scale(0, 0)}
+                        18% {opacity: 1; transform: translate(0,0) rotate(0) scale(1, 1)}
+                        55% {opacity: .9; transform: translate(var(--fx), var(--fy)) rotate(var(--fr)) scale(.8, 1.25)}
+                        100% {opacity: 0; transform: translate(var(--fx2), var(--fy2)) rotate(var(--fr2)) scale(.3, 1.6)} }
+  /* ---------- 衝撃波（打点） */
+  @keyframes flash    { 0%,13.9% {opacity: 0; transform: scale(.25, .25) rotate(0)} 15% {opacity: 1; transform: scale(1, 1) rotate(6deg)}
+                        19% {opacity: .7; transform: scale(1.25, 1.1) rotate(10deg)} 25% {opacity: 0; transform: scale(1.5, 1.2) rotate(14deg)} 100% {opacity: 0} }
+  @keyframes ringA    { 0%,14% {opacity: 0; transform: scale(.3) rotate(0)} 15.5% {opacity: 1}
+                        30% {opacity: 0; transform: scale(var(--s)) rotate(var(--rot))} 100% {opacity: 0; transform: scale(var(--s)) rotate(var(--rot))} }
+  /* ---------- 粒子 */
+  @keyframes fling    { 0% {opacity: 0; transform: translate(0,0) scaleX(1.2)} 4% {opacity: 1; transform: translate(0,0) scaleX(1.2)}
+                        45% {opacity: 1; transform: translate(var(--mx), var(--my)) scaleX(1)}
+                        100% {opacity: 0; transform: translate(var(--ex), var(--ey)) scaleX(.3)} }
+  @keyframes float    { 0% {opacity: 0; transform: translate(0,0)} 12% {opacity: 1}
+                        100% {opacity: 0; transform: translate(var(--dx), var(--dy))} }
+  @keyframes twinkle  { 0%,100% {opacity: 1} 50% {opacity: .25} }
+  /* ---------- 残留 */
+  @keyframes shard    { 0%, 46% {opacity: 0; transform: translate(0,0) rotate(0) scale(1)} 50% {opacity: 1}
+                        100% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.35)} }
+  @keyframes shard-edge { 0%,46% {opacity: 0} 50% {opacity: 1} 75% {opacity: .5} 100% {opacity: 0} }
+  @keyframes smoke    { 0%,40% {opacity: 0; transform: translate(0,0) rotate(0) scale(.6)} 58% {opacity: .75}
+                        100% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1.6)} }
+  @keyframes cinder   { 0%,46% {opacity: 0} 50% {opacity: 1} 100% {opacity: 0} }
+  /* ---------- 刃の先端を走る白熱の光（窓の先と同じ速さで弧に沿って動く） */
+  @keyframes head-run { 0%,5.6% {offset-distance: 0%; opacity: 0} 6.5% {opacity: 1} 16.7% {offset-distance: 100%; opacity: 1}
+                        19% {offset-distance: 100%; opacity: 0} 100% {offset-distance: 100%; opacity: 0} }
+  /* ---------- 衝撃波：攻撃方向へ飛ぶ三日月の波、前方への速度線 */
+  @keyframes wave     { 0%,14% {opacity: 0; transform: translateX(0) scale(.4, .6)} 15% {opacity: 1}
+                        31% {opacity: 0; transform: translateX(var(--tx)) scale(var(--sx), var(--sy))} 100% {opacity: 0} }
+  @keyframes speed    { 0%,14% {opacity: 0; transform: translateX(0) scaleX(.2)} 15.5% {opacity: 1}
+                        26% {opacity: 0; transform: translateX(var(--tx)) scaleX(1.4)} 100% {opacity: 0} }
+  /* ---------- 環境：裂ける空気 */
+  @keyframes wind     { 0%,9% {stroke-dashoffset: var(--L)} 19% {stroke-dashoffset: 0} 22% {stroke-dashoffset: 0}
+                        33% {stroke-dashoffset: var(--Ln)} 100% {stroke-dashoffset: var(--Ln)} }
+</style></head>
+<body>
+<svg id="s" width="1000" height="760" viewBox="0 0 1000 760">
+  <defs>
+    <filter id="bL" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="bM" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="bS" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <filter id="bMask" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+    <radialGradient id="flashG"><stop offset="0" stop-color="#fffef4"/><stop offset=".25" stop-color="#ffe6a0"/>
+      <stop offset=".6" stop-color="#ff7a3c" stop-opacity=".7"/><stop offset="1" stop-color="#d4183c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="emberG"><stop offset="0" stop-color="#fff6d8"/><stop offset=".5" stop-color="#ffb04a"/>
+      <stop offset="1" stop-color="#ff3a30" stop-opacity="0"/></radialGradient>
+    <radialGradient id="smokeG"><stop offset="0" stop-color="#5a1a2c" stop-opacity=".9"/><stop offset="1" stop-color="#2a0c1a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="env"></g>
+  <g id="glow"></g>
+  <g id="trail"></g>
+  <g id="main"></g>
+  <g id="flames"></g>
+  <g id="core"></g>
+  <g id="shock"></g>
+  <g id="parts"></g>
+  <g id="resid"></g>
+  <g id="birth"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el } = VFX;
+const r = rng(11);
+const T = 0.9;
+const C = [420, 380], R = 300;
+const A0 = -150 * Math.PI / 180, A1 = 35 * Math.PI / 180;      // 振りの始まりと終わり（時計回り）
+const P = (a, rad) => [C[0] + Math.cos(a) * rad, C[1] + Math.sin(a) * rad];
+const ang = u => A0 + (A1 - A0) * u;
+const thick = (u, max) => max * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.7) * (0.35 + 0.65 * u);
+const S = id => document.getElementById(id);
+const pct = s => (s / T * 100).toFixed(2) + "%";
+const set = (e, vars) => { for (const k in vars) e.style.setProperty("--" + k, vars[k]); return e; };
+
+// 三日月の Path：外側の円弧（半径 rOut）と、太さ t(u) だけ内側の線で囲む。u0..u1 の区間だけも作れる
+function crescent(rOut, maxT, u0 = 0, u1 = 1, inset = 0, n = 90) {
+  const out = [], inn = [];
+  for (let i = 0; i <= n; i++) {
+    const u = u0 + (u1 - u0) * i / n, a = ang(u);
+    const t = thick(u, maxT);
+    out.push(P(a, rOut - inset * t));
+    inn.push(P(a, rOut - t));
+  }
+  const all = out.concat(inn.reverse());
+  return "M" + all.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z";
+}
+// 振りに沿った円弧（窓・軌跡・風の筋）
+function arcPath(rad, u0 = 0, u1 = 1) {
+  const [x0, y0] = P(ang(u0), rad), [x1, y1] = P(ang(u1), rad);
+  const large = (ang(u1) - ang(u0)) > Math.PI ? 1 : 0;
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${rad} ${rad} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+const arcLen = (rad, u0 = 0, u1 = 1) => rad * (ang(u1) - ang(u0));
+
+// 刃の窓（マスク）を作る：中心線を太い線で描き、その Stroke Dash を動かす
+let maskId = 0;
+function windowMask(rad, width, keyframes, delay = 0) {
+  const id = "m" + (maskId++);
+  const m = el("mask", { id, maskUnits: "userSpaceOnUse", x: -200, y: -200, width: 1400, height: 1200 }, document.querySelector("defs"));
+  const L = arcLen(rad) + 4;
+  const p = el("path", { d: arcPath(rad), stroke: "#fff", "stroke-width": width, fill: "none", "stroke-dasharray": `${L} ${L}`,
+                         "stroke-linecap": "round", filter: "url(#bMask)" }, m);
+  set(p, { L, Ln: -L });
+  p.style.animation = `${keyframes} ${T}s linear ${delay}s 1 both`;
+  return `url(#${id})`;
+}
+const MAXT = 70;                                     // 刃の最大の太さ
+const bladeMask = windowMask(R - 30, 190, "reveal");
+
+// ---------------- Glow：広く弱い光 → 中間の鮮やかな光（どちらも三日月の形のまま、ぼかしは控えめ）
+{
+  const g = el("g", { mask: bladeMask }, S("glow"));
+  const a = el("path", { d: crescent(R + 16, 118), fill: "#c8102e", opacity: .6, filter: "url(#bL)" }, g);
+  const b = el("path", { d: crescent(R + 6, 88), fill: "#ff5a2a", opacity: .75, filter: "url(#bM)" }, g);
+  for (const e of [a, b]) e.style.animation = `glow-out ${T}s linear 1 both`;
+}
+// ---------------- Trail：刃の内側を遅れて追う軌跡。前の方だけ短く、尾へ向かって透明になる
+for (const [rad, t, u0, u1, col, dl] of [[R - 82, 14, 0.45, 0.98, "#ff8a3a", 0.012], [R - 112, 9, 0.6, 0.96, "#ff4a3a", 0.026]]) {
+  const gid = "tg" + rad;
+  const [x0, y0] = P(ang(u0), rad), [x1, y1] = P(ang(u1), rad);
+  const gr = el("linearGradient", { id: gid, gradientUnits: "userSpaceOnUse", x1: x0, y1: y0, x2: x1, y2: y1 }, document.querySelector("defs"));
+  el("stop", { offset: 0, "stop-color": col, "stop-opacity": 0 }, gr);
+  el("stop", { offset: .7, "stop-color": col, "stop-opacity": .7 }, gr);
+  el("stop", { offset: 1, "stop-color": "#ffe0a0", "stop-opacity": .95 }, gr);
+  const m = windowMask(rad - t / 2, t * 3 + 10, "reveal-trail", dl);
+  const g = el("g", { mask: m }, S("trail"));
+  el("path", { d: crescent(rad, t * 2.4, u0, u1, 0), fill: `url(#${gid})`, opacity: .45, filter: "url(#bS)" }, g);
+  el("path", { d: crescent(rad, t, u0, u1, 0), fill: `url(#${gid})` }, g);
+}
+// ---------------- Main：刃の本体（緋 → 橙 → 黄の 3 層を内側から重ねる）＋冷えていく暗い緋
+{
+  const g = el("g", { mask: bladeMask }, S("main"));
+  const grad = el("linearGradient", { id: "bodyG", gradientUnits: "userSpaceOnUse",
+    x1: P(A0, R)[0], y1: P(A0, R)[1], x2: P(A1, R)[0], y2: P(A1, R)[1] }, document.querySelector("defs"));
+  el("stop", { offset: 0, "stop-color": "#7a0c28" }, grad);
+  el("stop", { offset: .45, "stop-color": "#e0283a" }, grad);
+  el("stop", { offset: 1, "stop-color": "#ff6a2a" }, grad);
+  const body = el("path", { d: crescent(R, MAXT), fill: "url(#bodyG)" }, g);
+  const mid = el("path", { d: crescent(R, 42, 0.08, 1, 0), fill: "#ff9a3c" }, g);
+  const hot = el("path", { d: crescent(R, 22, 0.15, 1, 0), fill: "#ffe08a" }, g);
+  body.style.animation = `body-in ${T}s linear 1 both`;
+  mid.style.animation = `body-in ${T}s linear 1 both`;
+  hot.style.animation = `hot ${T}s linear 1 both`;
+  // 冷えていく色（消失期に重なる暗い緋）
+  const cool = el("path", { d: crescent(R, MAXT), fill: "#5a0a24" }, g);
+  cool.style.animation = `ember-tone ${T}s linear 1 both`;
+  // 刃先の縁：輪郭の強い光（ぼかしたもの＋細い白）
+  const edgeB = el("path", { d: arcPath(R - 1, 0.03, 0.995), stroke: "#ffd08a", "stroke-width": 9, fill: "none", filter: "url(#bS)",
+                             "stroke-linecap": "round" }, g);
+  const edge = el("path", { d: arcPath(R - 1, 0.05, 0.99), stroke: "#fffdf0", "stroke-width": 3, fill: "none", "stroke-linecap": "round" }, g);
+  edgeB.style.animation = `body-in ${T}s linear 1 both`;
+  edge.style.animation = `edge-flash ${T}s linear 1 both`;
+}
+// ---------------- 刃の先端：描かれていく先を走る白熱の彗星（offset-path で弧に沿う）
+{
+  const path = arcPath(R - 12);
+  const g = el("g", {}, S("core"));
+  g.style.offsetPath = `path("${path}")`; g.style.offsetRotate = "auto";
+  el("ellipse", { cx: 0, cy: 0, rx: 70, ry: 26, fill: "url(#flashG)" }, g);
+  el("path", { d: "M18 0 L-90 -9 L-120 0 L-90 9Z", fill: "#ffe7a8", opacity: .9 }, g);
+  el("path", { d: "M14 0 L-60 -4 L-80 0 L-60 4Z", fill: "#ffffff" }, g);
+  g.style.animation = `head-run ${T}s cubic-bezier(.45,.05,.55,.95) 1 both`;
+}
+// ---------------- Core：中心部の高輝度（刃先寄りの細い白熱の三日月）
+{
+  const g = el("g", { mask: bladeMask }, S("core"));
+  const c = el("path", { d: crescent(R - 2, 8, 0.25, 1, 0), fill: "#ffffff" }, g);
+  c.style.animation = `hot ${T}s linear 1 both`;
+}
+// ---------------- 炎の舌：刃が通った跡から、進む向きの後ろへたなびき、外へ巻き上がる
+for (let i = 0; i < 13; i++) {
+  const u = 0.28 + 0.7 * (i / 12) + (r() - .5) * 0.03;
+  const a = ang(u), t = thick(u, MAXT);
+  const [bx, by] = P(a, R - t * (0.35 + r() * 0.4));
+  const len = 40 + t * 1.2 + r() * 30;
+  const nx = Math.cos(a), ny = Math.sin(a), tx = -Math.sin(a), ty = Math.cos(a);     // 外向き・進む向き
+  // 先端：後ろ（-接線）へ、少し外へ
+  const tipx = bx - tx * len + nx * len * 0.35, tipy = by - ty * len + ny * len * 0.35;
+  const w = 4 + t * 0.16;
+  const d = `M${bx + nx * w} ${by + ny * w} C${bx - tx * len * .4 + nx * w * 2} ${by - ty * len * .4 + ny * w * 2},` +
+            ` ${tipx + tx * 12} ${tipy + ty * 12}, ${tipx} ${tipy}` +
+            ` C${tipx + tx * 20 - nx * 4} ${tipy + ty * 20 - ny * 4}, ${bx - tx * len * .3 - nx * w} ${by - ty * len * .3 - ny * w}, ${bx - nx * w} ${by - ny * w}Z`;
+  const g = el("g", {}, S("flames"));
+  el("path", { d, fill: "#e0283a", opacity: .85 }, g);
+  el("path", { d, fill: "#ff9a3c", transform: `translate(${bx} ${by}) scale(.62) translate(${-bx} ${-by})` }, g);
+  el("path", { d, fill: "#ffe8a8", transform: `translate(${bx} ${by}) scale(.3) translate(${-bx} ${-by})` }, g);
+  g.style.transformBox = "view-box"; g.style.transformOrigin = `${bx}px ${by}px`;
+  const fx_ = (nx * 0.6 - tx * 0.5) * (14 + r() * 14), fy_ = (ny * 0.6 - ty * 0.5) * (14 + r() * 14) - 10, fr_ = -(8 + r() * 14);
+  set(g, { fx: `${fx_}px`, fy: `${fy_}px`, fr: `${fr_}deg`, fx2: `${fx_ * 2.2}px`, fy2: `${fy_ * 2.2}px`, fr2: `${fr_ * 2}deg` });
+  const start = 0.055 + u * 0.1;
+  g.style.animation = `tongue ${0.3 + r() * 0.12}s cubic-bezier(.2,.7,.4,1) ${start}s 1 both`;
+}
+// ---------------- Shockwave：打点（u≈0.78）で、攻撃方向へ潰したとがった閃光と途切れた輪
+{
+  const ui = 0.78, a = ang(ui);
+  const [hx, hy] = P(a, R - 20);
+  const dir = a + Math.PI / 2;                       // 刃の進む向き（接線）
+  const g = el("g", { transform: `translate(${hx} ${hy}) rotate(${dir * 180 / Math.PI})` }, S("shock"));
+  const fl = el("g", {}, g);
+  const star = (n, r1, r2, rot) => {
+    let s = "";
+    for (let i = 0; i < n * 2; i++) {
+      const aa = rot + i * Math.PI / n, rr = i % 2 ? r2 : r1 * (0.55 + r() * 0.7) * (Math.abs(Math.cos(aa)) * 0.7 + 0.5);
+      s += (i ? "L" : "M") + (Math.cos(aa) * rr * 1.5).toFixed(1) + " " + (Math.sin(aa) * rr * 0.75).toFixed(1);
+    }
+    return s + "Z";
+  };
+  el("circle", { cx: 0, cy: 0, r: 95, fill: "url(#flashG)" }, fl);
+  el("path", { d: star(8, 150, 16, .2), fill: "#ff7a3c", opacity: .85 }, fl);
+  el("path", { d: star(6, 120, 10, .5), fill: "#fffbe8" }, fl);
+  fl.style.animation = `flash ${T}s cubic-bezier(.2,.8,.3,1) 1 both`;
+  // 攻撃方向（+x）へ飛ぶ三日月形の波：両端がとがり、中央が厚い。3 枚を少しずつ遅らせて
+  for (let k = 0; k < 3; k++) {
+    const rr = 70 + k * 26, span = 1.15 - k * 0.12, th = 16 - k * 4;
+    const pts = [], inn = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, aa = -span + 2 * span * u, t = th * Math.pow(Math.sin(Math.PI * u), 0.8);
+      pts.push([Math.cos(aa) * rr * 0.55, Math.sin(aa) * rr]);
+      inn.push([Math.cos(aa) * (rr * 0.55 - t), Math.sin(aa) * (rr - t * 0.6)]);
+    }
+    const dd = "M" + pts.concat(inn.reverse()).map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z";
+    const w = el("g", {}, g);
+    el("path", { d: dd, fill: ["#fffbe8", "#ffb04a", "#ff4a3a"][k], opacity: 1 - k * 0.2 }, w);
+    el("path", { d: dd, fill: "#ff7a3c", opacity: .5, filter: "url(#bS)" }, w);
+    w.style.transformBox = "view-box"; w.style.transformOrigin = "0 0";
+    set(w, { tx: `${80 + k * 40}px`, sx: 1.5 + k * 0.3, sy: 1.25 + k * 0.15 });
+    w.style.animation = `wave ${T}s cubic-bezier(.1,.7,.3,1) ${k * 0.016}s 1 both`;
+  }
+  // 前方へ放射する速度線（先細りの細い三角）
+  for (let i = 0; i < 12; i++) {
+    const aa = (r() - .5) * 1.4, len = 60 + r() * 120, w0 = 1.5 + r() * 3;
+    const w = el("g", { transform: `rotate(${aa * 180 / Math.PI})` }, g);
+    const ln = el("path", { d: `M${30 + r() * 30} ${-w0} L${30 + len} 0 L${30 + r() * 30} ${w0}Z`, fill: r() < .5 ? "#fffbe8" : "#ffc070" }, w);
+    ln.style.transformBox = "view-box"; ln.style.transformOrigin = "0 0";
+    set(ln, { tx: `${40 + r() * 80}px` });
+    ln.style.animation = `speed ${T}s cubic-bezier(.1,.8,.3,1) ${r() * 0.02}s 1 both`;
+  }
+}
+// ---------------- Particles：刃の縁から接線方向へ飛ぶ細長い火花（重力で曲がる）と、舞う火の粉
+for (let i = 0; i < 70; i++) {
+  const u = 0.3 + r() * 0.7, a = ang(u);
+  const [x, y] = P(a, R - r() * 10);
+  const tan = a + Math.PI / 2 + (r() - .5) * 0.7, out = a;
+  const sp = 60 + r() * 220, len = 8 + r() * 26;
+  const dx = Math.cos(tan) * sp + Math.cos(out) * sp * .35, dy = Math.sin(tan) * sp + Math.sin(out) * sp * .35;
+  const g = el("g", { transform: `translate(${x} ${y})` }, S("parts"));
+  const p = el("path", { d: `M0 0 L${-len} 0`, stroke: r() < .35 ? "#fffbe8" : (r() < .5 ? "#ffb04a" : "#ff5a3a"),
+                         "stroke-width": 1.5 + r() * 2.6, "stroke-linecap": "round",
+                         transform: `rotate(${Math.atan2(dy, dx) * 180 / Math.PI})` }, g);
+  // translate を壊さないよう、外側に位置の g、内側にアニメーションの g
+  const inner = el("g", {}, g); inner.appendChild(p);
+  set(inner, { mx: `${dx * .55}px`, my: `${dy * .55}px`, ex: `${dx}px`, ey: `${dy + 40 + r() * 70}px` });
+  const start = 0.06 + u * 0.1;
+  inner.style.animation = `fling ${0.25 + r() * 0.3}s cubic-bezier(.15,.7,.4,1) ${start}s 1 both`;
+}
+for (let i = 0; i < 34; i++) {
+  const u = 0.2 + r() * 0.8, a = ang(u);
+  const [x, y] = P(a, R - 10 - r() * 50);
+  const g = el("g", { transform: `translate(${x} ${y})` }, S("parts"));
+  const c = el("circle", { cx: 0, cy: 0, r: 2 + r() * 3.5, fill: "url(#emberG)" }, g);
+  const inner = el("g", {}, g); inner.appendChild(c);
+  set(inner, { dx: `${(r() - .3) * 70}px`, dy: `${-30 - r() * 90}px` });
+  inner.style.animation = `float ${0.45 + r() * 0.35}s ease-out ${0.12 + u * 0.12}s 1 both`;
+  c.style.animation = `twinkle ${0.08 + r() * 0.08}s linear infinite`;
+}
+// ---------------- Residual：刃が燃え残りの欠片に割れ、縁を光らせながら冷えて漂う（大きさ・間隔はばらばら）
+{
+  let u = 0.42;
+  while (u < 0.97) {
+    const len = 0.025 + r() * 0.06, u0 = u, u1 = Math.min(0.99, u + len);
+    u = u1 + 0.008 + r() * 0.03;
+    const a = ang((u0 + u1) / 2), tf = 0.5 + r() * 0.5;
+    const g = el("g", {}, S("resid"));
+    el("path", { d: crescent(R - 2, MAXT * 0.55 * tf, u0, u1, 0.1 + r() * 0.3, 10), fill: "#6a0c28" }, g);
+    const e = el("path", { d: crescent(R - 2, MAXT * 0.18 * tf, u0, u1, 0, 10), fill: r() < .5 ? "#ff8a3a" : "#ffb04a" }, g);
+    e.style.animation = `shard-edge ${T}s linear 1 both`;
+    const [cx, cy] = P(a, R - 15);
+    g.style.transformBox = "view-box"; g.style.transformOrigin = `${cx}px ${cy}px`;
+    set(g, { dx: `${Math.cos(a) * (10 + r() * 40) - Math.sin(a) * (r() * 30)}px`,
+             dy: `${Math.sin(a) * (10 + r() * 40) - 25 - r() * 40}px`, rot: `${(r() - .5) * 90}deg` });
+    g.style.animation = `shard ${T}s cubic-bezier(.2,.6,.4,1) 1 both`;
+  }
+}
+for (let i = 0; i < 9; i++) {
+  const u = 0.35 + r() * 0.6, a = ang(u);
+  const [x, y] = P(a, R - 20 - r() * 30);
+  const w = 30 + r() * 30;
+  const p = el("path", { d: `M${x} ${y} c${w * .3} ${-w * .5}, ${-w * .4} ${-w * .9}, ${w * .1} ${-w * 1.4}`,
+                         stroke: "url(#smokeG)", "stroke-width": 16 + r() * 14, fill: "none", "stroke-linecap": "round",
+                         filter: "url(#bM)" }, S("resid"));
+  p.style.transformBox = "view-box"; p.style.transformOrigin = `${x}px ${y}px`;
+  set(p, { dx: `${(r() - .5) * 40}px`, dy: `${-40 - r() * 50}px`, rot: `${(r() - .5) * 40}deg` });
+  p.style.animation = `smoke ${T}s ease-out 1 both`;
+}
+for (let i = 0; i < 18; i++) {
+  const u = 0.45 + r() * 0.55;
+  const [x, y] = P(ang(u), R - r() * 40);
+  const c = el("circle", { cx: x, cy: y, r: 1.5 + r() * 2.5, fill: r() < .5 ? "#ffb04a" : "#ff5a3a" }, S("resid"));
+  c.style.animation = `cinder ${T}s linear 1 both`;
+  const w = el("g", {}, S("resid")); w.appendChild(c);
+  w.style.animation = `twinkle ${0.06 + r() * 0.1}s steps(2) infinite`;
+}
+// ---------------- Environment：刃の外側で裂ける空気（短く先細りの白い弧を 3 本）
+for (let i = 0; i < 3; i++) {
+  const rad = R + 14 + i * 12, u0 = 0.3 + i * 0.12, u1 = u0 + 0.3;
+  const m = windowMask(rad, 14, "wind", i * 0.01);
+  const g = el("g", { mask: m }, S("env"));
+  el("path", { d: crescent(rad + 3, 4.5 - i, u0, u1, 0), fill: "#fff4f0", opacity: .8 - i * 0.15 }, g);
+}
+// ---------------- 発生：振り始めの閃きと、刃へ寄る火の粉
+{
+  const [x, y] = P(A0 + 0.08, R - 10);
+  const g = el("g", { transform: `translate(${x} ${y})` }, S("birth"));
+  const s = el("g", {}, g);
+  el("path", { d: "M0 -40 L5 -5 L40 0 L5 5 L0 40 L-5 5 L-40 0 L-5 -5Z", fill: "#fffbe8" }, s);
+  el("circle", { cx: 0, cy: 0, r: 22, fill: "url(#flashG)" }, s);
+  s.style.transformBox = "view-box"; s.style.transformOrigin = "0 0";
+  s.style.animation = `glint ${T}s ease-out 1 both`;
+  for (let i = 0; i < 16; i++) {
+    const c = el("circle", { cx: 0, cy: 0, r: 1.5 + r() * 2, fill: "#ffd08a" }, g);
+    const a = r() * Math.PI * 2, dd = 40 + r() * 60;
+    set(c, { dx: `${Math.cos(a) * dd}px`, dy: `${Math.sin(a) * dd}px` });
+    c.style.animation = `gather ${T}s ease-in ${-r() * 0.01}s 1 both`;
+  }
+}
+
+// ---------------- 再生：#loop でループ（#slow で 1/4 速）。書き出し時は render.js が時刻を直接合わせる
+if (location.hash.includes("loop")) {
+  document.body.classList.add("preview");
+  const rate = location.hash.includes("slow") ? 0.25 : 1;
+  const restart = () => { for (const a of document.getAnimations()) { a.currentTime = 0; a.playbackRate = rate; a.play(); } };
+  restart();
+  setInterval(restart, (T + 0.5) * 1000 / rate);
+}
+window.VFX_READY = true;
+</script>
+</body></html>
