@@ -101,6 +101,88 @@ GX0, KX0 = -46, 46
 LIE_Y = 25            # 横たわったとき（rot 90）に腰が床すれすれになる原点の高さ
 
 
+# ------------------------------------------------------------------ 中盤の攻防（20 秒版で 7.0 秒に差し込む 5 秒）
+INS_T, INS = 7.0, 5.0
+
+
+def _shift(keys, new):
+    """INS_T 以降の元のキーを INS 秒後ろへずらし、差し込みのキー new（相対時刻）を足す"""
+    for k in keys:
+        if k.t >= INS_T - 1e-9:
+            k.t += INS
+    keys += [MKey(INS_T + t, p, pos, rot, sq, e) for t, p, pos, rot, sq, e in new]
+    keys.sort(key=lambda k: k.t)
+    return keys
+
+
+def ginei_mid():
+    return [  # (相対秒, ポーズ, 位置, 回転, つぶれ, 緩急)
+        (0.00, STANCE, (-40, 0), 0, 0, "io"),
+        (0.20, W(CROUCH, lean=22, face="shout"), (-40, 0), 0, 0, "out"),       # 低く構えて
+        (0.32, DASH, (-14, 0), 0, 0, "in2"),                                    # 雷速で踏み込む（矢の下をくぐる）
+        (0.42, W(JUMP, lean=10), (-4, -18), 0, 0, "out2"),                      # 最後の矢を跳んでかわす
+        (0.56, DASH, (14, 0), 0, 0, "in2"),
+        (0.66, PALM, (18, 0), 0, 0, "in"),                                      # 掌打（障壁）
+        (0.74, W(STANCE, lean=10), (18, 0), 0, 0, "io"),
+        (0.82, PALM2, (18, 0), 0, 0, "in"),                                     # 掌打 2（障壁）
+        (0.90, CHAMBER, (18, 0), 0, 0, "io"),
+        (1.00, KICK, (18, 0), 0, 0, "in"),                                      # 蹴り（障壁に押し返される）
+        (1.14, W(STANCE, lean=-8), (14, 0), 0, 0, "out"),
+        (1.36, W(STANCE, face="normal"), (14, 0), 0, 0, "io"),
+        (1.46, W(CROUCH, lean=20), (14, 0), 0, 0, "io"),                        # 足もとの陣に気づいて沈む
+        (1.56, JUMP, (2, -34), 0, 0, "out2"),                                   # 跳んで棘をかわす
+        (1.78, AIR_CALL, (-8, -46), 0, 0, "out"),                               # 空から雷を呼ぶ
+        (2.30, W(AIR_CALL, lean=-2), (-12, -44), 0, 0, "io"),
+        (2.50, JUMP, (-16, -16), 0, 0, "in2"),
+        (2.60, CROUCH, (-18, 0), 0, 0, "in2"),
+        (2.85, STANCE, (-18, 0), 0, 0, "out"),
+        (3.20, W(STANCE, face="shout"), (-18, 0), 0, 0, "io"),                  # 笑う
+        (3.34, W(CROUCH, lean=20), (-18, 0), 0, 0, "io"),
+        (3.46, JUMP, (-8, -30), 0, 0, "out2"),                                  # 2 人とも跳ぶ
+        (3.62, AIR_THROW, (2, -38), 0, 0, "in"),
+        (3.70, AIR_THROW, (4, -38), 0, 0, "in"),                                # 空中で掌がぶつかる
+        (3.86, BLOWN, (-14, -26), 0, 0, "out2"),
+        (4.10, JUMP, (-30, -8), 0, 0, "in2"),
+        (4.22, SLIDE, (-36, 0), 0, 0, "in2"),
+        (4.60, STANCE, (-40, 0), 0, 0, "out"),
+        (4.99, STANCE, (-40, 0), 0, 0, "io"),
+    ]
+
+
+def konsei_mid():
+    return [
+        (0.00, STANCE, (56, 0), 0, 0, "io"),
+        (0.18, W(CAST, f_up=60, f_low=160), (56, 0), 0, 0, "io"),              # 結晶の矢を 3 本
+        (0.25, CAST, (56, 0), 0, 0, "in"),
+        (0.33, W(CAST, f_up=150, f_low=200), (56, 0), 0, 0, "io"),
+        (0.41, CAST, (56, 0), 0, 0, "in"),
+        (0.52, GUARD, (54, 0), 0, 0, "io"),                                     # 六角の障壁
+        (0.66, GUARD, (54, 0), 0, 0, "io"),
+        (0.72, W(GUARD, lean=-10), (56, 0), 0, 0, "out"),
+        (0.82, GUARD, (56, 0), 0, 0, "io"),
+        (0.88, W(GUARD, lean=-10), (58, 0), 0, 0, "out"),
+        (1.00, GUARD, (58, 0), 0, 0, "io"),
+        (1.10, W(GUARD, lean=-12), (62, 0), 0, 0, "out"),                      # 蹴りを受けて押されるが、障壁で弾く
+        (1.24, CIRCLE, (62, 0), 0, 0, "io"),                                    # 銀霆の足もとに魔法陣
+        (1.52, CHARGE_UP, (62, 0), 0, 0, "in"),                                 # 棘
+        (1.86, STANCE, (62, 0), 0, 0, "io"),
+        (1.95, BACKSTEP, (70, 0), 0, 0, "out2"),                                # 落雷をかわす
+        (2.12, STANCE, (70, 0), 0, 0, "io"),
+        (2.16, SLIDE, (56, 0), 0, 0, "out2"),                                   # 2 発目は前へ滑ってかわす
+        (2.42, STANCE, (54, 0), 0, 0, "io"),
+        (3.20, STANCE, (54, 0), 0, 0, "io"),
+        (3.34, W(CROUCH, lean=20), (54, 0), 0, 0, "io"),
+        (3.46, JUMP, (40, -30), 0, 0, "out2"),
+        (3.62, AIR_THROW, (30, -38), 0, 0, "in"),
+        (3.70, AIR_THROW, (28, -38), 0, 0, "in"),
+        (3.86, BLOWN, (46, -26), 0, 0, "out2"),
+        (4.10, JUMP, (52, -8), 0, 0, "in2"),
+        (4.22, SLIDE, (56, 0), 0, 0, "in2"),
+        (4.60, STANCE, (56, 0), 0, 0, "out"),
+        (4.99, STANCE, (56, 0), 0, 0, "io"),
+    ]
+
+
 def ginei_keys():
     k = []
     add = lambda *a, **kw: k.append(MKey(*a, **kw))
@@ -155,7 +237,7 @@ def ginei_keys():
     add(11.84, LIE, (-87, LIE_Y), rot=90, squash=0.1, ease="in2")
     add(12.0, LIE, (-87, LIE_Y), rot=90, ease="out")
     add(DURATION, LIE, (-87, LIE_Y), rot=90)
-    return k
+    return _shift(k, ginei_mid())
 
 
 def konsei_keys():
@@ -208,7 +290,7 @@ def konsei_keys():
     add(11.40, W(CAST, lean=6), (47, 0), ease="out")
     add(12.20, W(STANCE, face="closed"), (47, 0))
     add(DURATION, W(STANCE, face="closed"), (47, 0))
-    return k
+    return _shift(k, konsei_mid())
 
 
 def ksample(ks, t):
@@ -290,6 +372,29 @@ def clash_x(t, gh, kh):
         return mid + 22 - 22 * ease("io", (u - 1.2) / 0.7) + math.sin(u * 29) * 2       # 押し返す
     v = min(1, (u - 1.9) / (ULT[1] - ULT[0] - 1.9))
     return mid - (mid - gh - 4) * ease("in", v) + math.sin(u * 31) * 1.5                # 紺星が押し切る
+
+
+# 20 秒版：差し込みより後の出来事を INS 秒ずらし、中盤の出来事を足す
+_sh = lambda t: t + INS if t >= INS_T - 1e-9 else t
+DURATION += INS
+FIELD = tuple(_sh(t) for t in FIELD)
+ULT = tuple(_sh(t) for t in ULT)
+HITS = [(_sh(h[0]),) + tuple(h[1:]) for h in HITS]
+SLAMS = [(_sh(t), a) for t, a in SLAMS]
+DUSTS = [(_sh(t), w, z) for t, w, z in DUSTS]
+SFX = [(_sh(t), k, z, w) for t, k, z, w in SFX]
+I0 = INS_T
+HITS += [(I0 + 0.66, "k", "barrier", 0, 3, 1), (I0 + 0.82, "k", "barrier", 0, 3, 1),
+         (I0 + 1.00, "k", "barrier", 0, 5, 2), (I0 + 3.70, "both", "clash", 1, 9, 3)]
+SHARDS += [(I0 + 0.25, I0 + 0.45, -30), (I0 + 0.33, I0 + 0.53, -22), (I0 + 0.41, I0 + 0.61, -6)]
+BARRIERS = [2.42, 4.92, I0 + 0.58]                    # 障壁を出す時刻
+SPIKE_TIMES = [SPIKES_G, I0 + 1.58]                   # 結晶の棘が噴き出す時刻
+STRIKES_MISS = [(I0 + 1.95, 60), (I0 + 2.15, 70)]     # かわされる落雷：(時刻, 落ちる x)
+DUSTS += [(I0 + 0.32, "g", 1.0), (I0 + 1.56, "g", 1.0), (I0 + 2.60, "g", 0.9), (I0 + 3.46, "g", 1.0),
+          (I0 + 3.46, "k", 1.0), (I0 + 4.22, "g", 1.0), (I0 + 4.22, "k", 1.0), (I0 + 1.95, "k", 0.8)]
+SFX += [(I0 + 0.30, "dash", 1.0, "g"), (I0 + 0.31, "zap", 1.0, "g"), (I0 + 0.56, "dash", 1.0, "g"),
+        (I0 + 0.92, "swing", 1.3, "g"), (I0 + 1.30, "circle", 1.0, "g"), (I0 + 1.80, "zap", 1.0, "g"),
+        (I0 + 3.40, "dash", 1.0, "g"), (I0 + 3.40, "dash", 1.0, "k")]
 
 
 # ------------------------------------------------------------------ 文字
@@ -594,23 +699,31 @@ def build_frames():
                     fx.add(effects.Shards(CX + xg, GROUND - 4, 6, 3.0, rng))
                     log.append((f, "crystal", CX + xg, 1.0))
             # ---- 雷の踏み込み：通った跡に稲妻
-            if fr(2.26) <= f_src <= fr(2.42) and f_src % 2 == 0:
+            if (fr(2.26) <= f_src <= fr(2.42) or fr(I0 + 0.20) <= f_src <= fr(I0 + 0.66)) and f_src % 2 == 0:
                 fx.add(effects.Bolt(gh[0] - 14, gh[1] + rng.uniform(-8, 8), gh[0], gh[1] + rng.uniform(-8, 8), 6, 1, 1, rng))
             # ---- 障壁
-            if f_src in (fr(2.42), fr(4.92)):
-                barrier = fx.add(effects.Barrier(kh[0] - 9, kh[1] - 8, -1, 26 if f_src == fr(2.42) else 30, rng))
+            if f_src in [fr(b) for b in BARRIERS]:
+                barrier = fx.add(effects.Barrier(kh[0] - 9, kh[1] - 8, -1, 30, rng))
             # ---- 魔力掌打の光弾
             if f_src == fr(3.24):
                 h = S["k"]["hand"]
                 fx.add(effects.Orb(*h, gh[0] + 6, gh[1] - 8, 4, 4.5))
             # ---- 魔法陣（銀霆の足もと）→ 棘
-            if f_src == fr(SPIKES_G) - 30:                    # 0.5 秒で陣を描き、棘が噴き出す
-                clips.add("spikes", f_src, (gh[0], GROUND), KP)
-            if f_src == fr(SPIKES_G):
-                log.append((f, "crystal", gh[0], 1.3))
-                shake_left, shake_amp = max(shake_left, 8), max(shake_amp, 1)
+            for ts in SPIKE_TIMES:
+                if f_src == fr(ts) - 30:                      # 0.5 秒で陣を描き、棘が噴き出す
+                    clips.add("spikes", f_src, (gh[0], GROUND), KP)
+                if f_src == fr(ts):
+                    log.append((f, "crystal", gh[0], 1.3))
+                    shake_left, shake_amp = max(shake_left, 8), max(shake_amp, 1)
+            for tb, xb in STRIKES_MISS:                       # かわされる落雷（地面を打つ）
+                if f_src == fr(tb) - 4:
+                    clips.add("strike", f_src, (CX + xb, GROUND), KS)
+                    log.append((f + 2, "thunder", CX + xb, 1.0))
+                if f_src == fr(tb):
+                    fx.add(effects.Dust(CX + xb, GROUND - 1, 0, 1.2, rng))
+                    shake_left, shake_amp = max(shake_left, 6), max(shake_amp, 1)
             # ---- 落雷
-            for tb in BOLTS:
+            for tb in BOLTS:  # noqa
                 if f_src == fr(tb) - 4:                          # 4 フレーム目で本流が地面に届く
                     tx = kh[0] + rng.uniform(-3, 3) - (7 if tb < BOLTS[-1] else 0)
                     clips.add("strike", f_src, (tx, GROUND), KS)
