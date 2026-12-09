@@ -357,6 +357,74 @@ def s_cast(size=1.0):
     return norm(norm(x) * 0.5 + whoosh * 0.6, 0.6)
 
 
+def s_thunder(size=1.0):
+    """落雷・雷の一撃：鋭い「バリッ」＋重い低音＋遠ざかる鳴り"""
+    d = 0.9 + 0.5 * size
+    n = int(SR * d)
+    crack = fft_filter(noise(n), lo=1200, hi=14000) * env(n, 0.0003, 0.05)
+    sizzle = fft_filter(noise(n), lo=3000, hi=12000) * env(n, 0.002, 0.18) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 70 * T(d)[:n])))
+    core = punch(150, 40, d, 0.14 + 0.06 * size, drive=4.5)
+    rumble = fft_filter(noise(n), lo=35, hi=180) * env(n, 0.03, 0.5 * size)
+    return norm(norm(crack) * 0.8 + norm(sizzle) * 0.4 + core * 0.9 + norm(rumble) * 0.5, 0.95)
+
+
+def s_zap(size=1.0):
+    """電気のはぜる音：短いブザー＋パチパチ"""
+    d = 0.3
+    n = int(SR * d)
+    t = T(d)
+    buzz = np.sign(np.sin(2 * np.pi * 120 * t)) * fft_filter(noise(n), lo=800, hi=7000) * env(n, 0.002, 0.12)
+    return norm(norm(buzz) + crackle(d, 80, 0.15), 0.6)
+
+
+def s_beam(d=0.6):
+    """光線を撃ち続ける：うなる低音＋ジリジリした高音"""
+    n = int(SR * d)
+    t = T(d)
+    hum = np.tanh(np.sin(2 * np.pi * 55 * t) * 3) * 0.6 + np.sin(2 * np.pi * 110 * t) * 0.3
+    fizz = fft_filter(noise(n), lo=2000, hi=9000) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * t))
+    e = np.minimum(1, t / 0.03) * np.minimum(1, (d - t) / 0.12)
+    return norm((hum + norm(fizz) * 0.5) * e, 0.8)
+
+
+def s_crystal(size=1.0):
+    """結晶：硬く澄んだ「キィン」と割れる音"""
+    d = 0.7
+    n = int(SR * d)
+    t = T(d)
+    ring = sum(np.sin(2 * np.pi * f * t) * env(n, 0.001, 0.2 + k * 0.08) for k, f in enumerate((2093, 2794, 3520, 4186)))
+    crack = fft_filter(noise(n), lo=2500, hi=12000) * env(n, 0.0005, 0.03)
+    return norm(norm(ring) * 0.6 + norm(crack) * 0.7 + punch(200, 80, d, 0.05, 2.0) * 0.4, 0.75)
+
+
+def s_circle(d=0.9):
+    """魔法陣：上がっていく澄んだ和音"""
+    n = int(SR * d)
+    t = T(d)
+    x = sum(np.sin(2 * np.pi * f * t * (1 + 0.25 * t / d)) for f in (392, 587, 784, 1175))
+    return norm(x * swell(n, 0.6, 1.4, 1.0), 0.4)
+
+
+def s_clash(d=2.4):
+    """必殺技のぶつかり合い：途切れない轟音にバチバチが混ざり、だんだん高まる"""
+    n = int(SR * d)
+    t = T(d)
+    roar = fft_filter(noise(n), lo=40, hi=900) * (0.6 + 0.4 * t / d)
+    hum = np.tanh(np.sin(2 * np.pi * 48 * t) * 4) * 0.5
+    fizz = fft_filter(noise(n), lo=2500, hi=11000) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 7 * t)))
+    e = np.minimum(1, t / 0.05) * np.minimum(1, (d - t) / 0.05)
+    return norm((norm(roar) + hum + norm(fizz) * 0.5 + crackle(d, 200, 10.0) * 0.8) * e, 0.9)
+
+
+def s_barrier(size=1.0):
+    """障壁で受ける：ガラスのような「カキン」"""
+    d = 0.35
+    n = int(SR * d)
+    t = T(d)
+    ring = (np.sin(2 * np.pi * 1760 * t) + 0.6 * np.sin(2 * np.pi * 2637 * t)) * env(n, 0.0005, 0.12)
+    return norm(ring * 0.7 + punch(180, 70, d, 0.05, 2.5) * 0.6, 0.8)
+
+
 def ambience(d):
     n = int(SR * d)
     wind = swept_noise(d, lambda u: 300 + 120 * math.sin(u * 7.0), q=0.6)
@@ -373,13 +441,17 @@ SOUNDS = {
     "guard": lambda s: s_guard(s), "petal": lambda s: s_petal(s), "ring": lambda s: s_ring(),
     "bloom": lambda s: s_bloom(s), "shatter": lambda s: s_shatter(s), "intro": lambda s: s_intro(s),
     "ko": lambda s: s_ko(s), "punch": lambda s: s_swing(0.7), "cast": lambda s: s_cast(s),
+    "thunder": lambda s: s_thunder(s), "zap": lambda s: s_zap(s), "beam": lambda s: s_beam(s),
+    "crystal": lambda s: s_crystal(s), "circle": lambda s: s_circle(), "clash": lambda s: s_clash(s),
+    "barrier": lambda s: s_barrier(s),
 }
 # 音量：打撃（当たり・爆発・叩きつけ）は大きく、それ以外は控えめにして差をつける
 GAIN = {"swing": 0.45, "hit": 1.0, "big": 1.0, "dash": 0.5, "step": 0.35, "spin": 0.35, "swirl": 0.3,
         "kyubi": 0.35, "launch": 0.28, "boom": 0.75, "final": 1.0, "snap": 0.9, "slam": 0.7, "suck": 0.8,
         "guard": 0.85, "petal": 0.85, "ring": 0.45, "bloom": 0.55, "shatter": 0.7, "intro": 0.9, "ko": 0.85,
-        "punch": 0.45, "cast": 0.55}
-IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0, "guard": 0.03, "petal": 0.05}   # 打撃の直前にほかの音を引っ込める長さ（秒）
+        "punch": 0.45, "cast": 0.55, "thunder": 0.85, "zap": 0.5, "beam": 0.6, "crystal": 0.7, "circle": 0.45,
+        "clash": 0.75, "barrier": 0.8}
+IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0, "guard": 0.03, "petal": 0.05, "thunder": 0.03}   # 打撃の直前にほかの音を引っ込める長さ（秒）
 
 
 def render(log, nframes, fps, path, stage_w=320, tail=1.2):

@@ -317,9 +317,10 @@ class Explosion(Effect):
     """爆発。size 1 で直径 25 ドットほど。ground を渡すと地面の衝撃の輪と土煙も出す。
     もこもこした火の玉の塊（重なりは明るい方を取る）が、白熱 → 黄 → 橙 → 緋と冷えながら昇り、黒煙に変わる"""
 
-    def __init__(self, x, y, size=1.0, rng=None, ground=None):
+    def __init__(self, x, y, size=1.0, rng=None, ground=None, color="fire"):
         rng = rng or np.random.default_rng(13)
         self.x, self.y, self.size, self.t = x, y, size, 0
+        self.color = color          # "fire"（炎）/ "ice"（蒼い魔力）/ "elec"（雷）
         self.life = int(18 + 10 * size)           # 火の玉が燃えている長さ
         self.smoke_life = int(self.life * 2.2)
         R_ = 9 * size
@@ -353,8 +354,9 @@ class Explosion(Effect):
 
     def draw(self, fx):
         t, s = self.t, self.size
+        F = {"fire": fx.boom, "ice": fx.ice, "elec": fx.elec}[self.color]
         if t < 5:   # 白熱した芯
-            fx.boom.blob(self.x, self.y, (3 + 4 * s) * min(1, (t + 1) / 2), 1.6, mode="max")
+            F.blob(self.x, self.y, (3 + 4 * s) * min(1, (t + 1) / 2), 1.6, mode="max")
         for q in self.puffs:
             if t < q["delay"]:
                 continue
@@ -362,7 +364,7 @@ class Explosion(Effect):
             u = k / self.life
             if u < 1:
                 grow = 0.6 + 0.9 * (1 - (1 - u) ** 2)
-                fx.boom.blob(q["x"], q["y"], q["r0"] * grow, q["heat"] * (1 - u) ** 1.3 + 0.05, mode="max")
+                F.blob(q["x"], q["y"], q["r0"] * grow, q["heat"] * (1 - u) ** 1.3 + 0.05, mode="max")
             v = k / self.smoke_life
             if 0.3 < v < 1:      # 燃え尽きたところから黒煙。ふくらみながら昇って薄れる
                 w = min(1, (v - 0.3) / 0.15) * (1 - v) ** 0.9
@@ -600,6 +602,295 @@ class PetalPillar(Effect):
             fx.glows.append((self.x, self.g - top * (k + 0.5) / 5, 10, 0.3 * fade))
 
 
+# ================================================================== 雷と蒼い魔力（第3戦）
+ELEC = [(30, 50, 110), (50, 110, 210), (110, 190, 255), (190, 238, 255), (248, 254, 255)]
+ELEC_LV = [0.12, 0.3, 0.55, 0.85, 1.15]
+ICE = [(40, 60, 120), (60, 130, 210), (110, 200, 245), (190, 240, 255), (245, 254, 255)]
+CRYSTAL = [(230, 250, 255), (150, 220, 250), (80, 160, 225), (40, 90, 170)]
+
+
+def jag(rng, x0, y0, x1, y1, n=8, amp=4.0):
+    """2点の間をぎざぎざに結ぶ稲妻の折れ線"""
+    pts = [(x0, y0)]
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy) or 1
+    nx, ny = -dy / L, dx / L
+    for k in range(1, n):
+        u = k / n
+        o = rng.uniform(-amp, amp) * math.sin(math.pi * u) ** 0.5
+        pts.append((x0 + dx * u + nx * o, y0 + dy * u + ny * o))
+    pts.append((x1, y1))
+    return pts
+
+
+class Bolt(Effect):
+    """稲妻：毎フレーム形が変わる。枝分かれつき。width は芯の太さ"""
+
+    def __init__(self, x0, y0, x1, y1, life=8, width=2, branches=3, rng=None, glow=0.5):
+        self.a, self.b, self.t, self.life, self.w, self.nb, self.g = (x0, y0), (x1, y1), 0, life, width, branches, glow
+        self.rng = rng or np.random.default_rng(15)
+
+    def update(self):
+        self.t += 1
+        self.dead = self.t >= self.life
+
+    def draw(self, fx):
+        fade = 1 - self.t / self.life
+        L = math.dist(self.a, self.b)
+        pts = jag(self.rng, *self.a, *self.b, max(4, int(L / 6)), min(7, L / 8))
+        fx.bolts.append((pts, self.w + 2, ELEC[3] + (int(200 * fade),)))
+        fx.bolts.append((pts, max(1, self.w), ELEC[4] + (int(255 * fade),)))
+        for _ in range(self.nb):
+            k = int(self.rng.integers(1, len(pts) - 1))
+            x, y = pts[k]
+            a = self.rng.uniform(0, math.tau)
+            l = self.rng.uniform(4, 12)
+            br = jag(self.rng, x, y, x + math.cos(a) * l, y + math.sin(a) * l, 3, 2)
+            fx.bolts.append((br, 1, ELEC[3] + (int(220 * fade),)))
+        fx.glows.append(((self.a[0] + self.b[0]) / 2, (self.a[1] + self.b[1]) / 2, max(8, L / 3), 0.25 * fade * self.g))
+
+
+class Beam(Effect):
+    """光線。kind="elec"（雷：稲妻を束ねた光線）/ "ice"（蒼い結晶の光線）。end を外から動かせる（押し合い）"""
+
+    def __init__(self, x0, y0, x1, y1, width=6, kind="elec", life=30, grow=4, rng=None):
+        self.start, self.end, self.w, self.kind, self.t, self.life, self.grow = (x0, y0), (x1, y1), width, kind, 0, life, grow
+        self.rng = rng or np.random.default_rng(16)
+        self.spawn = []
+
+    def update(self):
+        self.t += 1
+        if self.kind == "ice" and self.t % 2 == 0:
+            u = self.rng.uniform(0.2, 1.0)
+            x = self.start[0] + (self.end[0] - self.start[0]) * u
+            y = self.start[1] + (self.end[1] - self.start[1]) * u
+            self.spawn.append(Shards(x, y + self.rng.uniform(-self.w, self.w), 1, 2.0, self.rng))
+        self.dead = self.t >= self.life
+
+    def draw(self, fx):
+        g = min(1, self.t / self.grow)
+        fade = 1.0 if self.t < self.life - 6 else (self.life - self.t) / 6
+        (x0, y0), (x1, y1) = self.start, self.end
+        xe = x0 + (x1 - x0) * g
+        ye = y0 + (y1 - y0) * g
+        w = self.w * fade * (0.9 + 0.1 * math.sin(self.t * 1.3))
+        F = fx.elec if self.kind == "elec" else fx.ice
+        # 芯は細く白く、外側は色（雷＝明るい水色／蒼＝深い青）。重ねすぎて白く飛ばないよう控えめに
+        F.stroke([(x0, y0), (xe, ye)], w * 0.7, w, (0.75 if self.kind == "elec" else 0.62) * fade + 0.08, step=1.5)
+        F.stroke([(x0, y0), (xe, ye)], w * 0.25, w * 0.3, 0.7 * fade, step=1.5)
+        if self.kind == "elec":
+            for k in range(3):
+                pts = jag(self.rng, x0, y0, xe, ye, max(5, int(abs(xe - x0) / 7)), w * 0.9)
+                fx.bolts.append((pts, 1, ELEC[4] + (int(255 * fade),)))
+        else:
+            for k in range(int(abs(xe - x0) / 9)):           # 光線の縁の結晶
+                u = (k + 0.5) / max(1, int(abs(xe - x0) / 9))
+                x = x0 + (xe - x0) * u
+                y = y0 + (ye - y0) * u
+                for sgn in (-1, 1):
+                    h = w * self.rng.uniform(0.6, 1.2)
+                    fx.polys.append(([(x - 2, y), (x + 2, y), (x + sgn * 1.5, y + sgn * h)], CRYSTAL[1] + (int(220 * fade),)))
+        fx.glows.append((xe, ye, w * 2.5, 0.3 * fade))
+        fx.glows.append((x0, y0, w * 2, 0.25 * fade))
+
+
+class Orb(Effect):
+    """魔力掌打の蒼い光弾（短く飛ぶ）"""
+
+    def __init__(self, x0, y0, x1, y1, frames=6, size=4.0):
+        self.p0, self.p1, self.n, self.s, self.t = (x0, y0), (x1, y1), frames, size, 0
+
+    def update(self):
+        self.t += 1
+        self.dead = self.t >= self.n
+
+    def draw(self, fx):
+        u = self.t / self.n
+        x = self.p0[0] + (self.p1[0] - self.p0[0]) * u
+        y = self.p0[1] + (self.p1[1] - self.p0[1]) * u
+        fx.ice.stroke([(self.p0[0] + (x - self.p0[0]) * 0.6, y), (x, y)], self.s * 0.4, self.s, 0.9)
+        fx.ice.blob(x, y, self.s, 1.6)
+        fx.glows.append((x, y, self.s * 3, 0.4))
+
+
+class Shards(Effect):
+    """結晶のかけら（ひし形）が飛び散る"""
+
+    def __init__(self, x, y, n=10, speed=3.0, rng=None, dir=None, spread=math.pi):
+        rng = rng or np.random.default_rng(17)
+        self.p = []
+        for _ in range(n):
+            a = (dir if dir is not None else rng.uniform(0, math.tau)) + rng.uniform(-spread, spread) * (0 if dir is None else 1)
+            sp = speed * rng.uniform(0.3, 1.1)
+            self.p.append([x, y, math.cos(a) * sp, math.sin(a) * sp, 0, int(rng.uniform(14, 28)), rng.uniform(1.2, 2.4),
+                           rng.uniform(0, math.tau)])
+
+    def update(self):
+        for q in self.p:
+            q[0] += q[2]
+            q[1] += q[3]
+            q[2] *= 0.9
+            q[3] = q[3] * 0.9 + 0.12
+            q[4] += 1
+            q[7] += 0.3
+        self.p = [q for q in self.p if q[4] < q[5]]
+        self.dead = not self.p
+
+    def draw(self, fx):
+        for x, y, _, _, age, life, s, a in self.p:
+            u = age / life
+            r = s * (1 - 0.5 * u)
+            ca, sa = math.cos(a), math.sin(a)
+            pts = [(x + ca * r * 1.6, y + sa * r * 1.6), (x - sa * r * 0.6, y + ca * r * 0.6),
+                   (x - ca * r * 1.6, y - sa * r * 1.6), (x + sa * r * 0.6, y - ca * r * 0.6)]
+            fx.polys.append((pts, CRYSTAL[min(3, int(u * 3))] + (255,)))
+
+
+class ShardShot(Effect):
+    """結晶の矢：細長いひし形が一直線に飛ぶ（frames フレームで着く）"""
+
+    def __init__(self, x0, y0, x1, y1, frames=10):
+        self.p0, self.p1, self.n, self.t, self.hist = (x0, y0), (x1, y1), frames, 0, []
+
+    def update(self):
+        self.t += 1
+        u = min(1, self.t / self.n)
+        self.hist = (self.hist + [(self.p0[0] + (self.p1[0] - self.p0[0]) * u, self.p0[1] + (self.p1[1] - self.p0[1]) * u)])[-5:]
+        self.dead = self.t >= self.n
+
+    def draw(self, fx):
+        if len(self.hist) < 2:
+            return
+        (x0, y0), (x1, y1) = self.hist[0], self.hist[-1]
+        a = math.atan2(y1 - y0, x1 - x0)
+        ca, sa = math.cos(a), math.sin(a)
+        fx.polys.append(([(x1 + ca * 4, y1 + sa * 4), (x1 - sa * 1.4, y1 + ca * 1.4), (x1 - ca * 5, y1 - sa * 5),
+                          (x1 + sa * 1.4, y1 - ca * 1.4)], CRYSTAL[0] + (255,)))
+        fx.bolts.append(([(x0, y0), (x1 - ca * 4, y1 - sa * 4)], 1, CRYSTAL[1] + (180,)))
+        fx.glows.append((x1, y1, 6, 0.3))
+
+
+class Barrier(Effect):
+    """六角形の障壁（ガード）。break_() で割れる"""
+
+    def __init__(self, x, y, face=1, life=14, rng=None):
+        self.x, self.y, self.f, self.t, self.life = x, y, face, 0, life
+        self.rng = rng or np.random.default_rng(18)
+        self.spawn = []
+
+    def break_(self):
+        self.spawn.append(Shards(self.x, self.y, 18, 4.0, self.rng))
+        self.dead = True
+
+    def update(self):
+        self.t += 1
+        if self.t >= self.life:
+            self.dead = True
+
+    def draw(self, fx):
+        fade = 1 - max(0, (self.t - self.life * 0.6) / (self.life * 0.4))
+        g = min(1, self.t / 3)
+        pts = [(self.x + math.cos(math.radians(60 * k + 30)) * 4.5 * g, self.y + math.sin(math.radians(60 * k + 30)) * 13 * g)
+               for k in range(6)]
+        fx.polys_glass.append((pts, (130, 220, 255, int(110 * fade)), (220, 248, 255, int(240 * fade))))
+        fx.glows.append((self.x, self.y, 12, 0.25 * fade))
+
+
+class MagicCircle(Effect):
+    """魔法陣（足もとに寝かせた円＋六芒星）。erupt() で結晶の棘が噴き出す"""
+    layer = "back"
+
+    def __init__(self, x, ground, r=18, rng=None, color=(130, 225, 255)):
+        self.x, self.g, self.r, self.t, self.col = x, ground, r, 0, color
+        self.rng = rng or np.random.default_rng(19)
+        self.spawn = []
+        self.ended = None
+
+    def erupt(self, n=7, h=26):
+        self.spawn.append(Spikes(self.x, self.g, self.r * 0.9, n, h, self.rng))
+        self.end()
+
+    def end(self):
+        if self.ended is None:
+            self.ended = self.t
+
+    def update(self):
+        self.t += 1
+        if self.ended is not None and self.t - self.ended > 10:
+            self.dead = True
+
+    def draw(self, fx):
+        g = min(1, self.t / 10)
+        fade = 1.0 if self.ended is None else max(0, 1 - (self.t - self.ended) / 10)
+        r = self.r * (1 - (1 - g) ** 3)
+        a = int(230 * fade)
+        fx.rings.append((self.x, self.g - 1, r, r * 0.25, self.col + (a,)))
+        fx.rings.append((self.x, self.g - 1, r * 0.78, r * 0.78 * 0.25, self.col + (a,)))
+        rot = self.t * 0.04
+        for tri in (0, 1):                       # 六芒星（寝かせる）
+            pts = [(self.x + math.cos(rot + tri * math.pi / 3 + k * math.tau / 3) * r * 0.76,
+                    self.g - 1 + math.sin(rot + tri * math.pi / 3 + k * math.tau / 3) * r * 0.76 * 0.25) for k in range(3)]
+            fx.lines_back.append((pts + [pts[0]], self.col + (a,)))
+        fx.glows.append((self.x, self.g - 2, r, 0.18 * fade))
+
+
+class Spikes(Effect):
+    """地面から結晶の棘が突き出し、少し残って砕ける"""
+
+    def __init__(self, x, ground, spread, n=7, h=26, rng=None):
+        rng = rng or np.random.default_rng(20)
+        self.x, self.g, self.t, self.life = x, ground, 0, 30
+        self.sp = [(x + rng.uniform(-spread, spread), h * rng.uniform(0.5, 1.0), rng.uniform(-0.35, 0.35),
+                    rng.uniform(2.2, 3.6), int(rng.uniform(0, 4))) for _ in range(n)]
+        self.rng = rng
+        self.spawn = []
+
+    def update(self):
+        self.t += 1
+        if self.t == self.life - 6:
+            for x, h, lean, w, _ in self.sp:
+                self.spawn.append(Shards(x, self.g - h * 0.5, 4, 2.5, self.rng))
+        self.dead = self.t >= self.life
+
+    def draw(self, fx):
+        for x, h, lean, w, delay in self.sp:
+            k = self.t - delay
+            if k <= 0:
+                continue
+            g = min(1, k / 4)
+            hh = h * (1 - (1 - g) ** 3) * (1 if self.t < self.life - 6 else 0.4)
+            tip = (x + math.sin(lean) * hh, self.g - hh)
+            fx.polys.append(([(x - w, self.g), tip, (x + w, self.g)], CRYSTAL[1] + (255,)))
+            fx.polys.append(([(x - w * 0.3, self.g), tip, (x + w * 0.6, self.g)], CRYSTAL[0] + (255,)))
+        fx.glows.append((self.x, self.g - 10, 16, 0.25 * max(0, 1 - self.t / self.life)))
+
+
+class ElecField(Effect):
+    """電磁展開：体のまわりを回る雷の輪と、地面から立つ稲妻"""
+    layer = "back"
+
+    def __init__(self, life=60, rng=None):
+        self.t, self.life = 0, life
+        self.rng = rng or np.random.default_rng(21)
+        self.spawn = []
+
+    def update(self):
+        self.t += 1
+        self.dead = self.t >= self.life
+
+    def draw(self, fx):
+        cx, cy = fx.center2
+        fade = min(1, self.t / 8) * (1 if self.t < self.life - 10 else (self.life - self.t) / 10)
+        for k in range(3):
+            r = 16 + k * 5
+            fx.rings.append((cx, cy - 4 + k * 3, r, r * 0.3, ELEC[2 + (k % 2)] + (int(200 * fade),)))
+        for k in range(6):
+            a = self.t * 0.2 + k * math.tau / 6
+            x, y = cx + math.cos(a) * 18, cy - 4 + math.sin(a) * 6
+            fx.elec.blob(x, y, 1.6, 1.4 * fade)
+        fx.glows.append((cx, cy, 22, 0.2 * fade))
+
+
 # ------------------------------------------------------------------ まとめて描く
 class FX:
     def __init__(self, w, h, ground):
@@ -610,6 +901,10 @@ class FX:
         self.smoke_dark = Field(w, h)
         self.boom = Field(w, h)          # 爆発の火の玉（重なりは明るい方を取る）
         self.polys, self.polys_back = [], []     # 花びらなどの形（前・後ろ）
+        self.polys_glass = []                    # 半透明の面と縁（障壁）
+        self.bolts, self.lines_back = [], []     # 太さつきの折れ線（稲妻）、後ろの細い線（魔法陣）
+        self.elec, self.ice = Field(w, h), Field(w, h)
+        self.center2 = (0, 0)
         self.rings, self.glows = [], []          # 楕円の輪、なめらかな光（anim 側で拡大後に重ねる）
         self.events = []          # 爆発など、anim 側でカメラの揺れや人形の反応に使う出来事
         self.lines = []
@@ -634,10 +929,11 @@ class FX:
 
     def render(self):
         """(キャラの後ろに置く層, キャラの前に置く層)"""
-        for f in (self.fire, self.fire_back, self.smoke, self.dust, self.smoke_dark, self.boom):
+        for f in (self.fire, self.fire_back, self.smoke, self.dust, self.smoke_dark, self.boom, self.elec, self.ice):
             f.clear()
         self.lines = []
         self.polys, self.polys_back, self.rings, self.glows = [], [], [], []
+        self.polys_glass, self.bolts, self.lines_back = [], [], []
         for e in self.items:
             e.draw(self)
         back = Image.new("RGBA", (self.w, self.h))
@@ -652,11 +948,27 @@ class FX:
             for pts, c in self.polys_back:
                 d.polygon(pts, fill=c, outline=tuple(int(v * 0.8) for v in c[:3]) + (c[3],))
             back.alpha_composite(lay)
+        if self.lines_back:
+            lay = Image.new("RGBA", (self.w, self.h))
+            d = ImageDraw.Draw(lay)
+            for pts, c in self.lines_back:
+                d.line(pts, fill=c, width=1)
+            back.alpha_composite(lay)
         front = Image.new("RGBA", (self.w, self.h))
         front.alpha_composite(self.smoke_dark.render(SMOKE_DARK, SMOKE_DARK_LV, 0.14))
         front.alpha_composite(self.boom.render(FIRE, FIRE_LV, 0.12))
         front.alpha_composite(self.smoke.render(SMOKE, SMOKE_LV, 0.14))
         front.alpha_composite(self.fire.render(FIRE, FIRE_LV))
+        front.alpha_composite(self.ice.render(ICE, ELEC_LV, 0.12))
+        front.alpha_composite(self.elec.render(ELEC, ELEC_LV, 0.12))
+        if self.polys_glass or self.bolts:
+            lay = Image.new("RGBA", (self.w, self.h))
+            d = ImageDraw.Draw(lay)
+            for pts, fill, edge in self.polys_glass:
+                d.polygon(pts, fill=fill, outline=edge)
+            for pts, wdt, c in self.bolts:
+                d.line(pts, fill=c, width=int(wdt), joint="curve")
+            front.alpha_composite(lay)
         if self.polys:
             lay = Image.new("RGBA", (self.w, self.h))
             d = ImageDraw.Draw(lay)
