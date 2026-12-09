@@ -32,6 +32,7 @@ import rig
 import rig_fb
 import rig_q
 import stage
+import vfx_layer
 import effects
 import mannequin
 import sound
@@ -204,6 +205,32 @@ def fan_points(p):
     a = math.radians(p.get("fan_ang", 90))
     r = 10.5 if p.get("fan") == "open" else 7
     return (wx + math.cos(a) * 2.5, wy + math.sin(a) * 2.5), (wx + math.cos(a) * r, wy + math.sin(a) * r)
+
+
+def shoulder_of(p):
+    """前の肩（世界座標）"""
+    lean = p.get("lean", 0)
+    hx, hy = p["hip"]
+    up = math.radians(-90 - lean)
+    return (hx + math.cos(up) * 11.5 - math.cos(up + math.pi / 2) * 0.5,
+            hy + math.sin(up) * 11.5 - math.sin(up + math.pi / 2) * 0.5)
+
+
+# 斬撃エフェクト（vfx/slash.html）を重ねる当たり：(打点の秒, 斬り上げか, 大きさ)
+SLASH_HITS = [(0.93, False, 1.0), (1.27, False, 1.0), (1.50, True, 1.0), (2.80, False, 1.35)]
+
+
+def make_slashes(ks, ox, oy, shift_t=0.0, hits=SLASH_HITS):
+    """タイムライン ks の当たりの時刻から、斬撃を登録する。ox, oy：世界の原点の舞台座標"""
+    sl = vfx_layer.Slashes()
+    for t, up, size in hits:
+        t += shift_t
+        _, p, _ = sample(ks, t)
+        r = resolve(p)
+        sh = shoulder_of(r)
+        _, tip = fan_points(r)
+        sl.add(round(t * FPS), -1, up, (ox + sh[0], oy + sh[1]), (ox + tip[0], oy + tip[1]), size)
+    return sl
 
 
 def draw_cel(view, pose, hip):
@@ -434,6 +461,7 @@ def foot_pos(ks, t, side):
 
 def build_frames():
     ks = keys()
+    slashes = make_slashes(ks, ORIGIN_X, GROUND)
     fx = None
     dust_at = {round(t * FPS): (side, d, size, t) for t, side, d, size in DUST_EVENTS}
     hits = {round(k.t * FPS): k.hit for k in ks if k.hit}
@@ -530,8 +558,8 @@ def build_frames():
             d = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) if p1 != p0 else math.pi
             hit_at = (tx + math.cos(d) * 4, ty + math.sin(d) * 4)
             log.append((f, "big" if big else "hit", hit_at[0], 1.0))
-            fx.add(effects.Shockwave(*hit_at, d, 1.7 if big else 0.8, rng))
-            fx.add(effects.Sparks(*hit_at, d, 30 if big else 14, 6 if big else 4.5, 70 if big else 55, rng))
+            if big:
+                fx.add(effects.Shockwave(*hit_at, d, 1.7, rng))
             for k in range(10 if big else 4):
                 a = d + rng.uniform(-1.2, 1.2)
                 fx.add(effects.Ember(*hit_at, math.cos(a) * rng.uniform(0.5, 2), math.sin(a) * rng.uniform(0.5, 1.5) - 0.6,
@@ -541,8 +569,6 @@ def build_frames():
                 tails = fx.add(effects.KyubiTails(18, life=104))
                 log.append((f + 6, "kyubi", hit_at[0] + 20, 1.0))
                 screen = (16, 16, (240, 64, 56))     # 最初の 2F は白、残り 14F で緋色が引く
-            else:
-                fx.add(effects.Explosion(*hit_at, 0.45, rng))       # 斬撃の当たりにも小さな爆炎
         # 床の土煙（動きの時計がその時刻を通ったとき）
         if not stopped and f_src in dust_at:
             side, ddir, size, te = dust_at.pop(f_src)
@@ -621,10 +647,7 @@ def build_frames():
         else:
             trail_vis *= 0.6
         recent_fast = trail_vis > 0.08
-        if recent_fast and len(trail) >= 2:
-            lay = Image.new("RGBA", st.size)
-            draw_trail(lay, trail, trail_vis)
-            st.alpha_composite(lay)
+        # 扇の軌跡は SVG の斬撃（vfx_layer）が描く
         st.alpha_composite(im, (int(round(x)), int(round(y))))
         st.alpha_composite(fx_front)
         st = compose_stage(bg, st)
@@ -655,6 +678,10 @@ def build_frames():
         x0, y0 = max(0.0, cx - vw / 2), max(0.0, cy - vh / 2)
         box = (x0, y0, min(SW, x0 + vw), min(SH, y0 + vh))
         frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
+        sc_ = OUT_W / vw
+        sh_now = shoulder_of(pose) if view == "s" else None
+        slashes.draw(frame, f_src, lambda q: ((q[0] - box[0]) * sc_, (q[1] - box[1]) * sc_), sc_,
+                     (ORIGIN_X + sh_now[0], GROUND + sh_now[1]) if sh_now else None)
         if glow:
             gx, gy, left, total, rad = glow
             s = OUT_W / vw

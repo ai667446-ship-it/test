@@ -260,6 +260,7 @@ def overlay(frame, t):
 # ------------------------------------------------------------------ 組み立て
 def build_frames():
     ks, hks = shirahi_keys(), hana_keys()
+    slashes = anim.make_slashes(ks, ORIGIN_X, GROUND, shift_t=SHIFT)
     hits = {}
     for k in ks:
         if k.hit:
@@ -408,15 +409,13 @@ def build_frames():
             d = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) if p1 != p0 else math.pi
             hit_at = (tx + math.cos(d) * 4, ty + math.sin(d) * 4)
             log.append((f, "big" if big else "hit", hit_at[0], 1.0))
-            fx.add(effects.Shockwave(*hit_at, d, 1.7 if big else 0.8, rng))
-            fx.add(effects.Sparks(*hit_at, d, 30 if big else 14, 6 if big else 4.5, 70 if big else 55, rng))
+            if big:
+                fx.add(effects.Shockwave(*hit_at, d, 1.7, rng))
             if big:
                 fx.add(effects.Kyubi(*hit_at, [q[1] for q in trail]))
                 tails = fx.add(effects.KyubiTails(18, life=104))
                 screen = (16, 16, (240, 64, 56))
                 log.append((f + 6, "kyubi", hit_at[0] + 20, 1.0))
-            else:
-                fx.add(effects.Explosion(*hit_at, 0.45, rng))
             # 一閃：咲きかけの蓮と花環を斬り散らす
             if lotus is not None and abs(t - CUT_AT) < 0.05:
                 lotus.shatter()
@@ -513,9 +512,7 @@ def build_frames():
                     if gpos != (x, y):
                         st.alpha_composite(silhouette(gim, GHOST[g]), (int(round(gpos[0])), int(round(gpos[1]))))
         if trail_vis > 0.08 and len(trail) >= 2:
-            lay = Image.new("RGBA", st.size)
-            draw_trail(lay, trail, trail_vis)
-            st.alpha_composite(lay)
+            pass   # 扇の軌跡は SVG の斬撃（vfx_layer）が描く
         st.alpha_composite(im, (int(round(x)), int(round(y))))
         st.alpha_composite(fx_front)
         st = compose_stage(bg, st)
@@ -545,6 +542,10 @@ def build_frames():
         x0, y0 = max(0.0, cx - vw / 2), max(0.0, cy - vh / 2)
         box = (x0, y0, min(SW, x0 + vw), min(SH, y0 + vh))
         frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
+        sc_ = OUT_W / vw
+        sh_now = anim.shoulder_of(pose) if view == "s" else None
+        slashes.draw(frame, f_src, lambda q: ((q[0] - box[0]) * sc_, (q[1] - box[1]) * sc_), sc_,
+                     (ORIGIN_X + sh_now[0], GROUND + sh_now[1]) if sh_now else None)
         sc = OUT_W / vw
         for gx, gy, rad, strength in fx.glows:      # 蓮の金の光
             frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc, strength))
