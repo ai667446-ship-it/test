@@ -33,6 +33,7 @@ import rig_fb
 import rig_q
 import stage
 import vfx_layer
+import speedfx
 import effects
 import mannequin
 import sound
@@ -462,6 +463,11 @@ def foot_pos(ks, t, side):
 def build_frames():
     ks = keys()
     slashes = make_slashes(ks, ORIGIN_X, GROUND)
+    bursts = vfx_layer.Bursts()
+    sp_s = speedfx.Speed((255, 120, 110), seed=3)          # 白緋（残像は緋に寄せる）
+    sp_m = speedfx.Speed((232, 214, 194), seed=7, smear_speed=3.5)   # 人形
+    prev_mh = None
+    impact_now = None
     fx = None
     dust_at = {round(t * FPS): (side, d, size, t) for t, side, d, size in DUST_EVENTS}
     hits = {round(k.t * FPS): k.hit for k in ks if k.hit}
@@ -558,6 +564,8 @@ def build_frames():
             d = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) if p1 != p0 else math.pi
             hit_at = (tx + math.cos(d) * 4, ty + math.sin(d) * 4)
             log.append((f, "big" if big else "hit", hit_at[0], 1.0))
+            bursts.add(f_src, hit_at, d, 1.6 if big else 1.0)
+            impact_now = (hit_at, d)
             if big:
                 fx.add(effects.Shockwave(*hit_at, d, 1.7, rng))
             for k in range(10 if big else 4):
@@ -626,15 +634,29 @@ def build_frames():
 
         st = Image.new("RGBA", bg.size)       # キャラとエフェクトの層（あとで床に映す）
         st.alpha_composite(fx_back)
-        st.alpha_composite(m_im, (int(round(m_xy[0])), int(round(m_xy[1]))))
-        # 体の残像：縮地・跳躍・回転のときだけ、4・8・12 フレーム前の絵を重ねる
-        if max(h[2] for h in hist[-6:]) > BODY_FAST:
-            for g, back in ((2, 12), (1, 8), (0, 4)):
-                if len(hist) > back:
-                    gim, gpos, _, _ = hist[-1 - back]
-                    if gpos == (x, y):
-                        continue
-                    st.alpha_composite(silhouette(gim, GHOST[g]), (int(round(gpos[0])), int(round(gpos[1]))))
+        # ---- 高速表現（speedfx）：残像・ブラー・スメア。人形 → 白緋の順に重ねる
+        mh = (m_hip[0], m_hip[1])
+        mv = (0.0, 0.0) if (prev_mh is None or stopped) else (mh[0] - prev_mh[0], mh[1] - prev_mh[1])
+        prev_mh = mh
+        sp_m.feed(m_im, m_xy, mv, 0.0, stopped)
+        mb, mbody = sp_m.layers(st.size)
+        for L_ in mb:
+            st.alpha_composite(L_)
+        st.alpha_composite(mbody)
+        sp_s.feed(im, (x, y), (vx, vy), 0.0 if stopped else tip_speed, stopped)
+        subs = None
+        if view == "s" and sp_s.wants_smear():
+            subs = []
+            for j in (3, 2, 1):                      # 直前のフレームから今までの途中の姿（多重の手足）
+                _, sp_, sh_ = sample(ks, max(0.0, t - j / (4 * FPS)))
+                sp_ = dict(sp_)
+                sp_["hair"], sp_["tail"] = pose["hair"], pose["tail"]
+                if view == "s" and "hip" in sp_:
+                    sim, (sox, soy), _ = draw_cel("s", sp_, sh_)
+                    subs.append((sim, (ORIGIN_X - sox, GROUND - soy)))
+        sb, sbody = sp_s.layers(st.size, subs)
+        for L_ in sb:
+            st.alpha_composite(L_)
         # 扇の軌跡の帯（キャラの後ろ）
         # 速いあいだは濃く、遅くなったら数フレームで消える。ヒットストップ中は止めたまま残す
         if stopped:
@@ -648,9 +670,12 @@ def build_frames():
             trail_vis *= 0.6
         recent_fast = trail_vis > 0.08
         # 扇の軌跡は SVG の斬撃（vfx_layer）が描く
-        st.alpha_composite(im, (int(round(x)), int(round(y))))
+        st.alpha_composite(sbody)
         st.alpha_composite(fx_front)
         st = compose_stage(bg, st)
+        if impact_now is not None:
+            # インパクトフレーム（当たった最初の 1 フレームだけ）：暗い一色の背景、受けた側は白く大きく変形
+            st = speedfx.impact_frame(st.size, (im, (x, y)), (m_im, m_xy), impact_now[0], impact_now[1])
 
         # カメラ：キャラの少し前（相手側）を見る。跳べば上へ追う。当たるたびに寄る
         hip_sx, hip_sy = ORIGIN_X + cur_hip[0], GROUND + cur_hip[1]
@@ -680,8 +705,11 @@ def build_frames():
         frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
         sc_ = OUT_W / vw
         sh_now = shoulder_of(pose) if view == "s" else None
-        slashes.draw(frame, f_src, lambda q: ((q[0] - box[0]) * sc_, (q[1] - box[1]) * sc_), sc_,
-                     (ORIGIN_X + sh_now[0], GROUND + sh_now[1]) if sh_now else None)
+        to_scr = lambda q: ((q[0] - box[0]) * sc_, (q[1] - box[1]) * sc_)
+        if impact_now is None:
+            slashes.draw(frame, f_src, to_scr, sc_, (ORIGIN_X + sh_now[0], GROUND + sh_now[1]) if sh_now else None)
+        bursts.draw(frame, f_src, to_scr, sc_)
+        impact_now = None
         if glow:
             gx, gy, left, total, rad = glow
             s = OUT_W / vw

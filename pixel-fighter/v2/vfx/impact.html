@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>インパクト（共通）</title>
+<!-- 全キャラ共通のインパクト：放射状のエネルギー線・小さな衝撃波・中心の閃光。属性の色は持たない（白〜淡い金）。
+     600×600、打点＝(300,300)、打った向き＝+x（前方の線が長い）。全体 0.4 秒（24 フレーム）。
+     段階：閃光 0–2F → 線が飛び出す 1–6F → 輪が広がる 1–12F → 線が細り消える 6–16F → 残りの粒 10–24F -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  svg { display: block; overflow: visible; }
+  @keyframes core   { 0% {opacity: 1; transform: scale(.6) rotate(0)} 8% {opacity: 1; transform: scale(1.15) rotate(8deg)}
+                      16% {opacity: 0; transform: scale(.5) rotate(14deg)} 100% {opacity: 0} }
+  @keyframes shoot  { 0%, 3% {stroke-dashoffset: var(--L); opacity: 1} 22% {stroke-dashoffset: 0; opacity: 1}
+                      60% {stroke-dashoffset: var(--Ln); opacity: .6} 100% {stroke-dashoffset: var(--Ln); opacity: 0} }
+  @keyframes ring   { 0% {opacity: 0; transform: scale(.25) rotate(0)} 5% {opacity: 1}
+                      50% {opacity: 0; transform: scale(1) rotate(var(--rot))} 100% {opacity: 0; transform: scale(1)} }
+  @keyframes fleck  { 0% {opacity: 0; transform: translate(0,0)} 10% {opacity: 1}
+                      100% {opacity: 0; transform: translate(var(--dx), var(--dy))} }
+</style></head>
+<body>
+<svg width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="coreG"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fffbe6"/>
+      <stop offset=".7" stop-color="#ffe7a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+  </defs>
+  <g id="rings"></g><g id="lines"></g><g id="core"></g><g id="flecks"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el } = VFX;
+const r = rng(5), T = 0.4, C = 300;
+const set = (e, v) => { for (const k in v) e.style.setProperty("--" + k, v[k]); return e; };
+const S = id => document.getElementById(id);
+// 放射状のエネルギー線：先細りの三角（Path）。前方（+x）ほど長く太い。外へ飛び出しながら根元から消える
+for (let i = 0; i < 26; i++) {
+  const a = (i / 26) * Math.PI * 2 + (r() - .5) * 0.2;
+  const fwd = Math.max(0, Math.cos(a));
+  const r0 = 24 + r() * 20, r1 = r0 + 70 + fwd * 170 + r() * 60;
+  const w = 2 + fwd * 6 + r() * 3;
+  const p0 = [C + Math.cos(a) * r0, C + Math.sin(a) * r0], p1 = [C + Math.cos(a) * r1, C + Math.sin(a) * r1];
+  const nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
+  const d = `M${p0[0] + nx} ${p0[1] + ny} L${p1[0]} ${p1[1]} L${p0[0] - nx} ${p0[1] - ny}Z`;
+  const L = (r1 - r0) * 2.2;
+  // 形はクリップ、出入りは中心線の Stroke Dash で（線が外へ飛び出し、根元から消える）
+  const id = "c" + i;
+  const cp = el("clipPath", { id }, document.querySelector("defs"));
+  el("path", { d }, cp);
+  const g = el("g", { "clip-path": `url(#${id})` }, S("lines"));
+  const ln = el("path", { d: `M${p0[0]} ${p0[1]} L${p1[0]} ${p1[1]}`, stroke: i % 3 ? "#fffbe6" : "#ffd27a",
+                          "stroke-width": w * 2.4, "stroke-dasharray": `${L / 2.2} ${L}` }, g);
+  set(ln, { L: L / 2.2, Ln: -(L / 2.2) });
+  ln.style.animation = `shoot ${T}s cubic-bezier(.1,.8,.3,1) ${r() * 0.02}s 1 both`;
+}
+// 小さな衝撃波：途切れた輪 2 重（打った向きへ潰す）
+for (let k = 0; k < 2; k++) {
+  const rx = 90 + k * 40, ry = 130 + k * 50;
+  let s = "";
+  for (let i = 0; i < 6; i++) {
+    const a0 = i * Math.PI / 3 + r() * 0.2, a1 = a0 + Math.PI / 3 * (0.5 + r() * 0.3);
+    s += `M${C + Math.cos(a0) * rx} ${C + Math.sin(a0) * ry} A${rx} ${ry} 0 0 1 ${C + Math.cos(a1) * rx} ${C + Math.sin(a1) * ry} `;
+  }
+  const p = el("path", { d: s, stroke: k ? "#ffd27a" : "#ffffff", "stroke-width": 6 - k * 2.5, fill: "none", "stroke-linecap": "round" }, S("rings"));
+  p.style.transformBox = "view-box"; p.style.transformOrigin = `${C}px ${C}px`;
+  set(p, { rot: `${k ? -14 : 10}deg` });
+  p.style.animation = `ring ${T}s cubic-bezier(.1,.7,.3,1) ${k * 0.02}s 1 both`;
+}
+// 中心の閃光：とがった 4 方向＋細い 4 方向の星と、光の玉
+{
+  const g = el("g", {}, S("core"));
+  el("circle", { cx: C, cy: C, r: 70, fill: "url(#coreG)" }, g);
+  const star = (n, r1, r2, rot) => {
+    let s = "";
+    for (let i = 0; i < n * 2; i++) {
+      const a = rot + i * Math.PI / n, rr = i % 2 ? r2 : r1 * (Math.abs(Math.cos(a)) > .7 ? 1.4 : 1);
+      s += (i ? "L" : "M") + (C + Math.cos(a) * rr).toFixed(1) + " " + (C + Math.sin(a) * rr).toFixed(1);
+    }
+    return s + "Z";
+  };
+  el("path", { d: star(4, 120, 9, 0), fill: "#ffffff" }, g);
+  el("path", { d: star(4, 60, 6, Math.PI / 4), fill: "#fff3c8" }, g);
+  g.style.transformBox = "view-box"; g.style.transformOrigin = `${C}px ${C}px`;
+  g.style.animation = `core ${T}s ease-out 1 both`;
+}
+// 残りの粒：前方へ散って消える
+for (let i = 0; i < 22; i++) {
+  const a = (r() - .5) * 2.4, sp = 80 + r() * 200;
+  const c = el("rect", { x: C - 2, y: C - 1, width: 3 + r() * 6, height: 2, fill: r() < .5 ? "#fff" : "#ffd27a",
+                         transform: `rotate(${a * 180 / Math.PI} ${C} ${C})` }, S("flecks"));
+  const w = el("g", {}, S("flecks")); w.appendChild(c);
+  set(w, { dx: `${Math.cos(a) * sp}px`, dy: `${Math.sin(a) * sp + 20}px` });
+  w.style.animation = `fleck ${0.25 + r() * 0.15}s ease-out ${0.03 + r() * 0.04}s 1 both`;
+}
+if (location.hash.includes("loop")) {
+  document.body.classList.add("preview");
+  const rate = location.hash.includes("slow") ? 0.25 : 1;
+  const restart = () => { for (const a of document.getAnimations()) { a.currentTime = 0; a.playbackRate = rate; a.play(); } };
+  restart(); setInterval(restart, (T + 0.4) * 1000 / rate);
+}
+window.VFX_READY = true;
+</script>
+</body></html>

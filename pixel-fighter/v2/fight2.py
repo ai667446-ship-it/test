@@ -30,6 +30,8 @@ import hana
 import poses
 import sound
 import stage
+import speedfx
+import vfx_layer
 from anim import (FPS, GROUND, ORIGIN_X, TOP, Key, MKey, Spring, STAND, ease, lerp, sample, draw_cel, fan_points,
                   draw_trail, silhouette, bloom, compose_stage, shift, GHOST, SHAKE, TRAIL_LEN, TRAIL_FAST, BODY_FAST,
                   OUT_W, OUT_H, BASE_ZOOM)
@@ -261,6 +263,11 @@ def overlay(frame, t):
 def build_frames():
     ks, hks = shirahi_keys(), hana_keys()
     slashes = anim.make_slashes(ks, ORIGIN_X, GROUND, shift_t=SHIFT)
+    bursts = vfx_layer.Bursts()
+    sp_s = speedfx.Speed((255, 120, 110), seed=3)            # 白緋
+    sp_h = speedfx.Speed((255, 190, 214), seed=9)            # 宵蓮（残像は花びら色に寄せる）
+    prev_mh = None
+    impact_now = None
     hits = {}
     for k in ks:
         if k.hit:
@@ -382,6 +389,9 @@ def build_frames():
             _, kind, fl, stop, amp = new_hit
             at = (s_hip[0] - 8, s_hip[1] - 9)
             if kind == "petal":
+                impact_now = ("h", (s_hip[0], s_hip[1] - 6), 0.0)
+                bursts.add(f_src, (s_hip[0], s_hip[1] - 6), 0.0, 1.2)
+            if kind == "petal":
                 at = (s_hip[0], s_hip[1] - 6)
             if kind == "guard":
                 fx.add(effects.Sparks(*at, math.pi, 12, 4.0, 70, rng))
@@ -408,6 +418,8 @@ def build_frames():
             (_, p1), (_, p0) = trail[-1], trail[-2] if len(trail) >= 2 else trail[-1]
             d = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) if p1 != p0 else math.pi
             hit_at = (tx + math.cos(d) * 4, ty + math.sin(d) * 4)
+            bursts.add(f_src, hit_at, d, 1.6 if stop >= 8 else 1.0)
+            impact_now = ("s", hit_at, d)
             log.append((f, "big" if big else "hit", hit_at[0], 1.0))
             if big:
                 fx.add(effects.Shockwave(*hit_at, d, 1.7, rng))
@@ -498,24 +510,36 @@ def build_frames():
         # ---- 重ねる
         st = Image.new("RGBA", bg.size)
         st.alpha_composite(fx_back)
-        if max(h[2] for h in hhist[-6:]) > BODY_FAST:          # 花の体の残像（花びら色）
-            for g, back in ((2, 12), (1, 8), (0, 4)):
-                if len(hhist) > back:
-                    gim, gpos, _ = hhist[-1 - back]
-                    col = [(255, 200, 220, 150), (240, 150, 190, 105), (210, 100, 160, 65)][g]
-                    st.alpha_composite(silhouette(gim, col), (int(round(gpos[0])), int(round(gpos[1]))))
-        st.alpha_composite(m_im, (int(round(m_xy[0])), int(round(m_xy[1]))))
-        if max(h[2] for h in hist[-6:]) > BODY_FAST:
-            for g, back in ((2, 12), (1, 8), (0, 4)):
-                if len(hist) > back:
-                    gim, gpos, _, _ = hist[-1 - back]
-                    if gpos != (x, y):
-                        st.alpha_composite(silhouette(gim, GHOST[g]), (int(round(gpos[0])), int(round(gpos[1]))))
-        if trail_vis > 0.08 and len(trail) >= 2:
-            pass   # 扇の軌跡は SVG の斬撃（vfx_layer）が描く
-        st.alpha_composite(im, (int(round(x)), int(round(y))))
+        # ---- 高速表現（speedfx）：宵蓮 → 白緋の順に、残像・ブラー・スメア
+        mh = (m_hip[0], m_hip[1])
+        mv = (0.0, 0.0) if (prev_mh is None or stopped) else (mh[0] - prev_mh[0], mh[1] - prev_mh[1])
+        prev_mh = mh
+        sp_h.feed(m_im, m_xy, mv, 0.0, stopped)
+        hb, hbody = sp_h.layers(st.size)
+        for L_ in hb:
+            st.alpha_composite(L_)
+        st.alpha_composite(hbody)
+        sp_s.feed(im, (x, y), (0.0, 0.0) if stopped else (vx, vy), 0.0 if stopped else tip_speed, stopped)
+        subs = None
+        if view == "s" and sp_s.wants_smear():
+            subs = []
+            for j in (3, 2, 1):
+                _, sp_, sh_ = sample(ks, max(0.0, t - j / (4 * FPS)))
+                sp_ = dict(sp_)
+                sp_["hair"], sp_["tail"] = pose["hair"], pose["tail"]
+                if "hip" in sp_:
+                    sim, (sox, soy), _ = draw_cel("s", sp_, sh_)
+                    subs.append((sim, (ORIGIN_X - sox, GROUND - soy)))
+        sb, sbody = sp_s.layers(st.size, subs)
+        for L_ in sb:
+            st.alpha_composite(L_)
+        st.alpha_composite(sbody)
         st.alpha_composite(fx_front)
         st = compose_stage(bg, st)
+        if impact_now is not None:
+            who_, at_, d_ = impact_now
+            att, tgt = ((im, (x, y)), (m_im, m_xy)) if who_ == "s" else ((m_im, m_xy), (im, (x, y)))
+            st = speedfx.impact_frame(st.size, att, tgt, at_, d_)
 
         # ---- カメラ
         lift = max(0.0, GROUND - 24.5 - s_hip[1])
@@ -544,8 +568,11 @@ def build_frames():
         frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
         sc_ = OUT_W / vw
         sh_now = anim.shoulder_of(pose) if view == "s" else None
-        slashes.draw(frame, f_src, lambda q: ((q[0] - box[0]) * sc_, (q[1] - box[1]) * sc_), sc_,
-                     (ORIGIN_X + sh_now[0], GROUND + sh_now[1]) if sh_now else None)
+        to_scr = lambda q: ((q[0] - box[0]) * sc_, (q[1] - box[1]) * sc_)
+        bursts.draw(frame, f_src, to_scr, sc_)
+        if impact_now is None:
+            slashes.draw(frame, f_src, to_scr, sc_, (ORIGIN_X + sh_now[0], GROUND + sh_now[1]) if sh_now else None)
+        impact_now = None
         sc = OUT_W / vw
         for gx, gy, rad, strength in fx.glows:      # 蓮の金の光
             frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc, strength))

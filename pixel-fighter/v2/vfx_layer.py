@@ -99,3 +99,32 @@ class Slashes:
             sx, sy = to_screen(anchor)
             frame.alpha_composite(im2, (int(round(sx - c[0] * k)), int(round(sy - c[1] * k))))
         self.items = [it for it in self.items if f_src - it["start"] < n]
+
+
+IMPACT = dict(html="impact.html", secs=0.4, w=600, h=600, c=(300, 300))
+
+
+class Bursts:
+    """全キャラ共通のインパクト（vfx/impact.html）：放射状のエネルギー線・小さな衝撃波・中心の閃光。
+    add(打点の動きの時計のフレーム, 打点の舞台座標, 打った向き（ラジアン）, 大きさ)"""
+
+    def __init__(self, spec=IMPACT):
+        self.spec = spec
+        self.frames = load_seq(spec)
+        self.items = []
+
+    def add(self, f_src, at, direction, scale=1.0):
+        self.items.append(dict(start=f_src, at=at, rot=math.degrees(direction), scale=scale))
+
+    def draw(self, frame, f_src, to_screen, px_per_stage):
+        n = len(self.frames)
+        for it in self.items:
+            i = f_src - it["start"]
+            if not 0 <= i < n:
+                continue
+            im = self.frames[i].rotate(-it["rot"], resample=Image.BICUBIC, center=self.spec["c"])
+            k = px_per_stage * 0.22 * it["scale"]          # 舞台 1 ドット = 0.22 × 600/… の大きさ
+            im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BICUBIC)
+            sx, sy = to_screen(it["at"])
+            frame.alpha_composite(im, (int(round(sx - self.spec["c"][0] * k)), int(round(sy - self.spec["c"][1] * k))))
+        self.items = [it for it in self.items if f_src - it["start"] < n]
