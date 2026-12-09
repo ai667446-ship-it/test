@@ -379,7 +379,7 @@ def intro_card(frame, t):
         text_c(frame, "VS", Wf / 2, cy, size, (255, 236, 160), a, 12)
 
 
-# 技名（動きの時計で唱えた瞬間に出す）：(時刻, 誰, 属性, 技名, 大きく出すか)
+# 技名の一覧（画面には出さない。チープに見えるため。演出・効果音の目安として残す）：(時刻, 誰, 属性, 技名, 必殺か)
 SPELLS = [(1.28, "g", "雷魔法", "雷の奔流", False), (1.58, "k", "星晶魔法", "蒼晶の矢", False),
           (2.24, "g", "雷魔法", "迅雷", False), (2.40, "k", "星晶魔法", "六花の盾", False),
           (3.14, "k", "星晶魔法", "魔力掌打", False), (4.18, "k", "星晶魔法", "魔法陣展開", False),
@@ -633,9 +633,6 @@ def build_frames():
             fx.add(effects.Dust(gh[0], GROUND - 1, 0, amp * 1.3, rng))
             log.append((f, "slam", gh[0], amp))
             shake_left, shake_amp = max(shake_left, int(8 * amp)), max(1, round(amp))
-        if not stopped and f_src in spells_at:
-            for who, attr, name, big in spells_at.pop(f_src):
-                active.append((n_out / FPS, who, attr, name, big))
         if not stopped and f_src in sfx_at:
             for kind, size, who in sfx_at.pop(f_src):
                 x = CX if who == "c" else S[who]["hip"][0]
@@ -709,11 +706,6 @@ def build_frames():
                 lag[c] += (hp[c] - lag[c]) * 0.12
         HUD_.draw(frame, hp["g"], hp["k"], lag["g"], lag["k"], 99 - max(0.0, t_out - 1.3),
                   alpha=max(0.0, min(1.0, (t_out - 1.3) / 0.2)))
-        for t0, who, attr, name, big in active:
-            side = -1 if who == "g" else 1
-            y = (190 if not big else (230 if who == "g" else 430))
-            hud.callout(frame, t_out, t0, attr, name, side, SPELL_COL[who], big=big, hold=1.0 if big else 0.75, y=y)
-        active = [a for a in active if t_out - a[0] < 1.4]
         overlay(frame, t_out, t_ko)
         frames.append(frame.convert("RGB"))
         info.append((t, "s", False, stopped, False))
