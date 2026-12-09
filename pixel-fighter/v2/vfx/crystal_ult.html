@@ -41,17 +41,17 @@
     <filter id="bM" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="7"/></filter>
     <filter id="bS" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="2"/></filter>
     <linearGradient id="prism" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3f64e8"/><stop offset=".12" stop-color="#6fb4ff"/><stop offset=".3" stop-color="#c8f2ff"/>
-      <stop offset=".5" stop-color="#ffffff"/><stop offset=".62" stop-color="#b4ecff"/><stop offset=".85" stop-color="#4f8cf0"/>
-      <stop offset="1" stop-color="#2a3fb0"/></linearGradient>
+      <stop offset="0" stop-color="#4448d8"/><stop offset=".12" stop-color="#6f7cff"/><stop offset=".3" stop-color="#cdd3ff"/>
+      <stop offset=".5" stop-color="#ffffff"/><stop offset=".62" stop-color="#b6bfff"/><stop offset=".85" stop-color="#5560e8"/>
+      <stop offset="1" stop-color="#2e2a9c"/></linearGradient>
     <linearGradient id="tip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".9" stop-color="#fff"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <mask id="tipM" maskUnits="userSpaceOnUse" x="0" y="0" width="1400" height="600"><rect x="0" y="0" width="1400" height="600" fill="url(#tip)"/></mask>
-    <linearGradient id="shardG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#9fe6ff"/>
-      <stop offset="1" stop-color="#2f6fe0"/></linearGradient>
-    <radialGradient id="coreR"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#bfefff"/>
-      <stop offset=".75" stop-color="#3a7cff" stop-opacity=".7"/><stop offset="1" stop-color="#1b2d8c" stop-opacity="0"/></radialGradient>
-    <radialGradient id="floorR"><stop offset="0" stop-color="#5aa8ff" stop-opacity=".7"/><stop offset="1" stop-color="#1b2d8c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shardG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#a3adff"/>
+      <stop offset="1" stop-color="#3a3ecc"/></linearGradient>
+    <radialGradient id="coreR"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#c4ccff"/>
+      <stop offset=".75" stop-color="#4650f0" stop-opacity=".7"/><stop offset="1" stop-color="#221a78" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorR"><stop offset="0" stop-color="#5c66f0" stop-opacity=".7"/><stop offset="1" stop-color="#221a78" stop-opacity="0"/></radialGradient>
   </defs>
   <g id="env"></g><g id="glow" mask="url(#tipM)"></g><g id="spikes" mask="url(#tipM)"></g><g id="main" mask="url(#tipM)"></g>
   <g id="flow"></g><g id="rings"></g><g id="core"></g><g id="shock"></g><g id="parts"></g><g id="resid"></g>
@@ -97,7 +97,7 @@ const diamond = (cx, cy, L, W, a) => {
   }
 }
 // ---------------- Glow：広く深い青 → 鮮やかな水色（角柱の形で）
-for (const [hw, col, op, f] of [[95, "#1b3bb8", .6, "bL"], [62, "#3a8cff", .7, "bM"]]) {
+for (const [hw, col, op, f] of [[95, "#2a249c", .6, "bL"], [62, "#4a5cff", .7, "bM"]]) {
   const g = life(el("g", {}, S("glow")));
   const inner = el("g", {}, g); inner.style.transformBox = "view-box"; inner.style.transformOrigin = `${HX}px ${HY}px`;
   inner.style.animation = `grow ${T}s cubic-bezier(.2,.8,.3,1) 1 both`;
@@ -121,13 +121,13 @@ for (let i = 0; i < 34; i++) {
   const inner = el("g", {}, g); inner.style.transformBox = "view-box"; inner.style.transformOrigin = `${HX}px ${HY}px`;
   inner.style.animation = `grow ${T}s cubic-bezier(.2,.8,.3,1) 1 both`;
   el("path", { d: prism(40, 46, .25), fill: "url(#prism)" }, inner);
-  el("path", { d: prism(40, 46, .25), fill: "none", stroke: "#e9fbff", "stroke-width": 2, "stroke-linejoin": "miter" }, inner);
+  el("path", { d: prism(40, 46, .25), fill: "none", stroke: "#eceeff", "stroke-width": 2, "stroke-linejoin": "miter" }, inner);
   let facets = "";
   for (let x = HX + 30; x < X1; x += 26 + r() * 20) {
     const k = (r() - .5) * 30;
     facets += `M${x} ${HY - 30} L${x + 18 + k} ${HY} L${x} ${HY + 30} `;
   }
-  const fl = el("path", { d: facets, stroke: "#3a6fe0", "stroke-width": 2, fill: "none", opacity: .55 }, inner);
+  const fl = el("path", { d: facets, stroke: "#3f44d0", "stroke-width": 2, fill: "none", opacity: .55 }, inner);
   fl.style.animation = `shimmer .16s linear infinite`;
   el("path", { d: `M${HX} ${HY} L${X1} ${HY}`, stroke: "#ffffff", "stroke-width": 7, opacity: .95 }, inner);
 }
@@ -136,7 +136,7 @@ for (let i = 0; i < 40; i++) {
   const y = HY + (r() - .5) * 110, L = 10 + r() * 18;
   const w = el("g", {}, S("flow")); w.style.animation = `env ${T}s linear 1 both`;
   const g = el("g", {}, w);
-  el("path", { d: diamond(HX + 30, y, L, L * 0.35, 0), fill: "url(#shardG)", stroke: "#e9fbff", "stroke-width": .8 }, g);
+  el("path", { d: diamond(HX + 30, y, L, L * 0.35, 0), fill: "url(#shardG)", stroke: "#eceeff", "stroke-width": .8 }, g);
   g.style.transformBox = "fill-box"; g.style.transformOrigin = "center";
   set(g, { spin: `${(r() < .5 ? -1 : 1) * (360 + r() * 720)}deg` });
   g.style.animation = `flowS ${0.35 + r() * 0.35}s cubic-bezier(.3,.1,.6,1) infinite`; g.style.animationDelay = `${-r()}s`;
@@ -145,8 +145,8 @@ for (let i = 0; i < 40; i++) {
 for (let i = 0; i < 6; i++) {
   const w = el("g", {}, S("rings")); w.style.animation = `env ${T}s linear 1 both`;
   const g = el("g", {}, w);
-  el("ellipse", { cx: HX + 30, cy: HY, rx: 12, ry: 70, fill: "none", stroke: "#bfefff", "stroke-width": 3 }, g);
-  el("path", { d: hexagram(0, 0, 60), transform: `translate(${HX + 30} ${HY}) scale(.18 1)`, fill: "none", stroke: "#7fd0ff", "stroke-width": 8 }, g);
+  el("ellipse", { cx: HX + 30, cy: HY, rx: 12, ry: 70, fill: "none", stroke: "#c4ccff", "stroke-width": 3 }, g);
+  el("path", { d: hexagram(0, 0, 60), transform: `translate(${HX + 30} ${HY}) scale(.18 1)`, fill: "none", stroke: "#7f8cff", "stroke-width": 8 }, g);
   g.style.transformBox = "view-box"; g.style.transformOrigin = `${HX + 30}px ${HY}px`;
   g.style.animation = `ringRun 0.45s cubic-bezier(.4,.1,.7,1) infinite`; g.style.animationDelay = `${-i * 0.075}s`;
 }
@@ -157,9 +157,9 @@ for (let i = 0; i < 6; i++) {
   c.style.transformBox = "view-box"; c.style.transformOrigin = `${HX}px ${HY}px`;
   c.style.animation = `life ${T}s linear 1 both`;
   const sg = el("g", {}, g);
-  el("circle", { cx: HX, cy: HY, r: 118, fill: "none", stroke: "#7fd0ff", "stroke-width": 3 }, sg);
-  el("circle", { cx: HX, cy: HY, r: 100, fill: "none", stroke: "#bfefff", "stroke-width": 1.5, "stroke-dasharray": "6 8" }, sg);
-  el("path", { d: hexagram(HX, HY, 100), fill: "none", stroke: "#dff8ff", "stroke-width": 2.5 }, sg);
+  el("circle", { cx: HX, cy: HY, r: 118, fill: "none", stroke: "#7f8cff", "stroke-width": 3 }, sg);
+  el("circle", { cx: HX, cy: HY, r: 100, fill: "none", stroke: "#c4ccff", "stroke-width": 1.5, "stroke-dasharray": "6 8" }, sg);
+  el("path", { d: hexagram(HX, HY, 100), fill: "none", stroke: "#e0e4ff", "stroke-width": 2.5 }, sg);
   for (let k = 0; k < 6; k++) {
     const a = k * Math.PI / 3;
     el("path", { d: diamond(HX + Math.cos(a) * 118, HY + Math.sin(a) * 118, 9, 4, a), fill: "#ffffff" }, sg);
@@ -183,7 +183,7 @@ for (let i = 0; i < 6; i++) {
       const a0 = i * Math.PI / 3 + 0.08, a1 = a0 + Math.PI / 3 - 0.16, rx = 70 + k * 40, ry = 150 + k * 60;
       d += `M${HX + 40 + Math.cos(a0) * rx} ${HY + Math.sin(a0) * ry} L${HX + 40 + Math.cos(a1) * rx} ${HY + Math.sin(a1) * ry} `;
     }
-    const p = el("path", { d, stroke: k ? "#7fd0ff" : "#ffffff", "stroke-width": 6 - k * 2, fill: "none", "stroke-linecap": "square" }, g);
+    const p = el("path", { d, stroke: k ? "#7f8cff" : "#ffffff", "stroke-width": 6 - k * 2, fill: "none", "stroke-linecap": "square" }, g);
     p.style.transformBox = "view-box"; p.style.transformOrigin = `${HX + 40}px ${HY}px`;
     p.style.animation = `burst ${T}s cubic-bezier(.1,.7,.3,1) ${k * 0.02}s 1 both`;
   }
@@ -200,14 +200,14 @@ for (let i = 0; i < 50; i++) {
   const x = HX + 40 + r() * 1150, y = HY + (r() - .5) * 170, s = 3 + r() * 6;
   const w = el("g", {}, S("parts")); w.style.animation = `env ${T}s linear 1 both`;
   const p = el("path", { d: `M${x} ${y - s} L${x + s * .25} ${y} L${x} ${y + s} L${x - s * .25} ${y}Z M${x - s} ${y} L${x} ${y + s * .25} L${x + s} ${y} L${x} ${y - s * .25}Z`,
-                         fill: r() < .5 ? "#ffffff" : "#9fe6ff" }, w);
+                         fill: r() < .5 ? "#ffffff" : "#a3adff" }, w);
   p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
   p.style.animation = `twinkle ${0.18 + r() * 0.25}s ease-in-out infinite`; p.style.animationDelay = `${-r()}s`;
 }
 // ---------------- Residual：砕けた結晶が重さで落ち、回りながら消える
 for (let i = 0; i < 40; i++) {
   const x = HX + 60 + r() * 1100, y = HY + (r() - .5) * 60;
-  const p = el("path", { d: diamond(x, y, 6 + r() * 12, 2 + r() * 4, r() * 6.28), fill: "url(#shardG)", stroke: "#dff8ff", "stroke-width": .6 }, S("resid"));
+  const p = el("path", { d: diamond(x, y, 6 + r() * 12, 2 + r() * 4, r() * 6.28), fill: "url(#shardG)", stroke: "#e0e4ff", "stroke-width": .6 }, S("resid"));
   set(p, { dx: `${(r() - .5) * 60}px`, dy: `${60 + r() * 140}px`, rot: `${(r() - .5) * 400}deg` });
   p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
   p.style.animation = `fall ${T}s cubic-bezier(.4,0,.8,.6) 1 both`;

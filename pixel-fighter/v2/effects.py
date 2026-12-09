@@ -195,7 +195,7 @@ class Dust(Effect):
         for s in sides:
             for _ in range(int(5 * size) + 2):
                 self.p.append([x + rng.uniform(-2, 2), ground - rng.uniform(0.5, 2),
-                               s * rng.uniform(0.6, 2.4) * size, -rng.uniform(0.05, 0.35),
+                               s * rng.uniform(0.6, 2.4) * size, -rng.uniform(0.15, 0.6),
                                rng.uniform(1.6, 3.2) * (0.7 + 0.3 * size)])
 
     def update(self):
@@ -211,7 +211,7 @@ class Dust(Effect):
     def draw(self, fx):
         u = self.t / self.life
         for x, y, _, _, r in self.p:
-            fx.dust.blob(x, min(y, self.ground - 1), r, 1.1 * (1 - u) ** 1.2, sx=1.4, sy=0.8)
+            fx.dust.blob(x, min(y, self.ground - 1), r, 0.72 * (1 - u) ** 1.5, sx=1.25, sy=1.0)
 
 
 class FoxSwirl(Effect):
@@ -366,7 +366,7 @@ class Explosion(Effect):
                 grow = 0.6 + 0.9 * (1 - (1 - u) ** 2)
                 F.blob(q["x"], q["y"], q["r0"] * grow, q["heat"] * (1 - u) ** 1.3 + 0.05, mode="max")
             v = k / self.smoke_life
-            if 0.3 < v < 1:      # 燃え尽きたところから黒煙。ふくらみながら昇って薄れる
+            if self.color == "fire" and 0.3 < v < 1:      # 燃え尽きたところから黒煙（魔力の爆発は煙を残さない）。ふくらみながら昇って薄れる
                 w = min(1, (v - 0.3) / 0.15) * (1 - v) ** 0.9
                 fx.smoke_dark.blob(q["x"], q["y"] - 3 * v, q["r0"] * (1.2 + 0.9 * v), 1.05 * w, mode="max")
 

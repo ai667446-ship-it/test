@@ -270,6 +270,7 @@ G_BEAM = (1.40, 1.74)                                                    # 雷�
 CIRCLE_G, SPIKES_G = 4.30, 4.70                                          # 銀霆の足もとの魔法陣・棘
 FIELD = (7.20, 8.60)                                                     # 電磁展開
 ULT = (8.60, 11.02)                                                      # 必殺のぶつかり合い
+ULT_BEATS = {}                                                            # 押し合いの拍（中身は fr が決まってから）
 SLAMS = [(11.62, 1.2), (11.84, 0.6)]
 DUSTS = [(1.44, "k", 1.0), (2.14, "k", 0.9), (2.26, "g", 1.1), (3.78, "g", 1.0), (4.66, "g", 1.0), (5.56, "g", 0.9),
          (6.00, "g", 0.8), (6.00, "k", 0.8), (6.58, "g", 1.0), (6.58, "k", 1.0)]
@@ -418,6 +419,8 @@ def build_frames():
     sfx_at = {}
     for t, kind, size, who in SFX:
         sfx_at.setdefault(fr(t), []).append((kind, size, who))
+    ULT_BEATS.clear()
+    ULT_BEATS.update({fr(ULT[0] + u): a for u, a in ((0.0, 1.0), (0.62, 0.6), (1.2, 1.0), (1.55, 0.5), (1.9, 1.3), (2.2, 0.8))})
     dust_at = {}
     for t, who, size in DUSTS:
         dust_at.setdefault(fr(t), []).append((who, size))
@@ -639,6 +642,15 @@ def build_frames():
                 zoom.v += 0.002
                 if f_src % 4 == 0:
                     fx.add(effects.Shards(live.get("cxp", CX), live.get("cy", GROUND - 30), 2, 3.5, rng))
+                if f_src in ULT_BEATS:                           # 押し合いの拍：波・揺れ・寄り・音で段を付ける
+                    bx, by = live.get("cxp", CX), live.get("cy", GROUND - 30)
+                    amp_b = ULT_BEATS[f_src]
+                    fx.add(effects.Shockwave(bx, by, 0, 0.35 + 0.25 * amp_b, rng, span=360, flat=0.85, thick=0.35))
+                    fx.add(effects.Shards(bx, by, int(6 + 6 * amp_b), 4.5, rng))
+                    shake_left, shake_amp = max(shake_left, 7), max(shake_amp, 1 + round(amp_b))
+                    zoom.v += 0.012 * amp_b
+                    log.append((f, "punch", bx, 0.7 + 0.4 * amp_b))
+                    log.append((f, "zap", bx, 0.8 + 0.3 * amp_b))
         # ---- 床の土煙・叩きつけ・時刻で鳴る音
         if not stopped and f_src in dust_at:
             for who, size in dust_at.pop(f_src):
@@ -700,7 +712,8 @@ def build_frames():
         zt = max(1.0, min(1.5, 300 / (dist + 130)))
         intro = max(0.0, 1 - t / 1.2)
         ult = 1.0 if ULT[0] - 0.2 < t < ULT[1] + 0.6 else 0.0
-        z = zoom.step(zt - 0.1 * intro - lift * 0.006 + (0.07 if stopped else 0.0) - 0.06 * ult)
+        push = ease("in", min(1.0, max(0.0, (t - ULT[0]) / (ULT[1] - ULT[0])))) if ult else 0.0   # 押し合うほど寄る
+        z = zoom.step(zt - 0.1 * intro - lift * 0.006 + (0.07 if stopped else 0.0) - 0.06 * ult + 0.16 * push)
         z = max(1.0, z)
         vw, vh = stage.SW / z, stage.SH / z
         cx_, cy_ = camx, camy
