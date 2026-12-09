@@ -128,3 +128,77 @@ class Bursts:
             sx, sy = to_screen(it["at"])
             frame.alpha_composite(im, (int(round(sx - self.spec["c"][0] * k)), int(round(sy - self.spec["c"][1] * k))))
         self.items = [it for it in self.items if f_src - it["start"] < n]
+
+
+# ------------------------------------------------------------------ 汎用のクリップ（光線・落雷・魔法陣など）
+SPECS = {
+    "thunder": dict(html="thunder_ult.html", secs=1.8, w=1400, h=600, c=(120, 300)),   # 銀霆：雷の光線（+x 向き）
+    "crystal": dict(html="crystal_ult.html", secs=1.8, w=1400, h=600, c=(120, 300)),   # 紺星：結晶の光線（+x 向き）
+    "clash": dict(html="clash.html", secs=0.6, w=600, h=600, c=(300, 300)),            # ぶつかり合いの点（ループ）
+    "strike": dict(html="strike.html", secs=0.5, w=600, h=900, c=(300, 800)),          # 落雷（c＝落ちる地面）
+    "spikes": dict(html="spikes.html", secs=1.0, w=800, h=600, c=(400, 470)),          # 魔法陣と結晶の棘（c＝陣の中心）
+}
+BEAM_PHASE = dict(release=21, loop=(30, 72), outro=75)      # 光線の段階（フレーム）：放出・出力のループ・消失
+
+
+class Clips:
+    """透過 PNG 連番のエフェクトを、動きの時計に合わせて重ねる。
+
+    add(name, start, at, k, first=0, loop=None, hold_until=None, outro=None, flip=False, length=None)
+      start：連番の first 枚目を出す動きの時計のフレーム / at：pivot を置く舞台座標（関数なら毎フレーム呼ぶ）
+      k：画像 1px が舞台の何ドットか / loop=(a,b)：hold_until まで a..b をくり返す / outro：hold_until 以降はここから
+      flip：左右反転（左向きの攻撃）/ length：光線の長さ（舞台ドット。関数可）。pivot から先を切る"""
+
+    def __init__(self):
+        self.seqs = {}
+        self.items = []
+
+    def _seq(self, name):
+        if name not in self.seqs:
+            self.seqs[name] = load_seq(SPECS[name])
+        return self.seqs[name]
+
+    def add(self, name, start, at, k, first=0, loop=None, hold_until=None, outro=None, flip=False, length=None):
+        self._seq(name)
+        it = dict(name=name, start=start, at=at, k=k, first=first, loop=loop, hold=hold_until, outro=outro,
+                  flip=flip, length=length, done=False)
+        self.items.append(it)
+        return it
+
+    def index(self, it, f_src):
+        n = len(self.seqs[it["name"]])
+        d = f_src - it["start"]
+        if d < 0:
+            return None
+        if it["hold"] is not None and f_src >= it["hold"]:
+            idx = (it["outro"] if it["outro"] is not None else it["first"]) + (f_src - it["hold"])
+        else:
+            idx = it["first"] + d
+            if it["loop"] and idx >= it["loop"][1]:
+                a, b = it["loop"]
+                idx = a + (idx - a) % (b - a)
+        if idx >= n:
+            it["done"] = True
+            return None
+        return idx
+
+    def draw(self, frame, f_src, to_screen, px_per_stage):
+        for it in self.items:
+            idx = self.index(it, f_src)
+            if idx is None:
+                continue
+            spec = SPECS[it["name"]]
+            im = self.seqs[it["name"]][idx]
+            cx, cy = spec["c"]
+            if it["length"] is not None:
+                L = it["length"](f_src) if callable(it["length"]) else it["length"]
+                im = im.crop((0, 0, int(min(im.width, cx + max(1, L) / it["k"])), im.height))
+            if it["flip"]:
+                im = im.transpose(Image.FLIP_LEFT_RIGHT)
+                cx = im.width - cx
+            s = it["k"] * px_per_stage
+            im2 = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.BILINEAR)
+            at = it["at"](f_src) if callable(it["at"]) else it["at"]
+            sx, sy = to_screen(at)
+            frame.alpha_composite(im2, (int(round(sx - cx * s)), int(round(sy - cy * s))))
+        self.items = [it for it in self.items if not it["done"]]

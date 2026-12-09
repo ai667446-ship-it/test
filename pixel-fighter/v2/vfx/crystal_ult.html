@@ -1,0 +1,223 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>蒼耀の奔流（紺星の必殺）</title>
+<!-- 紺星の必殺：蒼い魔力の結晶の奔流。右向き。1400×600、手もと＝(120,300)。全体 1.8 秒（雷霆の咆哮と同じ段階）。
+     雷（丸い光の管・枝分かれの放電）とは形を変える：角ばった結晶の角柱、縁から生える結晶の棘、回りながら流れる結晶片、
+     六芒星の陣の輪が先へ走る、雪のようにきらめく粒、砕けて落ちる欠片。
+     段階：蓄積（六芒星の陣・結晶片が集まる）0–.35 → 放出 .35–.43 → 最大出力 .43–1.25 → 砕けて消える 1.25–1.45 → 残留 1.45–1.8 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  svg { display: block; overflow: visible; }
+  @keyframes life     { 0%,19.4% {opacity: 0; transform: scaleY(.15)} 21% {opacity: 1; transform: scaleY(1.35)} 24% {transform: scaleY(1)}
+                        66% {opacity: 1; transform: scaleY(1.06)} 76% {opacity: .9; transform: scaleY(.55)} 80%,100% {opacity: 0; transform: scaleY(.2)} }
+  @keyframes grow     { 0%,19.4% {transform: scaleX(0)} 24% {transform: scaleX(1)} 100% {transform: scaleX(1)} }
+  @keyframes shimmer  { 0%,100% {opacity: .55} 50% {opacity: 1} }
+  @keyframes sigil    { 0% {opacity: 0; transform: scale(.3) rotate(0)} 10% {opacity: 1} 19% {transform: scale(1) rotate(120deg)}
+                        22% {opacity: 1; transform: scale(1.15) rotate(140deg)} 30% {opacity: 0; transform: scale(1.7) rotate(160deg)} 100% {opacity: 0} }
+  @keyframes gather   { 0% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r0))} 20% {opacity: 1}
+                        100% {opacity: 0; transform: translate(0, 0) rotate(0)} }
+  @keyframes spike    { 0%, var(--t0) {opacity: 0; transform: scale(0)} 100% {opacity: 0} }
+  @keyframes spikeP   { 0% {opacity: 0; transform: scale(0, 0)} 12% {opacity: 1; transform: scale(1, 1.15)} 20% {transform: scale(1, 1)}
+                        80% {opacity: 1; transform: scale(1, 1)} 100% {opacity: 0; transform: scale(.6, .2)} }
+  @keyframes flowS    { 0% {opacity: 0; transform: translateX(0) rotate(0)} 10% {opacity: 1}
+                        100% {opacity: 0; transform: translateX(1150px) rotate(var(--spin))} }
+  @keyframes ringRun  { 0% {opacity: 0; transform: translateX(0) scale(.6)} 12% {opacity: 1}
+                        100% {opacity: 0; transform: translateX(1150px) scale(1.1)} }
+  @keyframes env      { 0%,20% {opacity: 0} 22% {opacity: 1} 70% {opacity: 1} 80%,100% {opacity: 0} }
+  @keyframes burst    { 0%,19.4% {opacity: 0; transform: scale(.2) rotate(0)} 20.5% {opacity: 1; transform: scale(1) rotate(10deg)}
+                        30% {opacity: 0; transform: scale(1.6) rotate(25deg)} 100% {opacity: 0} }
+  @keyframes shardOut { 0%,19.4% {opacity: 0; transform: translate(0,0) rotate(0)} 20% {opacity: 1}
+                        40% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot))} 100% {opacity: 0} }
+  @keyframes fall     { 0%,76% {opacity: 0; transform: translate(0,0) rotate(0)} 79% {opacity: 1}
+                        100% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot))} }
+  @keyframes twinkle  { 0%,100% {opacity: 0; transform: scale(.3)} 50% {opacity: 1; transform: scale(1)} }
+  @keyframes floorG   { 0%,19% {opacity: 0} 24% {opacity: 1} 70% {opacity: .8} 85%,100% {opacity: 0} }
+</style></head>
+<body>
+<svg width="1400" height="600" viewBox="0 0 1400 600">
+  <defs>
+    <filter id="bL" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="bM" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="bS" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="2"/></filter>
+    <linearGradient id="prism" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f64e8"/><stop offset=".12" stop-color="#6fb4ff"/><stop offset=".3" stop-color="#c8f2ff"/>
+      <stop offset=".5" stop-color="#ffffff"/><stop offset=".62" stop-color="#b4ecff"/><stop offset=".85" stop-color="#4f8cf0"/>
+      <stop offset="1" stop-color="#2a3fb0"/></linearGradient>
+    <linearGradient id="tip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".9" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="tipM" maskUnits="userSpaceOnUse" x="0" y="0" width="1400" height="600"><rect x="0" y="0" width="1400" height="600" fill="url(#tip)"/></mask>
+    <linearGradient id="shardG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#9fe6ff"/>
+      <stop offset="1" stop-color="#2f6fe0"/></linearGradient>
+    <radialGradient id="coreR"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#bfefff"/>
+      <stop offset=".75" stop-color="#3a7cff" stop-opacity=".7"/><stop offset="1" stop-color="#1b2d8c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorR"><stop offset="0" stop-color="#5aa8ff" stop-opacity=".7"/><stop offset="1" stop-color="#1b2d8c" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="env"></g><g id="glow" mask="url(#tipM)"></g><g id="spikes" mask="url(#tipM)"></g><g id="main" mask="url(#tipM)"></g>
+  <g id="flow"></g><g id="rings"></g><g id="core"></g><g id="shock"></g><g id="parts"></g><g id="resid"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el } = VFX;
+const r = rng(23), T = 1.8, HX = 120, HY = 300, X1 = 1340, FY = 470;
+const S = id => document.getElementById(id);
+const set = (e, v) => { for (const k in v) e.style.setProperty("--" + k, v[k]); return e; };
+const life = (e, name = "life", extra = "linear 1 both") => { e.style.transformBox = "view-box"; e.style.transformOrigin = `${HX}px ${HY}px`;
+                                                            e.style.animation = `${name} ${T}s ${extra}`; return e; };
+// 結晶の角柱の輪郭：上下の縁が細かい鋸歯（結晶の面）になった帯
+function prism(halfW, teeth, jitter) {
+  const top = [], bot = [];
+  for (let i = 0; i <= teeth; i++) {
+    const x = HX + (X1 - HX) * i / teeth;
+    const h = halfW * (i % 2 ? 1 : 0.72) * (1 + (r() - .5) * jitter) * Math.min(1, 0.45 + i / 6);
+    top.push([x, HY - h]); bot.push([x, HY + h * (0.9 + r() * 0.2)]);
+  }
+  return "M" + top.concat(bot.reverse()).map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z";
+}
+const hexagram = (cx, cy, rr, rot = 0) => [0, 1].map(k => {
+  const pts = [0, 1, 2].map(i => { const a = rot + k * Math.PI / 3 + i * Math.PI * 2 / 3; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; });
+  return "M" + pts.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z";
+}).join(" ");
+const diamond = (cx, cy, L, W, a) => {
+  const c = Math.cos(a), s = Math.sin(a);
+  const p = [[L, 0], [0, W], [-L * .7, 0], [0, -W]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+  return "M" + p.map(q => q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" L") + "Z";
+};
+
+// ---------------- Environment：床に落ちる青い照り返し、床から生える小さな結晶
+{
+  const e = el("ellipse", { cx: (HX + X1) / 2, cy: FY, rx: 620, ry: 24, fill: "url(#floorR)" }, S("env"));
+  e.style.animation = `floorG ${T}s linear 1 both`;
+  for (let i = 0; i < 12; i++) {
+    const x = HX + 120 + r() * 900, h = 10 + r() * 22;
+    const g = el("g", {}, S("env"));
+    el("path", { d: `M${x - 4} ${FY} L${x + (r() - .5) * 6} ${FY - h} L${x + 4} ${FY}Z`, fill: "url(#shardG)" }, g);
+    g.style.transformBox = "view-box"; g.style.transformOrigin = `${x}px ${FY}px`;
+    g.style.animation = `spikeP ${T * 0.6}s cubic-bezier(.2,.8,.3,1) ${0.4 + r() * 0.3}s 1 both`;
+  }
+}
+// ---------------- Glow：広く深い青 → 鮮やかな水色（角柱の形で）
+for (const [hw, col, op, f] of [[95, "#1b3bb8", .6, "bL"], [62, "#3a8cff", .7, "bM"]]) {
+  const g = life(el("g", {}, S("glow")));
+  const inner = el("g", {}, g); inner.style.transformBox = "view-box"; inner.style.transformOrigin = `${HX}px ${HY}px`;
+  inner.style.animation = `grow ${T}s cubic-bezier(.2,.8,.3,1) 1 both`;
+  el("path", { d: prism(hw, 40, .3), fill: col, opacity: op, filter: `url(#${f})` }, inner);
+}
+// ---------------- 縁から生える結晶の棘（根元から順に、時間差で生え、出力中は残る）
+for (let i = 0; i < 34; i++) {
+  const x = HX + 60 + (X1 - HX - 140) * (i / 33) + (r() - .5) * 20, up = i % 2 ? -1 : 1;
+  const h = 34 + r() * 46, w = 6 + r() * 7, lean = (r() - .2) * 18;
+  const base = HY + up * 26;
+  const g = el("g", {}, S("spikes")); life(g);
+  const sp = el("g", {}, g);
+  el("path", { d: `M${x - w} ${base} L${x + lean} ${base + up * h} L${x + w} ${base}Z`, fill: "url(#shardG)" }, sp);
+  el("path", { d: `M${x - w * .2} ${base} L${x + lean} ${base + up * h} L${x + w * .6} ${base}Z`, fill: "#ffffff", opacity: .8 }, sp);
+  sp.style.transformBox = "view-box"; sp.style.transformOrigin = `${x}px ${base}px`;
+  sp.style.animation = `spikeP ${T * 0.48}s cubic-bezier(.2,.9,.3,1) ${0.38 + i / 33 * 0.12}s 1 both`;
+}
+// ---------------- Main：結晶の角柱（グラデーション）＋斜めの面の線
+{
+  const g = life(el("g", {}, S("main")));
+  const inner = el("g", {}, g); inner.style.transformBox = "view-box"; inner.style.transformOrigin = `${HX}px ${HY}px`;
+  inner.style.animation = `grow ${T}s cubic-bezier(.2,.8,.3,1) 1 both`;
+  el("path", { d: prism(40, 46, .25), fill: "url(#prism)" }, inner);
+  el("path", { d: prism(40, 46, .25), fill: "none", stroke: "#e9fbff", "stroke-width": 2, "stroke-linejoin": "miter" }, inner);
+  let facets = "";
+  for (let x = HX + 30; x < X1; x += 26 + r() * 20) {
+    const k = (r() - .5) * 30;
+    facets += `M${x} ${HY - 30} L${x + 18 + k} ${HY} L${x} ${HY + 30} `;
+  }
+  const fl = el("path", { d: facets, stroke: "#3a6fe0", "stroke-width": 2, fill: "none", opacity: .55 }, inner);
+  fl.style.animation = `shimmer .16s linear infinite`;
+  el("path", { d: `M${HX} ${HY} L${X1} ${HY}`, stroke: "#ffffff", "stroke-width": 7, opacity: .95 }, inner);
+}
+// ---------------- 流れる結晶片：回りながら先へ（大きさ・回転・高さがばらばら）
+for (let i = 0; i < 40; i++) {
+  const y = HY + (r() - .5) * 110, L = 10 + r() * 18;
+  const w = el("g", {}, S("flow")); w.style.animation = `env ${T}s linear 1 both`;
+  const g = el("g", {}, w);
+  el("path", { d: diamond(HX + 30, y, L, L * 0.35, 0), fill: "url(#shardG)", stroke: "#e9fbff", "stroke-width": .8 }, g);
+  g.style.transformBox = "fill-box"; g.style.transformOrigin = "center";
+  set(g, { spin: `${(r() < .5 ? -1 : 1) * (360 + r() * 720)}deg` });
+  g.style.animation = `flowS ${0.35 + r() * 0.35}s cubic-bezier(.3,.1,.6,1) infinite`; g.style.animationDelay = `${-r()}s`;
+}
+// ---------------- Trail：六芒星の陣の輪（縦に潰した楕円＋六芒星）が光線に沿って走る
+for (let i = 0; i < 6; i++) {
+  const w = el("g", {}, S("rings")); w.style.animation = `env ${T}s linear 1 both`;
+  const g = el("g", {}, w);
+  el("ellipse", { cx: HX + 30, cy: HY, rx: 12, ry: 70, fill: "none", stroke: "#bfefff", "stroke-width": 3 }, g);
+  el("path", { d: hexagram(0, 0, 60), transform: `translate(${HX + 30} ${HY}) scale(.18 1)`, fill: "none", stroke: "#7fd0ff", "stroke-width": 8 }, g);
+  g.style.transformBox = "view-box"; g.style.transformOrigin = `${HX + 30}px ${HY}px`;
+  g.style.animation = `ringRun 0.45s cubic-bezier(.4,.1,.7,1) infinite`; g.style.animationDelay = `${-i * 0.075}s`;
+}
+// ---------------- Core：手もとの蒼い核と、回る六芒星の陣（蓄積）
+{
+  const g = el("g", {}, S("core"));
+  const c = el("circle", { cx: HX, cy: HY, r: 70, fill: "url(#coreR)" }, g);
+  c.style.transformBox = "view-box"; c.style.transformOrigin = `${HX}px ${HY}px`;
+  c.style.animation = `life ${T}s linear 1 both`;
+  const sg = el("g", {}, g);
+  el("circle", { cx: HX, cy: HY, r: 118, fill: "none", stroke: "#7fd0ff", "stroke-width": 3 }, sg);
+  el("circle", { cx: HX, cy: HY, r: 100, fill: "none", stroke: "#bfefff", "stroke-width": 1.5, "stroke-dasharray": "6 8" }, sg);
+  el("path", { d: hexagram(HX, HY, 100), fill: "none", stroke: "#dff8ff", "stroke-width": 2.5 }, sg);
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3;
+    el("path", { d: diamond(HX + Math.cos(a) * 118, HY + Math.sin(a) * 118, 9, 4, a), fill: "#ffffff" }, sg);
+  }
+  sg.style.transformBox = "view-box"; sg.style.transformOrigin = `${HX}px ${HY}px`;
+  sg.style.animation = `sigil ${T}s cubic-bezier(.3,.6,.4,1) 1 both`;
+  for (let i = 0; i < 26; i++) {                     // 結晶片が集まる
+    const a = r() * Math.PI * 2, dd = 140 + r() * 140;
+    const p = el("path", { d: diamond(HX, HY, 9 + r() * 8, 3 + r() * 2, a), fill: "url(#shardG)" }, g);
+    set(p, { dx: `${Math.cos(a) * dd}px`, dy: `${Math.sin(a) * dd}px`, r0: `${(r() - .5) * 360}deg` });
+    p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
+    p.style.animation = `gather ${0.2 + r() * 0.12}s cubic-bezier(.6,0,1,1) ${r() * 0.18}s 1 both`;
+  }
+}
+// ---------------- Shockwave：放出の瞬間、六角形に割れる輪と、外へ飛ぶ結晶片
+{
+  const g = el("g", {}, S("shock"));
+  for (let k = 0; k < 2; k++) {
+    let d = "";
+    for (let i = 0; i < 6; i++) {
+      const a0 = i * Math.PI / 3 + 0.08, a1 = a0 + Math.PI / 3 - 0.16, rx = 70 + k * 40, ry = 150 + k * 60;
+      d += `M${HX + 40 + Math.cos(a0) * rx} ${HY + Math.sin(a0) * ry} L${HX + 40 + Math.cos(a1) * rx} ${HY + Math.sin(a1) * ry} `;
+    }
+    const p = el("path", { d, stroke: k ? "#7fd0ff" : "#ffffff", "stroke-width": 6 - k * 2, fill: "none", "stroke-linecap": "square" }, g);
+    p.style.transformBox = "view-box"; p.style.transformOrigin = `${HX + 40}px ${HY}px`;
+    p.style.animation = `burst ${T}s cubic-bezier(.1,.7,.3,1) ${k * 0.02}s 1 both`;
+  }
+  for (let i = 0; i < 30; i++) {
+    const a = (r() - .5) * 2.6, sp = 120 + r() * 260;
+    const p = el("path", { d: diamond(HX + 40, HY, 10 + r() * 12, 3 + r() * 3, a), fill: "url(#shardG)" }, g);
+    set(p, { dx: `${Math.cos(a) * sp}px`, dy: `${Math.sin(a) * sp}px`, rot: `${(r() - .5) * 540}deg` });
+    p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
+    p.style.animation = `shardOut ${T}s cubic-bezier(.1,.7,.3,1) 1 both`;
+  }
+}
+// ---------------- Particles：雪のようにきらめく 4 方向の星
+for (let i = 0; i < 50; i++) {
+  const x = HX + 40 + r() * 1150, y = HY + (r() - .5) * 170, s = 3 + r() * 6;
+  const w = el("g", {}, S("parts")); w.style.animation = `env ${T}s linear 1 both`;
+  const p = el("path", { d: `M${x} ${y - s} L${x + s * .25} ${y} L${x} ${y + s} L${x - s * .25} ${y}Z M${x - s} ${y} L${x} ${y + s * .25} L${x + s} ${y} L${x} ${y - s * .25}Z`,
+                         fill: r() < .5 ? "#ffffff" : "#9fe6ff" }, w);
+  p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
+  p.style.animation = `twinkle ${0.18 + r() * 0.25}s ease-in-out infinite`; p.style.animationDelay = `${-r()}s`;
+}
+// ---------------- Residual：砕けた結晶が重さで落ち、回りながら消える
+for (let i = 0; i < 40; i++) {
+  const x = HX + 60 + r() * 1100, y = HY + (r() - .5) * 60;
+  const p = el("path", { d: diamond(x, y, 6 + r() * 12, 2 + r() * 4, r() * 6.28), fill: "url(#shardG)", stroke: "#dff8ff", "stroke-width": .6 }, S("resid"));
+  set(p, { dx: `${(r() - .5) * 60}px`, dy: `${60 + r() * 140}px`, rot: `${(r() - .5) * 400}deg` });
+  p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
+  p.style.animation = `fall ${T}s cubic-bezier(.4,0,.8,.6) 1 both`;
+}
+if (location.hash.includes("loop")) {
+  document.body.classList.add("preview");
+  const rate = location.hash.includes("slow") ? 0.25 : 1;
+  const restart = () => { for (const a of document.getAnimations()) { a.currentTime = 0; a.playbackRate = rate; a.play(); } };
+  restart(); setInterval(restart, (T + 0.4) * 1000 / rate);
+}
+window.VFX_READY = true;
+</script>
+</body></html>

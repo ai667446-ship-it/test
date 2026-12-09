@@ -28,6 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anim
 import effects
 import hud
+import speedfx
+import vfx_layer
 import ginei
 import konsei
 import poses
@@ -447,6 +449,15 @@ def build_frames():
     beams = None
     t_final_out = None
     camx, camy = float(CX), float(GROUND - 52)
+    # ---- SVG のエフェクト（vfx/）と共通の高速表現（speedfx）
+    clips = vfx_layer.Clips()
+    bursts = vfx_layer.Bursts()
+    speed = {"g": speedfx.Speed((150, 225, 255), seed=5), "k": speedfx.Speed((110, 140, 255), seed=8)}
+    prev_hand = {"g": None, "k": None}
+    live = {}                 # クリップが毎フレーム読む位置（手・ぶつかり合いの点など）
+    impact_now = None
+    KB, KC, KS, KP = 0.14, 0.16, 0.19, 0.11     # 画像 1px が舞台の何ドットか（光線・ぶつかり・落雷・魔法陣）
+    B_ = vfx_layer.BEAM_PHASE
     f_src, stop_left, n_out = 0, 0, 0
     while f_src <= int(DURATION * FPS):
         f = n_out
@@ -488,6 +499,14 @@ def build_frames():
                 pulse[c] *= 0.72
         gh, kh = S["g"]["hip"], S["k"]["hip"]
         fx.center2 = (gh[0], gh[1])
+        live["ghand"], live["khand"] = S["g"]["hand"], S["k"]["hand"]
+        live["cy"] = (S["g"]["hand"][1] + S["k"]["hand"][1]) / 2
+        if fr(ULT[0]) <= f_src <= fr(ULT[1]):
+            live["cxp"] = clash_x(t, S["g"]["hand"][0], S["k"]["hand"][0])
+        elif f_src > fr(ULT[1]):
+            live["cxp"] = gh[0] - 10                          # 押し切った光線が銀霆を呑む
+        else:
+            live["cxp"] = (S["g"]["hand"][0] + S["k"]["hand"][0]) / 2
 
         # ---- 当たり
         if new_hit:
@@ -495,10 +514,20 @@ def build_frames():
             for c in (("g", "k") if who == "both" else (who,)):
                 hp[c] = 0.0 if kind == "final" else max(0.02, hp[c] - HP_DMG.get(kind, 0.1))
                 lag_wait[c] = 24
-            tg = "k" if who == "k" else "g"
+            tg = "k" if who in ("k", "both") else "g"
             at = S[tg]["hip"]
             front = -1 if tg == "k" else 1       # 受ける側から見て、相手のいる向き
             hit_pt = (at[0] + front * 7, at[1] - 9)
+            hdir = 0.0 if tg == "k" else math.pi  # 打たれた向き
+            if fl > 0:
+                ag = "g" if tg == "k" else "k"
+                bp = hit_pt
+                if kind == "clash":
+                    bp = ((S["g"]["hand"][0] + S["k"]["hand"][0]) / 2, (S["g"]["hand"][1] + S["k"]["hand"][1]) / 2)
+                impact_now = ((S[ag]["im"], S[ag]["xy"]), (S[tg]["im"], S[tg]["xy"]), bp, hdir)
+                bursts.add(f_src, bp, hdir, 1.8 if kind in ("final", "clash") else 1.2)
+            else:
+                bursts.add(f_src, hit_pt, hdir, 0.6)
             if kind in ("barrier", "bolt_block"):
                 if barrier is not None and not barrier.dead:
                     pass
@@ -537,7 +566,7 @@ def build_frames():
                     a = rng.uniform(0, math.tau)
                     fx.add(effects.Bolt(*mid, mid[0] + math.cos(a) * 26, mid[1] + math.sin(a) * 18, 10, 2, 2, rng))
                 glow = (mid[0], mid[1], 10, 10, 60)
-                screen = (10, 10, (200, 230, 255))
+                pass   # 画面全体の色は使わない（インパクトフレームで見せる）
                 log += [(f, "big", mid[0], 1.0), (f, "thunder", mid[0], 0.8)]
             if kind == "final":
                 fx.add(effects.Explosion(at[0], at[1] - 6, 2.6, rng, GROUND, color="ice"))
@@ -545,15 +574,15 @@ def build_frames():
                 fx.add(effects.Shards(at[0], at[1] - 6, 30, 6.0, rng))
                 flash["g"], pulse["g"] = fl + 1, 0.3
                 glow = (at[0], at[1], 12, 12, 80)
-                screen = (22, 22, (120, 200, 255))
+                pass
                 log += [(f, "final", at[0], 1.0), (f, "crystal", at[0], 1.0)]
                 t_final_out = n_out / FPS
 
         if not stopped:
             # ---- 雷の奔流（銀霆）
-            if f_src == fr(G_BEAM[0]):
-                h = S["g"]["hand"]
-                fx.add(effects.Beam(*h, h[0] + 150, h[1], 5, "elec", fr(G_BEAM[1] - G_BEAM[0]), 4, rng))
+            if f_src == fr(G_BEAM[0]) - (B_["release"] - 15):
+                clips.add("thunder", f_src, lambda fs: live["ghand"], KB, first=15, loop=B_["loop"],
+                          hold_until=fr(G_BEAM[1]), outro=B_["outro"], length=150)
             # ---- 結晶の矢（紺星）→ 銀霆のいた所に刺さる
             for t0, t1, xg in SHARDS:
                 if f_src == fr(t0):
@@ -575,19 +604,17 @@ def build_frames():
                 h = S["k"]["hand"]
                 fx.add(effects.Orb(*h, gh[0] + 6, gh[1] - 8, 4, 4.5))
             # ---- 魔法陣（銀霆の足もと）→ 棘
-            if f_src == fr(CIRCLE_G):
-                circle = fx.add(effects.MagicCircle(gh[0], GROUND, 18, rng))
-            if f_src == fr(SPIKES_G) and circle is not None:
-                circle.erupt(8, 30)
-                log.append((f, "crystal", circle.x, 1.3))
+            if f_src == fr(SPIKES_G) - 30:                    # 0.5 秒で陣を描き、棘が噴き出す
+                clips.add("spikes", f_src, (gh[0], GROUND), KP)
+            if f_src == fr(SPIKES_G):
+                log.append((f, "crystal", gh[0], 1.3))
                 shake_left, shake_amp = max(shake_left, 8), max(shake_amp, 1)
             # ---- 落雷
             for tb in BOLTS:
-                if f_src == fr(tb) - 2:
-                    tx = kh[0] + rng.uniform(-4, 4) - (6 if tb < BOLTS[-1] else 0)
-                    fx.add(effects.Bolt(tx + rng.uniform(-10, 10), GROUND - 150, tx, kh[1] - 10, 12, 3, 4, rng, 1.2))
-                    log.append((f, "thunder", tx, 1.0))
-                    screen = (5, 5, (220, 240, 255))
+                if f_src == fr(tb) - 4:                          # 4 フレーム目で本流が地面に届く
+                    tx = kh[0] + rng.uniform(-3, 3) - (7 if tb < BOLTS[-1] else 0)
+                    clips.add("strike", f_src, (tx, GROUND), KS)
+                    log.append((f + 2, "thunder", tx, 1.0))
             # ---- 電磁展開（銀霆のまわりに立つ稲妻）と紺星の魔法陣
             if f_src == fr(FIELD[0]):
                 fx.add(effects.ElecField(fr(FIELD[1] - FIELD[0]) + 10, rng))
@@ -598,29 +625,20 @@ def build_frames():
             if fr(FIELD[0]) < f_src < fr(FIELD[1]) and f_src % 6 == 3:
                 fx.add(effects.Shards(kh[0] + rng.uniform(-18, 18), GROUND - 2, 1, 2.0, rng, dir=-math.pi / 2, spread=0.3))
             # ---- 必殺のぶつかり合い
-            if f_src == fr(ULT[0]):
-                beams = (fx.add(effects.Beam(*S["g"]["hand"], *S["g"]["hand"], 5, "elec", fr(ULT[1] - ULT[0]) + 2, 6, rng)),
-                         fx.add(effects.Beam(*S["k"]["hand"], *S["k"]["hand"], 5, "ice", fr(ULT[1] - ULT[0]) + 14, 6, rng)))
+            if f_src == fr(ULT[0]) - B_["release"]:              # 溜めから見せる
+                clips.add("thunder", f_src, lambda fs: live["ghand"], KB, loop=B_["loop"], hold_until=fr(ULT[1]),
+                          outro=B_["outro"], length=lambda fs: max(4.0, live["cxp"] - live["ghand"][0]))
+                clips.add("crystal", f_src, lambda fs: live["khand"], KB, loop=B_["loop"], hold_until=fr(ULT[1]) + 14,
+                          outro=B_["outro"], flip=True, length=lambda fs: max(4.0, live["khand"][0] - live["cxp"]))
                 if circle_k is not None:
                     circle_k.end()
-            if beams and fr(ULT[0]) <= f_src:
-                bg_, bk = beams
-                ghd, khd = S["g"]["hand"], S["k"]["hand"]
-                y = (ghd[1] + khd[1]) / 2
-                if f_src <= fr(ULT[1]):
-                    cxp = clash_x(t, ghd[0], khd[0])
-                    bg_.start, bg_.end = ghd, (cxp, y)
-                    bk.start, bk.end = khd, (cxp, y)
-                    if f_src % 2 == 0:
-                        fx.add(effects.Sparks(cxp, y, rng.uniform(0, math.tau), 6, 5.0, 180, rng))
-                        a = rng.uniform(0, math.tau)
-                        fx.add(effects.Bolt(cxp, y, cxp + math.cos(a) * 20, y + math.sin(a) * 16, 5, 1, 1, rng))
-                    if f_src % 4 == 0:
-                        fx.add(effects.Shards(cxp, y, 2, 3.5, rng))
-                    shake_left, shake_amp = max(shake_left, 2), max(shake_amp, 1)
-                    zoom.v += 0.002
-                else:
-                    bk.start, bk.end = khd, (gh[0] - 10, y)          # 押し切った光線が銀霆を呑む
+            if f_src == fr(ULT[0]) + 4:
+                clips.add("clash", f_src, lambda fs: (live["cxp"], live["cy"]), KC, loop=(0, 36), hold_until=fr(ULT[1]), outro=36)
+            if fr(ULT[0]) <= f_src <= fr(ULT[1]):
+                shake_left, shake_amp = max(shake_left, 2), max(shake_amp, 1)
+                zoom.v += 0.002
+                if f_src % 4 == 0:
+                    fx.add(effects.Shards(live.get("cxp", CX), live.get("cy", GROUND - 30), 2, 3.5, rng))
         # ---- 床の土煙・叩きつけ・時刻で鳴る音
         if not stopped and f_src in dust_at:
             for who, size in dust_at.pop(f_src):
@@ -644,18 +662,32 @@ def build_frames():
         # ---- 重ねる
         st = Image.new("RGBA", bg.size)
         st.alpha_composite(fx_back)
-        for c, cols in (("k", [(110, 150, 255, 150), (80, 110, 230, 100), (60, 80, 200, 60)]),
-                        ("g", [(200, 240, 255, 160), (130, 210, 255, 110), (80, 170, 255, 70)])):
-            H_ = hist[c]
-            if max(h[2] for h in H_[-6:]) > BODY_FAST:
-                for gi, back in ((2, 12), (1, 8), (0, 4)):
-                    if len(H_) > back:
-                        gim, gpos, _ = H_[-1 - back]
-                        st.alpha_composite(silhouette(gim, cols[gi]), (int(round(gpos[0])), int(round(gpos[1]))))
         for c in ("k", "g"):
-            st.alpha_composite(S[c]["im"], (int(round(S[c]["xy"][0])), int(round(S[c]["xy"][1]))))
+            ks_, mod_, fl_ = (kk, konsei, False) if c == "k" else (gk, ginei, True)
+            hd = S[c]["hand"]
+            tip = 0.0 if (prev_hand[c] is None or stopped) else math.hypot(hd[0] - prev_hand[c][0], hd[1] - prev_hand[c][1])
+            prev_hand[c] = hd
+            H_ = hist[c]
+            v = (0.0, 0.0) if (len(H_) < 2 or stopped) else (H_[-1][1][0] - H_[-2][1][0], H_[-1][1][1] - H_[-2][1][1])
+            sp = speed[c]
+            sp.feed(S[c]["im"], S[c]["xy"], v, tip, stopped)
+            subs = None
+            if sp.wants_smear():                       # 多重の手足：直前のフレームから今までの途中の姿
+                subs = []
+                for j in (3, 2, 1):
+                    q, qpos, qrot, qsq = ksample(ks_, max(0.0, t - j / (4 * FPS)))
+                    q = dict(q)
+                    q["hair"], q["cape"] = S[c]["pose"]["hair"], S[c]["pose"]["cape"]
+                    qim, qxy, _, _ = draw_char(mod_, q, qpos, qrot, 1, 1, fl_)
+                    subs.append((qim, qxy))
+            back_, body_ = sp.layers(st.size, subs)
+            for L_ in back_:
+                st.alpha_composite(L_)
+            st.alpha_composite(body_)
         st.alpha_composite(fx_front)
         st = compose_stage(bg, st)
+        if impact_now is not None:
+            st = speedfx.impact_frame(st.size, impact_now[0], impact_now[1], impact_now[2], impact_now[3])
 
         # ---- カメラ：2人の間。離れるほど引く
         top_y = min(gh[1], kh[1])
@@ -684,6 +716,11 @@ def build_frames():
         x0, y0 = max(0.0, cx_ - vw / 2), max(0.0, cy_ - vh / 2)
         box = (x0, y0, min(SW, x0 + vw), min(SH, y0 + vh))
         frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
+        to_scr = lambda q: ((q[0] - box[0]) * (OUT_W / vw), (q[1] - box[1]) * (OUT_W / vw))
+        if impact_now is None:
+            clips.draw(frame, f_src, to_scr, OUT_W / vw)
+        bursts.draw(frame, f_src, to_scr, OUT_W / vw)
+        impact_now = None
         sc = OUT_W / vw
         for gx, gy, rad, strength in fx.glows:
             frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc, min(0.9, strength)))

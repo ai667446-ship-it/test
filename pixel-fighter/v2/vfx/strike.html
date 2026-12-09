@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>落雷</title>
+<!-- 落雷：空から一直線に落ちる枝分かれの稲妻。600×900、落ちる所＝(300,800)。0.5 秒。
+     段階：先駆けの細い放電 0–2F → 本流が一気に落ちる 2–4F → 最大 4–8F（3 形を切り替え）→ 細って消える 8–16F → 地面の放電と粒 6–30F -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; overflow: visible; }
+  @keyframes lead  { 0% {opacity: 1; stroke-dashoffset: var(--L)} 8% {opacity: 1; stroke-dashoffset: 0} 14% {opacity: 0} 100% {opacity: 0} }
+  @keyframes main  { 0%,6% {opacity: 0} 8% {opacity: 1} 26% {opacity: 1} 34% {opacity: .5} 46% {opacity: 0} 100% {opacity: 0} }
+  @keyframes thin  { 0%,26% {stroke-width: var(--w)} 46%,100% {stroke-width: 0} }
+  @keyframes flick { 0%, 33.2% {opacity: 1} 33.4%, 100% {opacity: 0} }
+  @keyframes ring  { 0%,8% {opacity: 0; transform: scale(.2)} 10% {opacity: 1} 60% {opacity: 0; transform: scale(1)} 100% {opacity: 0} }
+  @keyframes gnd   { 0%,10% {opacity: 0} 14% {opacity: 1} 70% {opacity: .5} 100% {opacity: 0} }
+  @keyframes spark { 0%,8% {opacity: 0; transform: translate(0,0)} 12% {opacity: 1}
+                     100% {opacity: 0; transform: translate(var(--dx), var(--dy))} }
+</style></head><body>
+<svg width="600" height="900" viewBox="0 0 600 900">
+  <defs>
+    <filter id="b" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1200" height="1500"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="s" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1200" height="1500"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g id="g"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el, bolt, jag, d, arcs } = VFX;
+const r = rng(41), T = 0.5, GX = 300, GY = 800, G = document.getElementById("g");
+const set = (e, v) => { for (const k in v) e.style.setProperty("--" + k, v[k]); return e; };
+// 先駆けの細い放電（Stroke Dash で上から描かれる）
+{
+  const p = d(jag(r, GX + 40, -20, GX, GY, 26, 40));
+  const L = 1100;
+  const e = el("path", { d: p, stroke: "#bfefff", "stroke-width": 2, fill: "none", "stroke-dasharray": `${L} ${L}` }, G);
+  set(e, { L }); e.style.animation = `lead ${T}s linear 1 both`;
+}
+// 本流：太い芯＋枝。3 つの形を切り替え、細りながら消える
+const mg = el("g", {}, G); mg.style.animation = `main ${T}s linear 1 both`;
+el("path", { d: `M${GX + 20} 0 L${GX} ${GY}`, stroke: "#3a7cff", "stroke-width": 70, opacity: .45, filter: "url(#b)" }, mg);
+for (let v = 0; v < 3; v++) {
+  const vg = el("g", {}, mg); vg.style.animation = `flick .1s linear infinite`; vg.style.animationDelay = `${-v * .0333}s`;
+  for (const b of bolt(r, GX + 30 + (r() - .5) * 30, -20, GX, GY, 24, 34, 9, 140)) {
+    const o = el("path", { d: b.d, stroke: "#6fd0ff", "stroke-width": 14 * b.w, fill: "none", opacity: .7, filter: "url(#s)", "stroke-linejoin": "round" }, vg);
+    const i = el("path", { d: b.d, stroke: "#ffffff", "stroke-width": 5 * b.w, fill: "none", "stroke-linejoin": "round" }, vg);
+    for (const [e, w] of [[o, 14 * b.w], [i, 5 * b.w]]) { set(e, { w: w + "px" }); e.style.animation = `thin ${T}s linear 1 both`; }
+  }
+}
+// 地面：潰れた衝撃の輪、地を這う放電、跳ねる火花
+for (let k = 0; k < 2; k++) {
+  const e = el("path", { d: arcs(GX, GY, 120 + k * 60, 26 + k * 12, 7, .35, r), stroke: k ? "#6fd0ff" : "#fff", "stroke-width": 5 - k * 2, fill: "none" }, G);
+  e.style.transformBox = "view-box"; e.style.transformOrigin = `${GX}px ${GY}px`; e.style.animation = `ring ${T}s cubic-bezier(.1,.7,.3,1) 1 both`;
+}
+for (let v = 0; v < 3; v++) {
+  const vg = el("g", {}, G); vg.style.animation = `gnd ${T}s linear 1 both`;
+  const ff = el("g", {}, vg); ff.style.animation = `flick .12s linear infinite`; ff.style.animationDelay = `${-v * .04}s`;
+  for (let i = 0; i < 5; i++) {
+    const s = r() < .5 ? -1 : 1, L = 60 + r() * 120;
+    el("path", { d: d(jag(r, GX, GY, GX + s * L, GY - r() * 30, 7, 14)), stroke: "#e9fbff", "stroke-width": 2.5, fill: "none" }, ff);
+  }
+}
+for (let i = 0; i < 30; i++) {
+  const a = -Math.PI / 2 + (r() - .5) * 2.6, sp = 60 + r() * 200;
+  const c = el("rect", { x: GX - 1, y: GY - 1, width: 2 + r() * 4, height: 2, fill: r() < .5 ? "#fff" : "#9fe6ff" }, G);
+  set(c, { dx: `${Math.cos(a) * sp}px`, dy: `${Math.sin(a) * sp + 60}px` });
+  c.style.animation = `spark ${T}s cubic-bezier(.1,.7,.3,1) 1 both`;
+}
+window.VFX_READY = true;
+</script></body></html>

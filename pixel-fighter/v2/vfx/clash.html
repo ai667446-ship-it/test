@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>必殺のぶつかり合い</title>
+<!-- 雷（左から）と結晶（右から）がぶつかる点。600×600、中心 (300,300)。0.6 秒で一周し、ループさせて使う。
+     左半分は放電（枝分かれ・白い芯）、右半分は砕ける結晶片。中心はとがった閃光が脈打ち、輪が回りながら広がる。 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; overflow: visible; }
+  @keyframes pulse  { 0%,100% {transform: scale(.85) rotate(0)} 50% {transform: scale(1.15) rotate(22deg)} }
+  @keyframes flick { 0%, 33.2% {opacity: 1} 33.4%, 100% {opacity: 0} }
+  @keyframes ringO  { 0% {opacity: 0; transform: scale(.3) rotate(0)} 15% {opacity: 1} 100% {opacity: 0; transform: scale(1.4) rotate(var(--rot))} }
+  @keyframes shard  { 0% {opacity: 0; transform: translate(0,0) rotate(0)} 10% {opacity: 1}
+                      100% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot))} }
+  @keyframes spin   { to {transform: rotate(360deg)} }
+</style></head><body>
+<svg width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <filter id="b" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1000" height="1000"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="s" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1000" height="1000"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <radialGradient id="core"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#e9fbff"/>
+      <stop offset=".65" stop-color="#6fc4ff" stop-opacity=".7"/><stop offset="1" stop-color="#2a3fb0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#9fe6ff"/><stop offset="1" stop-color="#2f6fe0"/></linearGradient>
+  </defs>
+  <g id="g"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el, bolt, spikes } = VFX;
+const r = rng(31), T = 0.6, C = 300, G = document.getElementById("g");
+const set = (e, v) => { for (const k in v) e.style.setProperty("--" + k, v[k]); return e; };
+el("circle", { cx: C, cy: C, r: 150, fill: "#4fa8ff", opacity: .45, filter: "url(#b)" }, G);
+// 左：放電（3 つの形を 1/30 秒ずつ切り替え）
+for (let v = 0; v < 3; v++) {
+  const vg = el("g", {}, G); vg.style.animation = `flick .1s linear infinite`; vg.style.animationDelay = `${-v * .0333}s`;
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI + (r() - .5) * 2.4, L = 90 + r() * 140;
+    for (const b of bolt(r, C, C, C + Math.cos(a) * L, C + Math.sin(a) * L, 10, 16, 3, 40)) {
+      el("path", { d: b.d, stroke: "#5fd0ff", "stroke-width": 6 * b.w, fill: "none", opacity: .6, filter: "url(#s)" }, vg);
+      el("path", { d: b.d, stroke: "#fff", "stroke-width": 2.2 * b.w, fill: "none" }, vg);
+    }
+  }
+}
+// 右：砕ける結晶片
+// 右：外へ突き出す結晶の棘（脈打つ）
+const spk = el("g", {}, G);
+for (let i = 0; i < 9; i++) {
+  const a = (i / 8 - .5) * 2.2, L = 90 + r() * 90, w = 9 + r() * 7;
+  const tip = [C + Math.cos(a) * L, C + Math.sin(a) * L], nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
+  el("path", { d: `M${C + nx} ${C + ny} L${tip[0]} ${tip[1]} L${C - nx} ${C - ny}Z`, fill: "url(#sh)", stroke: "#e9fbff", "stroke-width": 1.5 }, spk);
+}
+spk.style.transformBox = "view-box"; spk.style.transformOrigin = `${C}px ${C}px`; spk.style.animation = `pulse .15s ease-in-out infinite reverse`;
+for (let i = 0; i < 40; i++) {
+  const a = (r() - .5) * 2.6, sp = 80 + r() * 220, L = 12 + r() * 20, W = 4 + r() * 5;
+  const p = el("path", { d: `M${C + L} ${C} L${C} ${C + W} L${C - L * .7} ${C} L${C} ${C - W}Z`, fill: "url(#sh)", stroke: "#e9fbff", "stroke-width": .7 }, G);
+  set(p, { dx: `${Math.cos(a) * sp}px`, dy: `${Math.sin(a) * sp}px`, rot: `${(r() - .5) * 720}deg` });
+  p.style.transformBox = "fill-box"; p.style.transformOrigin = "center";
+  p.style.animation = `shard ${0.25 + r() * 0.3}s cubic-bezier(.1,.7,.3,1) infinite`; p.style.animationDelay = `${-r() * 0.6}s`;
+}
+// 回りながら広がる輪（左は丸い・右は角ばった）
+for (let k = 0; k < 3; k++) {
+  const p = el("path", { d: VFX.arcs(C, C, 70, 120, 5, .4, r), stroke: k % 2 ? "#9fe6ff" : "#fff", "stroke-width": 4, fill: "none" }, G);
+  p.style.transformBox = "view-box"; p.style.transformOrigin = `${C}px ${C}px`; set(p, { rot: `${(k % 2 ? -1 : 1) * 60}deg` });
+  p.style.animation = `ringO ${T}s ease-out infinite`; p.style.animationDelay = `${-k * T / 3}s`;
+}
+// 中心：脈打つとがった閃光
+const cg = el("g", {}, G);
+el("circle", { cx: C, cy: C, r: 80, fill: "url(#core)" }, cg);
+el("path", { d: spikes(C, C, 8, 150, 18, r), fill: "#ffffff", opacity: .95 }, cg);
+el("path", { d: spikes(C, C, 6, 100, 14, r, .4), fill: "#bfefff" }, cg);
+cg.style.transformBox = "view-box"; cg.style.transformOrigin = `${C}px ${C}px`; cg.style.animation = `pulse .2s ease-in-out infinite`;
+window.VFX_READY = true;
+</script></body></html>

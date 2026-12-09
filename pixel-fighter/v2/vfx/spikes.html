@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>魔法陣展開・結晶の棘</title>
+<!-- 紺星の魔法陣：足もとに寝かせた陣が描かれ（Stroke Dash）、回り、光が溜まって、結晶の棘が噴き出す。
+     800×600、陣の中心＝(400,470)。全体 1.0 秒：陣を描く 0–.35 → 溜め .35–.5 → 噴出 .5–.6 → 最大 .6–.75 → 砕けて落ちる .75–1.0 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  svg { display: block; overflow: visible; }
+  @keyframes draw  { 0% {stroke-dashoffset: var(--L); opacity: 1} 35% {stroke-dashoffset: 0} 60% {opacity: 1} 75% {opacity: 0} 100% {opacity: 0; stroke-dashoffset: 0} }
+  @keyframes rot   { from {transform: rotate(0)} to {transform: rotate(var(--r))} }
+  @keyframes glowU { 0%,30% {opacity: 0} 50% {opacity: 1} 60% {opacity: .6} 80%,100% {opacity: 0} }
+  @keyframes spike { 0%, 48% {opacity: 0; transform: scaleY(0)} 54% {opacity: 1; transform: scaleY(1.15)} 58% {transform: scaleY(1)}
+                     74% {opacity: 1; transform: scaleY(1)} 80% {opacity: 0; transform: scaleY(.5)} 100% {opacity: 0} }
+  @keyframes frag  { 0%,74% {opacity: 0; transform: translate(0,0) rotate(0)} 76% {opacity: 1}
+                     100% {opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot))} }
+  @keyframes up    { 0%,30% {opacity: 0; transform: translateY(0)} 40% {opacity: 1} 70% {opacity: 0; transform: translateY(-120px)} 100% {opacity: 0} }
+</style></head><body>
+<svg width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <filter id="b" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1200" height="1000"><feGaussianBlur stdDeviation="12"/></filter>
+    <linearGradient id="sp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2f6fe0"/><stop offset=".55" stop-color="#9fe6ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#9fe6ff"/><stop offset="1" stop-color="#2f6fe0"/></linearGradient>
+  </defs>
+  <g id="g"></g>
+</svg>
+<script src="lib.js"></script>
+<script>
+const { rng, el } = VFX;
+const r = rng(53), T = 1.0, CX = 400, CY = 470, RX = 190, RY = 46, G = document.getElementById("g");
+const set = (e, v) => { for (const k in v) e.style.setProperty("--" + k, v[k]); return e; };
+// 陣：楕円 2 重＋寝かせた六芒星＋目盛り。描かれていき、回る
+const circ = el("g", {}, G);
+const flat = el("g", { transform: `translate(${CX} ${CY}) scale(1 ${RY / RX})` }, circ);
+const spin = el("g", {}, flat); set(spin, { r: "60deg" }); spin.style.animation = `rot ${T}s linear 1 both`;
+const strokeDraw = (e, L) => { e.setAttribute("stroke-dasharray", `${L} ${L}`); set(e, { L }); e.style.animation = `draw ${T}s cubic-bezier(.3,.1,.4,1) 1 both`; };
+strokeDraw(el("circle", { cx: 0, cy: 0, r: RX, fill: "none", stroke: "#9fe6ff", "stroke-width": 6 }, spin), 2 * Math.PI * RX);
+strokeDraw(el("circle", { cx: 0, cy: 0, r: RX * .8, fill: "none", stroke: "#dff8ff", "stroke-width": 3 }, spin), 2 * Math.PI * RX * .8);
+for (const k of [0, 1]) {
+  const pts = [0, 1, 2].map(i => { const a = k * Math.PI / 3 + i * 2 * Math.PI / 3 - Math.PI / 2; return [Math.cos(a) * RX * .8, Math.sin(a) * RX * .8]; });
+  strokeDraw(el("path", { d: "M" + pts.map(p => p.join(" ")).join(" L") + "Z", fill: "none", stroke: "#7fd0ff", "stroke-width": 4 }, spin), RX * 4.2);
+}
+for (let i = 0; i < 24; i++) {
+  const a = i * Math.PI / 12;
+  el("path", { d: `M${Math.cos(a) * RX * .86} ${Math.sin(a) * RX * .86} L${Math.cos(a) * RX * .96} ${Math.sin(a) * RX * .96}`, stroke: "#dff8ff", "stroke-width": 3 }, spin)
+    .style.animation = `glowU ${T}s linear 1 both`;
+}
+const gl = el("ellipse", { cx: CX, cy: CY - 10, rx: RX, ry: RY * 1.6, fill: "#3a8cff", opacity: .6, filter: "url(#b)" }, G);
+gl.style.animation = `glowU ${T}s linear 1 both`;
+// 溜め：陣から立ちのぼる光の筋
+for (let i = 0; i < 14; i++) {
+  const x = CX + (r() - .5) * RX * 1.7;
+  const e = el("path", { d: `M${x} ${CY} l0 -${40 + r() * 60}`, stroke: "#bfefff", "stroke-width": 2 + r() * 2, "stroke-linecap": "round" }, G);
+  e.style.animation = `up ${T}s ease-out ${r() * 0.08}s 1 both`;
+}
+// 結晶の棘：中心ほど高い。傾き・太さ・遅れがばらばら
+for (let i = 0; i < 13; i++) {
+  const u = (i / 12 - .5) * 2, x = CX + u * RX * .85 + (r() - .5) * 20;
+  const h = (240 - Math.abs(u) * 150) * (0.75 + r() * 0.35), w = 16 + r() * 14, lean = u * 30 + (r() - .5) * 30;
+  const g = el("g", {}, G);
+  el("path", { d: `M${x - w} ${CY} L${x + lean} ${CY - h} L${x + w} ${CY}Z`, fill: "url(#sp)" }, g);
+  el("path", { d: `M${x - w * .15} ${CY} L${x + lean} ${CY - h} L${x + w * .7} ${CY}Z`, fill: "#ffffff", opacity: .55 }, g);
+  el("path", { d: `M${x - w} ${CY} L${x + lean} ${CY - h} L${x + w} ${CY}`, fill: "none", stroke: "#e9fbff", "stroke-width": 2 }, g);
+  g.style.transformBox = "view-box"; g.style.transformOrigin = `${x}px ${CY}px`;
+  g.style.animation = `spike ${T}s cubic-bezier(.2,.9,.3,1) ${Math.abs(u) * 0.03 + r() * 0.015}s 1 both`;
+  for (let k = 0; k < 4; k++) {                       // 砕けて落ちる欠片
+    const y = CY - h * (0.2 + r() * 0.7), L = 8 + r() * 14;
+    const f = el("path", { d: `M${x + L} ${y} L${x} ${y + 4} L${x - L * .7} ${y} L${x} ${y - 4}Z`, fill: "url(#sh)" }, G);
+    set(f, { dx: `${(r() - .5) * 120}px`, dy: `${60 + r() * 120}px`, rot: `${(r() - .5) * 500}deg` });
+    f.style.transformBox = "fill-box"; f.style.transformOrigin = "center";
+    f.style.animation = `frag ${T}s cubic-bezier(.4,0,.8,.6) 1 both`;
+  }
+}
+window.VFX_READY = true;
+</script></body></html>

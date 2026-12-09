@@ -22,7 +22,7 @@
   @keyframes spin-r      { from {transform:rotate(0)} to {transform:rotate(-360deg)} }
   @keyframes sigil       { 0% {opacity:0; transform:scale(.4) rotate(0)} 12% {opacity:.9} 19% {opacity:1; transform:scale(1.1) rotate(80deg)}
                            24% {opacity:.0; transform:scale(1.9) rotate(110deg)} 100% {opacity:0} }
-  @keyframes flick       { 0% {opacity:1} 33% {opacity:0} 100% {opacity:0} }
+  @keyframes flick { 0%, 33.2% {opacity: 1} 33.4%, 100% {opacity: 0} }
   @keyframes bolt-env    { 0%,20% {opacity:0} 22% {opacity:1} 70% {opacity:1} 80%,100% {opacity:0} }
   @keyframes helix-run   { from {stroke-dashoffset:0} to {stroke-dashoffset:-240} }
   @keyframes muzzle      { 0%,19.4% {opacity:0; transform:scale(.2) rotate(0)} 20.5% {opacity:1; transform:scale(1.2) rotate(8deg)}
@@ -42,9 +42,9 @@
 <body>
 <svg id="s" width="1400" height="600" viewBox="0 0 1400 600">
   <defs>
-    <filter id="blurL" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
-    <filter id="blurM" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
-    <filter id="blurS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="blurL" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="blurM" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="blurS" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1800" height="1000"><feGaussianBlur stdDeviation="2.5"/></filter>
     <linearGradient id="beamCore" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#7fe0ff" stop-opacity="0"/><stop offset=".3" stop-color="#d8f8ff"/>
       <stop offset=".5" stop-color="#ffffff"/><stop offset=".7" stop-color="#d8f8ff"/><stop offset="1" stop-color="#7fe0ff" stop-opacity="0"/>
@@ -52,7 +52,7 @@
     <linearGradient id="beamFade" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#fff"/><stop offset=".85" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
-    <mask id="tipFade"><rect x="0" y="0" width="1400" height="600" fill="url(#beamFade)"/></mask>
+    <mask id="tipFade" maskUnits="userSpaceOnUse" x="0" y="0" width="1400" height="600"><rect x="0" y="0" width="1400" height="600" fill="url(#beamFade)"/></mask>
     <radialGradient id="coreR"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#e6fbff"/>
       <stop offset=".7" stop-color="#5cc8ff" stop-opacity=".8"/><stop offset="1" stop-color="#2050ff" stop-opacity="0"/></radialGradient>
     <radialGradient id="floorR"><stop offset="0" stop-color="#8fe4ff" stop-opacity=".8"/><stop offset="1" stop-color="#2050ff" stop-opacity="0"/></radialGradient>
@@ -96,13 +96,13 @@ function beamLayer(parent, w, color, opacity, filter, extraDelay = 0) {
   g.style.transformOrigin = `${HX}px ${HY}px`; anim(g, "life-beam", T, "linear forwards");
   const p = el("path", { d: beamLine, stroke: color, "stroke-width": w, "stroke-linecap": "round", fill: "none",
                          opacity, "stroke-dasharray": "1300 1300", filter: filter || "" }, g);
-  p.style.setProperty("--w", w);
+  p.style.setProperty("--w", w + "px");
   p.style.animation = `draw-beam ${T}s linear forwards, pulse-w ${0.11 + extraDelay}s ease-in-out infinite`;
   const q = el("g", {}, parent); // 消失：根元から細くなる（tail 側を消していく）
   return p;
 }
-beamLayer(S("glow"), 190, "#2b5dff", .35, "url(#blurL)");
-beamLayer(S("glow"), 110, "#39b8ff", .55, "url(#blurM)", .02);
+beamLayer(S("glow"), 170, "#2b5dff", .55, "url(#blurL)");
+beamLayer(S("glow"), 100, "#39b8ff", .75, "url(#blurM)", .02);
 beamLayer(S("main"), 64, "#7fdcff", .95, "url(#blurS)", .03);
 beamLayer(S("main"), 40, "#c9f4ff", 1, "", .015);
 {
@@ -129,10 +129,10 @@ for (let line = 0; line < 6; line++) {
 for (let i = 0; i < 30; i++) {
   const x = HX + 120 + r() * 1050, up = r() < .5 ? -1 : 1;
   const pts = jag(r, x, HY + up * 26, x + 20 + r() * 50, HY + up * (60 + r() * 70), 6, 10);
-  const p = el("path", { d: d(pts), stroke: "#e9fbff", "stroke-width": 2, fill: "none" }, S("bolts"));
-  const p2 = el("path", { d: d(pts), stroke: "#49b6ff", "stroke-width": 7, fill: "none", opacity: .5, filter: "url(#blurS)" }, S("bolts"));
+  const life = el("g", {}, S("bolts")); anim(life, "bolt-env", T, "linear forwards");
+  const p = el("path", { d: d(pts), stroke: "#e9fbff", "stroke-width": 2, fill: "none" }, life);
+  const p2 = el("path", { d: d(pts), stroke: "#49b6ff", "stroke-width": 7, fill: "none", opacity: .5, filter: "url(#blurS)" }, life);
   for (const q of [p, p2]) { q.style.animation = `side-arc ${0.18 + r() * 0.2}s linear infinite`; q.style.animationDelay = `${-r()}s`; }
-  for (const q of [p, p2]) { const w = el("g", {}, S("bolts")); }
 }
 // ---------------- Spiral：光線に巻きつく 2 本の螺旋（流れながら回る）
 for (const ph of [0, Math.PI]) {
@@ -176,7 +176,7 @@ for (let i = 0; i < 8; i++) {
 // ---------------- Shockwave：放出の瞬間。尖った閃光、途切れた輪（縦長＝光線の向きに合わせて潰す）
 {
   const g = el("g", {}, S("shock"));
-  const st = el("path", { d: spikes(HX + 30, HY, 9, 230, 38, r, .2), fill: "#ffffff", opacity: .95 }, g);
+  const st = el("path", { d: spikes(HX + 30, HY, 9, 170, 22, r, .2), fill: "#ffffff", opacity: .95 }, g);
   const st2 = el("path", { d: spikes(HX + 30, HY, 7, 160, 26, r, .5), fill: "#7fdcff", opacity: .8, filter: "url(#blurS)" }, g);
   for (const e of [st, st2]) { e.style.transformOrigin = `${HX + 30}px ${HY}px`; anim(e, "muzzle", T, "linear forwards"); }
   for (let k = 0; k < 4; k++) {
