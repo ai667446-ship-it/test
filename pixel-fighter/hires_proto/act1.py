@@ -50,7 +50,9 @@ def piecewise(pts, x):
 # 出力の時刻 → 動きの時刻（st）。溜めの終わりはスロー、命中でヒットストップ、命中直後もややスロー
 T_IMP = 1.46                       # 命中（動きの時刻）
 TIME = [(0.00, 0.00), (1.05, 1.05), (1.45, 1.25), (1.50, 1.30), (1.66, 1.46),
-        (1.80, 1.46), (2.20, 1.66), (3.00, 2.46), (11.20, 10.66), (12.60, 11.15)]   # 光線が迫る所は再びスロー
+        (1.80, 1.46), (2.20, 1.66), (3.00, 2.46),
+        (10.20, 9.66), (10.50, 9.76), (10.58, 9.76),             # 必殺の発射前：スローのタメ → 一瞬止める
+        (11.20, 10.38), (12.60, 10.87)]                          # 光線が迫る所は再びスロー
 OUT_IMP = 1.66                     # 命中（出力の時刻）
 HITSTOP = 0.14
 DUR = 15.0
@@ -144,19 +146,54 @@ class Pose:
         R = reach * f
         self.hair = (mm * np.clip(d / R, 0, 1) ** 1.3, d / R, yy, xx)
 
-    def hair_sway(self, img, amp, t, freq, dirx=1.0):
-        """髪だけを波打たせる（頭の根元は止めて、毛先ほど大きく）"""
-        if self.hair is None or amp < 0.2 or img.size != self.master.size:
+    def hair_sway(self, img, amp, t, freq, dirx=1.0, bias=0.0):
+        """髪だけを波打たせる（頭の根元は止めて、毛先ほど大きく）。bias：衝撃・風で一方へ流す量（+x が右）"""
+        if self.hair is None or (amp < 0.2 and abs(bias) < 0.2) or img.size != self.master.size:
             return img
         W, dn, yy, xx = self.hair
         ph = t * freq * 2 * math.pi - dn * 7.0
-        dx = W * amp * np.sin(ph) * dirx
-        dy = W * amp * 0.45 * np.cos(ph * 0.9 + 0.7)
+        dx = W * (amp * np.sin(ph) * dirx + bias)
+        dy = W * (amp * 0.45 * np.cos(ph * 0.9 + 0.7) - abs(bias) * 0.15)
         a = np.array(img).astype(np.float32)
         out = np.empty_like(a)
         for c in range(4):
             out[..., c] = nd.map_coordinates(a[..., c], [yy - dy, xx - dx], order=1, mode="constant", cval=0)
         return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+    def coat_sway(self, img, amp, phase, bias=0.0):
+        """コートの裾だけを揺らす（脚・ブーツ・手・顔は動かさない）"""
+        if (abs(amp) < 0.2 and abs(bias) < 0.2) or img.size != self.master.size:
+            return img
+        if not hasattr(self, "_coat"):
+            self._coat = self._coat_weight()
+        Wc, yy, xx, hn = self._coat
+        dx = Wc * (amp * np.sin(phase + hn * 5.0) + bias)
+        a = np.array(img).astype(np.float32)
+        out = np.empty_like(a)
+        for c in range(4):
+            out[..., c] = nd.map_coordinates(a[..., c], [yy, xx - dx], order=1, mode="constant", cval=0)
+        return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+    def _coat_weight(self):
+        a = np.array(self.master).astype(np.int32)
+        r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+        h = a.shape[0]
+        lum = (r + g + b) / 3
+        sat = np.max(a[..., :3], -1) - np.min(a[..., :3], -1)
+        if getattr(self, "kind", "konsei") == "konsei":
+            coat = (al > 100) & (((lum > 140) & (sat < 60)) | ((r > 150) & (g > 110) & (b < 110)))   # 白地と金の縁
+        else:
+            coat = (al > 100) & (g > 140) & (r > 110) & (b < 110)                                      # 黄緑の裏地
+        legs = (al > 100) & (lum < 75) & (np.abs(r - b) < 40)                                          # 黒いタイツ・ブーツ
+        skin = (al > 100) & (r > 170) & (g > 120) & (b > 90) & (r > b + 25)                            # 手・顔
+        coat = nd.binary_dilation(coat, iterations=10)
+        Wc = nd.gaussian_filter(coat.astype(np.float32), 8)
+        keep = 1 - nd.gaussian_filter(nd.binary_dilation(legs | skin, iterations=4).astype(np.float32), 3)
+        Wc = Wc * np.clip(keep, 0, 1)
+        yy, xx = np.mgrid[:h, :a.shape[1]].astype(np.float32)
+        hn = yy / h
+        Wc = Wc * np.clip((hn - 0.42) / 0.5, 0, 1) ** 1.5                                              # 下ほど大きく
+        return Wc, yy, xx, hn
 
     def world(self, p, foot):
         """原画の点 p → 世界座標（前の足を foot に置いたとき）"""
@@ -222,8 +259,11 @@ class RPose(Pose):
         al = np.array(im.getchannel("A")) > 128
         rows = np.nonzero(al.sum(1) > 3)[0]
         yb = rows.max()
-        cols = np.nonzero(al[yb - 80:yb + 1].any(0))[0]
-        self.anchor = ((cols.min() + cols.max()) / 2 + self.ox, yb + self.oy)
+        cols = np.nonzero(al[yb - 140:yb + 1].any(0))[0]
+        gaps = np.nonzero(np.diff(cols) > 30)[0]
+        last = cols[gaps[-1] + 1:] if len(gaps) else cols
+        self.anchor = (last.mean() + self.ox, yb + self.oy)        # 前の足（相手に近い右の足）
+        self.kind = "rumina"
         self.pts = pts
         self.name = name
         self._setup_hair(head, reach, neck)
@@ -260,6 +300,7 @@ def load_rumina():
     R = {}
     R["A"] = RPose("A", s, dict(eyes=[(567, 247), (510, 230)], hand=(990, 275)), head=(470, 200), reach=380, neck=(360, 300))
     R["R3"] = RPose("R3", s, dict(eyes=[(872, 490), (802, 476)], hand=(760, 1320)), head=(860, 380), reach=400, neck=(600, 540))
+    R["R1"] = RPose("R1", s, dict(eyes=[(560, 150), (520, 140)], hand=(930, 470)), head=(500, 190), reach=420, neck=(400, 280))
     return R
 
 
@@ -278,20 +319,23 @@ def load_bg():
 # ------------------------------------------------------------------ 振り付け（動きの時刻 st）
 # 出力の時刻 t → 動きの時刻 st は 3.0〜11.2 秒で st = t - 0.54
 K_START = 2400.0
-R_X = 1450.0
-BX = R_X + 265                     # 障壁（ルミナの伸ばした手の先）
+R_X = 1620.0                       # ルミナの前の足（右足）
+BX = R_X + 95                      # 障壁（ルミナの伸ばした手の先。Scene で手の位置から決め直す）
+R_BODY = -170                      # ルミナの体の中心（前の足から）
 K3_FOOT = 1790.0                   # 命中の足の位置（刀の先が障壁に届くように Scene で決め直す）
 REB = 230                          # 障壁に弾かれて下がる距離
 T_K4 = 2.06                        # 残心（t 2.6）
-T_SMOKE = 3.66                     # 煙が晴れ始める（t 4.2）
+T_SMOKE = 2.30                     # 土煙が晴れ始める（t 2.84。全身を長く隠さない）
+T_LAND = T_IMP + 0.45              # 反った姿勢 → しゃがんで踏みとどまる
 T_BREAK = 4.46                     # 障壁が砕ける（t 5.0）
 T_EYES = 4.96                      # 瞳が光る（t 5.5）
 T_CIRC = 5.96                      # 魔法陣（t 6.5）
 T_GUARD = 8.86                     # 紺星の迎撃の構え（t 9.4）
 T_CHARGE = 9.06                    # 魔法陣に光が集まる（t 9.6）
-T_FIRE = [9.96, 10.08, 10.20, 10.32, 10.44]     # 光線の発射（t 10.5〜11.0）
-T_DASH2 = 10.95                    # 紺星が光線へ踏み込む（t 約 12.0）
-ST_CUT = 11.03                     # 暗転（t 12.45）
+T_TAME = 9.56                      # 必殺のタメ（t 10.1〜10.58）
+T_FIRE = [9.76, 9.78, 9.80, 9.82, 9.84]         # 光線の一斉発射（t 10.58）
+T_DASH2 = 10.66                    # 紺星が光線へ踏み込む（t 約 12.0）
+ST_CUT = 10.8175                   # 暗転（t 12.45）
 
 
 def konsei_x_after():
@@ -342,32 +386,132 @@ def rumina_hover(st):
 
 def rumina_at(st):
     """(原画, 足もとの世界座標, 回転, 白く光る強さ)
-    構え（A）で障壁を張って受け止める → 煙の中でしゃがむ（R3）→ 魔法陣で立ち上がって浮く（A）"""
+    構え（A）で障壁を張って受ける → 衝撃で上半身が反る（R1）→ しゃがんで踏みとどまる（R3）→ 立ち上がって浮く（A）"""
     x = R_X
     if st >= T_IMP - 0.01:
-        x -= 40 * ease_out(clamp01((st - T_IMP) / 0.25))               # 受け止めた反動で少し下がる
-    key = "R3" if T_IMP + 0.30 <= st < T_CIRC else "A"
+        x -= 95 * ease_out(clamp01((st - T_IMP) / 0.40))               # 受け止めた衝撃で押し下げられる
+    if st < T_IMP:
+        key = "A"
+    elif st < T_LAND:
+        key = "R1"
+    elif st < T_CIRC:
+        key = "R3"
+    else:
+        key = "A"
     return key, (x, GROUND_Y - rumina_hover(st)), 0.0, 0.0
 
 
-# 魔法陣（ルミナの体からの相対・大きさ）
-CIRCLES = [(-260, -700, 1.2), (330, -470, 0.9), (-380, -380, 1.0), (-40, -930, 0.85), (260, -830, 0.85)]
+# ------------------------------------------------------------------ 魔法陣（奥行き・回転つき）
+def make_circle_layers(S=1000):
+    """魔法陣を 3 つの輪に分けて描く（外輪・中の六芒星・内の星）。光の芯＋黄緑のにじみ。加算で重ねる"""
+    k = S / 800
+    c = S / 2
+    layers = []
+    for which in range(3):
+        L = Image.new("L", (S, S))
+        d = ImageDraw.Draw(L)
+        circ = lambda r, w: d.ellipse((c - r * k, c - r * k, c + r * k, c + r * k), outline=255, width=max(1, int(w * k)))
+        if which == 0:
+            circ(330, 5)
+            for a in range(0, 360, 6):                                       # 破線の輪
+                a0, a1 = math.radians(a), math.radians(a + 3.2)
+                d.arc((c - 285 * k, c - 285 * k, c + 285 * k, c + 285 * k), a, a + 3.2, fill=255, width=int(2 * k))
+            for a in range(0, 360, 15):                                      # 目盛りと文字のような印
+                t = math.radians(a)
+                r0, r1 = (300, 322) if a % 45 else (296, 326)
+                d.line((c + math.cos(t) * r0 * k, c + math.sin(t) * r0 * k, c + math.cos(t) * r1 * k, c + math.sin(t) * r1 * k),
+                       fill=255, width=int(3 * k))
+                if a % 30 == 15:
+                    x, y = c + math.cos(t) * 308 * k, c + math.sin(t) * 308 * k
+                    d.ellipse((x - 5 * k, y - 5 * k, x + 5 * k, y + 5 * k), outline=255, width=int(2 * k))
+        elif which == 1:
+            circ(220, 4)
+            circ(236, 1.5)
+            for off in (0, 180):
+                pts = [(c + math.cos(math.radians(off - 90 + i * 120)) * 220 * k,
+                        c + math.sin(math.radians(off - 90 + i * 120)) * 220 * k) for i in range(3)]
+                d.line(pts + [pts[0]], fill=255, width=int(3 * k), joint="curve")
+        else:
+            pts = []
+            for i in range(16):
+                r = 175 if i % 2 == 0 else 62
+                t = math.radians(-90 + i * 22.5)
+                pts.append((c + math.cos(t) * r * k, c + math.sin(t) * r * k))
+            d.line(pts + [pts[0]], fill=255, width=int(4 * k), joint="curve")
+            circ(60, 3)
+            circ(24, 2)
+            d.line((c, c - 150 * k, c, c + 150 * k), fill=180, width=int(2 * k))
+            d.line((c - 150 * k, c, c + 150 * k, c), fill=180, width=int(2 * k))
+        core = np.array(L).astype(np.float32) / 255
+        glow = np.array(L.filter(ImageFilter.GaussianBlur(9 * k))).astype(np.float32) / 255 * 2.2
+        glow2 = np.array(L.filter(ImageFilter.GaussianBlur(26 * k))).astype(np.float32) / 255 * 1.6
+        rgb = (core[..., None] * np.array([235, 255, 190]) + glow[..., None] * np.array([150, 225, 45])
+               + glow2[..., None] * np.array([60, 120, 20]))
+        layers.append(np.clip(rgb, 0, 255).astype(np.uint8))
+    return layers
+
+
+# 魔法陣（ルミナの体からの相対・大きさ・向き（横への傾き）・奥行き）
+CIRCLES = [(-90, -700, 1.2), (330, -470, 0.9), (-260, -390, 1.0), (60, -930, 0.85), (300, -790, 0.85)]
+CIRC_YAW = [62, 66, 58, 70, 64]          # 紺星（右）へ向いた陣を、斜め前から見た角度
+CIRC_DEPTH = [0.9, 1.0, 0.85, 0.8, 0.95]  # 奥ほど暗く
 
 
 def circle_pos(i, st):
     dx, dy, s = CIRCLES[i]
-    return (R_X - 40 + dx, GROUND_Y + dy - rumina_hover(st)), s
+    return (R_X - 95 + R_BODY + dx, GROUND_Y + dy - rumina_hover(st)), s
 
 
 # ------------------------------------------------------------------ カメラ（出力の時刻）
-CAM = [(0.00, 1930, 540, 1.00), (1.05, 2060, 580, 1.07), (1.45, 2260, 620, 1.20), (1.50, 2260, 620, 1.20),
-       (1.66, 1960, 600, 1.10), (1.90, 1930, 610, 1.12),
-       (2.60, 2050, 640, 1.18), (4.00, 2110, 650, 1.23),                    # 残心（紺星と斬撃の跡）
-       (4.70, 1640, 600, 1.15), (6.30, 1560, 560, 1.25),                    # 煙が晴れてルミナへ
-       (7.30, 1480, 470, 1.60), (9.00, 1470, 455, 1.72),                    # 魔法陣・セリフ（寄り）
-       (9.70, 1850, 560, 1.00), (10.40, 1880, 560, 1.02),                   # 引いて両者
-       (11.20, 1960, 580, 1.12), (T_CUT, 2000, 590, 1.28), (DUR, 2000, 590, 1.28)]
-SHAKES = [(1.66, 22, 7), (5.00, 10, 8)]            # (時刻, 強さ, 減り方)
+# 場面ごとに「誰を・どれくらい寄って」見るかを決め、キャラの位置を毎フレーム追う。
+# 場面の切り替わりはなめらかにつなぐ（ガウスでならす）。揺れとズームの突きは最後に足す。
+SHAKES = [(1.66, 24, 7), (5.00, 12, 8)]            # (時刻, 強さ, 減り方)
+CAMPATH = None
+
+
+def build_camera(sc):
+    global CAMPATH
+    n = int(DUR * FPS) + 1
+    raw = np.zeros((n, 3))
+    for i in range(n):
+        t = i / FPS
+        st = st_of(t)
+        kx = konsei_at(st)[1][0] + 210                     # 紺星の体の中心（前の足から右）
+        rk, rf, _, _ = rumina_at(st)
+        rx = rf[0] + R_BODY
+        mid = (kx + rx) / 2
+        if t < 1.0:                                         # 対峙：少しずつ寄る
+            v = (mid + 60, 570 - 20 * t, 1.0 + 0.08 * t)
+        elif t < 1.50:                                      # 溜め：紺星へ
+            v = (kx - 60, 610, 1.20)
+        elif t < OUT_IMP:                                   # 踏み込み：紺星を追う（行き先を少し先に）
+            v = (kx - 260, 615, 1.16)
+        elif t < 2.25:                                      # 命中：ぶつかった所へ寄る
+            v = (BX + 20, 600, 1.24)
+        elif t < 2.60:
+            v = (mid, 600, 1.10)
+        elif t < 4.00:                                      # 残心：紺星と斬撃の跡
+            v = (kx - 80, 640, 1.20)
+        elif t < 5.20:                                      # しゃがんだルミナと障壁
+            v = (rx + 120, 650, 1.25)
+        elif t < 6.30:                                      # 光る瞳へ寄る
+            e = sc.eye_points(st)[0]
+            v = (e[0] - 40, e[1] + 140, 1.62)
+        elif t < 7.00:                                      # 立ち上がり、陣が開く
+            v = (rx + 40, 560, 1.12)
+        elif t < 9.00:                                      # セリフ：上半身
+            v = (rx + 60, GROUND_Y - 520 - rumina_hover(st), 1.50)
+        elif t < 10.05:                                     # 両者
+            v = (mid, 560, 1.00)
+        elif t < 10.58:                                     # 必殺のタメ：ルミナへ寄る
+            v = (rx + 120, GROUND_Y - 500, 1.34)
+        elif t < 11.20:                                     # 発射：引いて全体
+            v = (mid - 40, 560, 1.03)
+        else:                                               # 迫る光線と踏み込む紺星
+            v = (kx - 240, 590, 1.26)
+        raw[i] = v
+    sm = np.stack([nd.gaussian_filter1d(raw[:, j], 9, mode="nearest") for j in range(3)], 1)
+    CAMPATH = sm
 
 
 def out_of_st(st):
@@ -378,14 +522,9 @@ def out_of_st(st):
 
 
 def camera(t):
-    for a, b in zip(CAM, CAM[1:]):
-        if t <= b[0]:
-            u = ease_io(clamp01((t - a[0]) / (b[0] - a[0])))
-            cx, cy, z = (a[i] + (b[i] - a[i]) * u for i in (1, 2, 3))
-            break
-    else:
-        cx, cy, z = CAM[-1][1:]
-    shakes = SHAKES + [(out_of_st(f), 7, 9) for f in T_FIRE]
+    i = min(len(CAMPATH) - 1, max(0, int(round(t * FPS))))
+    cx, cy, z = (float(v) for v in CAMPATH[i])
+    shakes = SHAKES + [(out_of_st(T_FIRE[0]), 20, 6)]
     r = np.random.default_rng(int(t * FPS))
     for t0, amp0, dec in shakes:
         k = t - t0
@@ -393,8 +532,9 @@ def camera(t):
             amp = amp0 * math.exp(-k * dec)
             cx += amp * (r.random() * 2 - 1)
             cy += amp * 0.7 * (r.random() * 2 - 1)
-    if 0 <= t - OUT_IMP < 0.6:
-        z += 0.05 * math.exp(-(t - OUT_IMP) * 10)                    # ズームの突き
+    for t0, zp in ((OUT_IMP, 0.06), (out_of_st(T_FIRE[0]), 0.05)):      # ズームの突き
+        if 0 <= t - t0 < 0.6:
+            z += zp * math.exp(-(t - t0) * 10)
     hw, hh = 960 / z, 540 / z
     cx = min(max(cx, hw), WORLD_W - hw)
     cy = min(max(cy, hh), 1080 - hh)
@@ -511,9 +651,12 @@ class Scene:
         import vfx_layer
         global K3_FOOT
         self.P = load_konsei()
+        global BX
+        self.R = load_rumina()
+        ra = self.R["A"]
+        BX = ra.world(ra.pts["hand"], (R_X, GROUND_Y))[0] + 45          # 障壁は伸ばした手の先
         p3 = self.P["K3"]
         K3_FOOT = BX - 20 - (p3.pts["tip"][0] - p3.anchor[0]) * p3.scale     # 刀の先が障壁に届く
-        self.R = load_rumina()
         self.BG, self.OFF = load_bg()
         self.fx_sim = vfx_layer.BattleFX()       # 動きの時計で進む（ヒットストップで止まる）
         self.fx_out = vfx_layer.BattleFX()       # 出力の時計で進む（命中の閃光・衝撃波）
@@ -524,6 +667,9 @@ class Scene:
         self.barrier = self._make_barrier()
         self.puff = self._make_puff()
         self.puffs = self._plan_smoke()
+        self.circ = make_circle_layers()
+        self._circ_cache = {}
+        build_camera(self)
         self.font_line = ImageFont.truetype("/usr/share/fonts/truetype/fonts-japanese-mincho.ttf", 58)
         self.font_tbc = ImageFont.truetype("/usr/share/fonts/truetype/fonts-japanese-mincho.ttf", 84)
         self._plan_fx()
@@ -551,13 +697,12 @@ class Scene:
         self.fx_sim.add("k_mslash", "konsei", f(T_IMP) - 1, (imp[0] + 40, imp[1] + 10), scale=1.15, flip=True)
         self.fx_sim.add("land", "white", f(T_IMP + 0.40), (konsei_x_after() + 120, GROUND_Y), scale=1.1)   # 弾かれて着地
         self.fx_sim.add("barrier_break", "lime", f(T_BREAK), (BX - 30, GROUND_Y - 380), scale=1.7, flip=True)
-        # 魔法陣：足もとに 1 枚、まわりに 5 枚（時間差で開いて、暗転まで回り続ける）
-        life = (ST_CUT + 0.6 - T_CIRC)
-        self.fx_back.add("circle_floor", "lime", f(T_CIRC), lambda fs: (R_X - 40, GROUND_Y), scale=2.4, time=life)
-        for i in range(len(CIRCLES)):
-            st0 = T_CIRC + 0.12 + 0.16 * i
-            self.fx_back.add("circle_charge", "lime", f(st0), (lambda j: lambda fs: circle_pos(j, fs / FPS)[0])(i),
-                            scale=2.2 * CIRCLES[i][2], time=(ST_CUT + 0.6 - st0))
+        # 魔法陣は draw_circles で描く（奥行き・回転）。必殺のタメ（収束）と発動の光
+        hand = lambda fs: self.hand_point(fs / FPS)
+        self.fx_sim.add("ult_converge", "lime", f(T_TAME), hand, scale=0.8, time=(T_FIRE[0] - T_TAME) / 0.9)
+        self.fx_sim.add("ult_ignite", "lime", f(T_FIRE[0]), hand, scale=0.6)
+        self.fx_sim.add("land", "white", f(T_LAND), (R_X - 95 + R_BODY, GROUND_Y), scale=1.2)      # 踏みとどまる
+        self.fx_sim.add("ground", "lime", f(T_CIRC - 0.04), (R_X - 95 + R_BODY, GROUND_Y), scale=1.3)  # 魔力が噴き上がる
         for i, tf in enumerate(T_FIRE):
             self.fx_sim.add("muzzle", "lime", f(tf), circle_pos(i, tf)[0], scale=1.1 * CIRCLES[i][2])
         self.fx_sim.add("trail", "konsei", f(T_DASH2), lambda fs: (konsei_at(fs / FPS)[1][0] + 260, GROUND_Y - 330),
@@ -637,7 +782,7 @@ class Scene:
         arr = np.array(im)
         arr[..., 3] = np.clip(arr[..., 3] * min(1.0, a), 0, 255).astype(np.uint8)
         im = Image.fromarray(arr, "RGBA")
-        c = to_screen((BX - 10, GROUND_Y - 410), cam)
+        c = to_screen((BX, GROUND_Y - 420), cam)
         place(frame, im, c[0] - im.width / 2, c[1] - im.height / 2)
         if flash > 0 or a > 1:                                        # 光の加算
             k = flash + max(0, a - 1)
@@ -660,46 +805,119 @@ class Scene:
         return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), al * 255 * 0.85]).astype(np.uint8), "RGBA")
 
     def _plan_smoke(self):
+        """土煙：足もとの低い所だけ。上半身は隠さない"""
         r = np.random.default_rng(21)
         P = []
-        for i in range(26):
-            ang = r.uniform(0, 2 * math.pi)
-            rad = r.uniform(0, 1) ** 0.6
-            P.append(dict(x=R_X + 90 + math.cos(ang) * 300 * rad, y=GROUND_Y - 260 + math.sin(ang) * 210 * rad,
-                          r=r.uniform(150, 260), d=r.uniform(0, 0.12), vx=math.cos(ang) * r.uniform(30, 80),
-                          vy=-r.uniform(10, 40), out=r.uniform(0.6, 1.0)))
-        # 地面を這う低い煙
-        for i in range(8):
-            P.append(dict(x=R_X - 220 + i * 95 + r.uniform(-30, 30), y=GROUND_Y - 60, r=r.uniform(120, 170),
-                          d=r.uniform(0.02, 0.15), vx=r.uniform(-60, 60), vy=-5, out=0.7))
+        for i in range(22):
+            P.append(dict(x=BX - 330 + r.uniform(-120, 420), y=GROUND_Y - r.uniform(40, 200), r=r.uniform(90, 170),
+                          d=r.uniform(0, 0.12), vx=r.uniform(-120, 120), vy=-r.uniform(10, 50)))
         return P
 
     def draw_smoke(self, frame, st, cam):
-        k0 = st - T_IMP - HITSTOP * 0
-        if k0 < 0 or st > T_SMOKE + 1.1:
+        k0 = st - T_IMP
+        if k0 < 0 or st > T_SMOKE + 0.9:
             return
-        clear = clamp01((st - T_SMOKE) / 0.9)                          # 晴れる（外へ流れて薄れる）
+        clear = clamp01((st - T_SMOKE) / 0.9)
         z = cam[2]
         for P in self.puffs:
             k = k0 - P["d"]
             if k <= 0:
                 continue
             grow = 1 - math.exp(-k * 5)
-            rr = P["r"] * (0.35 + 0.65 * grow) * (1 + 0.25 * k / 3)
-            spread = 1 + clear * 1.4 * P["out"]
-            x = R_X + 90 + (P["x"] - R_X - 90) * spread + P["vx"] * k * 0.3
-            y = GROUND_Y - 260 + (P["y"] - GROUND_Y + 260) * spread + P["vy"] * k * 0.3
-            a = clamp01(k / 0.12) * (1 - clear) ** 1.5
+            rr = P["r"] * (0.4 + 0.6 * grow) * (1 + 0.3 * k)
+            x = P["x"] + P["vx"] * (1 - math.exp(-k * 2)) * 0.8
+            y = P["y"] + P["vy"] * k * 0.4
+            a = 0.6 * clamp01(k / 0.1) * (1 - clear) ** 1.5
             if a <= 0.01:
                 continue
             size = max(4, int(rr * 2 * z))
             im = self.puff.resize((size, size), Image.BILINEAR)
-            if a < 0.99:
-                arr = np.array(im)
-                arr[..., 3] = (arr[..., 3] * a).astype(np.uint8)
-                im = Image.fromarray(arr, "RGBA")
+            arr = np.array(im)
+            arr[..., 3] = (arr[..., 3] * a).astype(np.uint8)
             sx, sy = to_screen((x, y), cam)
-            place(frame, im, sx - size / 2, sy - size / 2)
+            place(frame, Image.fromarray(arr, "RGBA"), sx - size / 2, sy - size / 2)
+
+    def hand_point(self, st):
+        key, foot, _, _ = rumina_at(st)
+        p = self.R[key]
+        return p.world(p.pts["hand"], foot)
+
+    def _circ_sprite(self, layer, D):
+        key = (layer, D)
+        if key not in self._circ_cache:
+            if len(self._circ_cache) > 60:
+                self._circ_cache.clear()
+            self._circ_cache[key] = Image.fromarray(self.circ[layer]).resize((D, D), Image.BILINEAR)
+        return self._circ_cache[key]
+
+    def _one_circle(self, lay, c, D, sx, sy, roll, spins, opens, k):
+        """1 枚の陣：輪ごとに回して（spins）、横（sx）・縦（sy）に潰して奥行きを出し、少し傾ける（roll）"""
+        for li in range(3):
+            o = opens[li]
+            if o <= 0.01:
+                continue
+            d = max(8, int(D * (0.55 + 0.45 * o) / 8) * 8)
+            im = self._circ_sprite(li, d).rotate(spins[li], resample=Image.BILINEAR)
+            im = im.resize((max(2, int(d * sx)), max(2, int(d * sy))), Image.BILINEAR)
+            if roll:
+                im = im.rotate(roll, resample=Image.BILINEAR, expand=True)
+            a = np.array(im).astype(np.float32) * (k * min(1.0, o * 1.4))
+            x0, y0 = int(c[0] - im.width / 2), int(c[1] - im.height / 2)
+            xa, ya = max(0, x0), max(0, y0)
+            xb, yb = min(W, x0 + im.width), min(H, y0 + im.height)
+            if xb > xa and yb > ya:
+                lay[ya:yb, xa:xb] += a[ya - y0:yb - y0, xa - x0:xb - x0]
+
+    def rise_burst(self, frame, st, cam):
+        """立ち上がりの瞬間、体から黄緑の光が弾ける（しゃがみ → 構え の切り替えを光で包む）"""
+        k = st - (T_CIRC - 0.08)
+        if not 0 <= k < 0.45:
+            return frame
+        a = math.sin(math.pi * min(1, k / 0.16)) if k < 0.16 else math.exp(-(k - 0.16) * 9)
+        c = to_screen((R_X - 95 + R_BODY, GROUND_Y - 360), cam)
+        z = cam[2]
+        return add(frame, glow_layer((W, H), [(c[0], c[1], 230 * z, 1.5 * a), (c[0], c[1], 90 * z, 1.4 * a)],
+                                     (170, 245, 80)))
+
+    def draw_circles(self, frame, st, cam):
+        """足もとの陣 1 枚＋まわりの陣 5 枚。輪ごとに違う速さで回り、向きがゆっくり揺れて奥行きが出る"""
+        if st < T_CIRC or st >= ST_CUT:
+            return frame
+        z = cam[2]
+        lay = np.zeros((H, W, 3), np.float32)
+        boost = 1 + 2.5 * clamp01((st - T_TAME) / (T_FIRE[0] - T_TAME)) if st >= T_TAME else 1.0   # タメで回転が速まる
+        fire_k = 0.0
+        if st >= T_FIRE[0]:
+            fire_k = math.exp(-(st - T_FIRE[0]) * 6)
+        # 足もとの陣（寝かせて大きく）
+        u = clamp01((st - T_CIRC) / 0.45)
+        ang = (st - T_CIRC) * 18 * boost
+        c = to_screen((R_X - 95 + R_BODY, GROUND_Y), cam)
+        opens = [ease_out(clamp01(u * 1.6 - i * 0.25)) for i in range(3)]
+        self._one_circle(lay, c, int(620 * z), 1.0, 0.24, 0, [ang, -ang * 1.7, ang * 3], opens,
+                         (0.75 + 0.5 * fire_k) * min(1, u * 2))
+        for i in range(len(CIRCLES)):
+            st0 = T_CIRC + 0.12 + 0.16 * i
+            if st < st0:
+                continue
+            u = clamp01((st - st0) / 0.4)
+            pos, sc = circle_pos(i, st)
+            c = to_screen(pos, cam)
+            yaw = CIRC_YAW[i] + 7 * math.sin((st - st0) * 0.9 + i * 1.7)
+            sx = math.cos(math.radians(yaw))
+            roll = 9 * math.sin((st - st0) * 0.6 + i)
+            a = (st - st0) * (24 + 6 * i) * boost
+            opens = [ease_out(clamp01(u * 1.5 - li * 0.22)) for li in range(3)]
+            pulse = 1 + 0.15 * math.sin(st * 7 + i)
+            k = CIRC_DEPTH[i] * (0.8 * pulse + 0.9 * boost * 0.3 + 1.6 * fire_k)
+            self._one_circle(lay, c, int(330 * sc * z), sx, 1.0, roll, [a, -a * 1.9, a * 3.4], opens, k)
+            if st >= T_FIRE[i]:                                                 # 発射の衝撃の輪
+                kk = st - T_FIRE[i]
+                if kk < 0.35:
+                    e = ease_out(kk / 0.35)
+                    self._one_circle(lay, c, int(330 * sc * z * (1 + 0.9 * e)), sx, 1.0, roll, [a, 0, 0],
+                                     [1, 0, 0], 1.6 * (1 - e))
+        return add(frame, lay)
 
     def eye_points(self, st):
         """ルミナの目（前の目・奥の目）の世界座標"""
@@ -860,12 +1078,16 @@ class Scene:
         else:
             k = max(0.0, st - T_IMP)
             img = p.hair_sway(img, (3 + 13 * math.exp(-k * 2.6)) * MASTER, st, 1.6)
-        if key in ("K3", "K4"):                                             # コートの揺れ戻り
-            k = st - T_IMP
-            amp = 26 * math.exp(-k * 3.2) * MASTER
-            img = cloth_warp(img, amp, k * 14)
-        elif key == "A":
-            img = cloth_warp(img, 3.0 * MASTER, st * 3.4, top=0.6)
+        if key in ("K3", "K4"):                                             # 障壁に弾かれた反動：髪とコートが後ろ（右）へ流れて揺れ戻る
+            k = max(0.0, st - T_IMP)
+            push = 22 * math.exp(-k * 3.0) * MASTER
+            img = p.hair_sway(img, 0.0, st, 1.0, bias=push * 0.8) if push > 0.5 else img
+            img = p.coat_sway(img, 22 * math.exp(-k * 3.2) * MASTER, k * 14, bias=push)
+        elif key == "K2":
+            img = p.coat_sway(img, 6 * MASTER, st * 20, bias=8 * MASTER)
+        else:
+            img = p.coat_sway(img, 3.0 * MASTER, st * 3.4)
+        sq = 1 + max(-0.004, min(0.004, sq - 1))                           # 体の形は変えない（呼吸だけ）
         if sq != 1:
             img = img.resize((img.width, round(img.height * sq)), Image.BICUBIC)
         ax = (p.anchor[0] - p.ox) * p.scale
@@ -877,7 +1099,7 @@ class Scene:
         return im, (int(round(sx)), int(round(sy))), tl
 
     # 原画の切り替えを短く重ねる（切り替わる時刻, 重ねる長さ）
-    BLENDS = [(0.80, 0.07), (T_K4, 0.06), (T_GUARD, 0.12), (T_DASH2, 0.04)]
+    BLENDS = [(0.80, 0.16), (1.30, 0.03), (T_K4, 0.22), (T_GUARD, 0.24), (T_DASH2, 0.05)]
 
     def draw_konsei(self, frame, st, cam, t, flat=None):
         key, foot, sq, v = konsei_at(st)
@@ -927,28 +1149,36 @@ class Scene:
     def _rumina_img(self, key, foot, st, cam):
         p = self.R[key]
         img = p.master
-        amp = 4.0 if key == "A" else 3.0
+        amp, freq, bias = 4.0, 0.7, 0.0
         if st >= T_CIRC:                                                     # 魔力の風で髪が舞う
-            amp = 4.0 + 7.0 * clamp01((st - T_CIRC) / 0.6)
-        if T_IMP <= st < T_IMP + 0.6:
-            amp = 4.0 + 10.0 * math.exp(-(st - T_IMP) * 5)
-        img = p.hair_sway(img, amp * MASTER, st, 0.7 if st < T_CIRC else 1.3, dirx=-1.0)
-        if key == "A" and st < T_CIRC:                                       # 呼吸
-            k = 1 + 0.006 * math.sin(st * 2 * math.pi / 1.4)
-            img = img.resize((img.width, round(img.height * k)), Image.BICUBIC)
+            amp, freq = 4.0 + 6.0 * clamp01((st - T_CIRC) / 0.6), 1.3
+        if T_IMP <= st < T_IMP + 1.2:                                        # 衝撃は右から：髪とコートが左へ流れる
+            k = st - T_IMP
+            bias = -24 * math.exp(-k * 3.0)
+            amp = 4.0 + 8.0 * math.exp(-k * 4)
+        if T_TAME <= st < ST_CUT:
+            bias = -6.0 * clamp01((st - T_TAME) / 0.2)
+        img = p.hair_sway(img, amp * MASTER, st, freq, dirx=-1.0, bias=bias * MASTER)
+        img = p.coat_sway(img, amp * 0.8 * MASTER, st * freq * 6, bias=bias * 0.8 * MASTER)
         s = cam[2] / MASTER
         im = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
         ax = (p.anchor[0] - p.ox) * p.scale * cam[2]
-        ay = im.height
+        ay = (p.anchor[1] - p.oy) * p.scale * cam[2]
         fx_, fy_ = to_screen(foot, cam)
         return im, (int(round(fx_ - ax)), int(round(fy_ - ay)))
+
+    R_BLENDS = [(T_IMP, 0.06), (T_LAND, 0.14), (T_CIRC, 0.10)]
 
     def draw_rumina(self, frame, st, cam, flat=None):
         key, foot, rot, flash = rumina_at(st)
         im, (x, y) = self._rumina_img(key, foot, st, cam)
-        if T_CIRC <= st < T_CIRC + 0.18:                                      # しゃがみ → 立ち上がり を重ねる
-            pim, (px, py) = self._rumina_img("R3", rumina_at(T_CIRC - 1e-4)[1], st, cam)
-            w = 1 - ease_io((st - T_CIRC) / 0.18)
+        for t0, d in self.R_BLENDS:
+            if not t0 <= st < t0 + d:
+                continue
+            pk, pf, _, _ = rumina_at(t0 - 1e-4)
+            pf = (foot[0], pf[1])
+            pim, (px, py) = self._rumina_img(pk, pf, st, cam)
+            w = 1 - ease_io((st - t0) / d)
             x0, y0 = min(x, px), min(y, py)
             cw = max(x + im.width, px + pim.width) - x0
             ch = max(y + im.height, py + pim.height) - y0
@@ -959,11 +1189,12 @@ class Scene:
             rgb = (A_[..., :3] * A_[..., 3:] * (1 - w) + B_[..., :3] * B_[..., 3:] * w) / np.maximum(al, 1e-3)
             im = Image.fromarray(np.clip(np.dstack([rgb, al]), 0, 255).astype(np.uint8), "RGBA")
             x, y = x0, y0
+            break
         if flat is not None:
             return im, (x, y)
         air = GROUND_Y - foot[1]
         z = cam[2]
-        fx_ = to_screen(foot, cam)[0]
+        fx_ = to_screen((foot[0] + R_BODY, foot[1]), cam)[0]
         gy = to_screen((0, GROUND_Y), cam)[1]
         self._shadow(frame, (fx_, gy), im.width * 0.5 * (1 - min(0.5, air / 300)))
         place(frame, reflection(im, alpha=0.18 * (1 - min(1, air / 200))), x, gy + 2 + air * z)
@@ -1069,10 +1300,11 @@ class Scene:
         frame = Image.new("RGBA", (W, H), (8, 12, 30, 255))
         self.draw_bg(frame, cam, st)
         frame = self.aura(frame, st, cam)
-        self.fx_back.draw(frame, fs, lambda p: to_screen(p, cam), 6.0 * cam[2])
+        frame = self.draw_circles(frame, st, cam)
         frame = self.charge_glow(frame, st, cam)
         frame = self.beams(frame, st, cam)                                   # 光線は陣（ルミナの後ろ）から出る
         self.draw_rumina(frame, st, cam)
+        frame = self.rise_burst(frame, st, cam)
         frame = self.draw_eyes(frame, st, cam)
         frame = self.draw_barrier(frame, st, cam)
         self.draw_smoke(frame, st, cam)
@@ -1143,8 +1375,17 @@ class Scene:
             w = 0.55 * (1 - k / 0.12)
             a[..., :3] = a[..., :3] * (1 - w) + np.array([235, 242, 255]) * w
             frame = Image.fromarray(a.astype(np.uint8), "RGBA")
-        # 周辺減光（ずっと少し）＋溜めのスロー中は強める
-        vig = 0.32 + (0.25 if 1.05 <= t < 1.50 else 0) + (0.3 * clamp01((t - 11.2) / 0.3) if t >= 11.2 else 0)
+        tf = out_of_st(T_FIRE[0])
+        kf = t - tf
+        if 0 <= kf < 0.2:                                                     # 必殺の発射：黄緑がかった強い閃光
+            a = np.array(frame).astype(np.float32)
+            w = (0.85 if kf < 1 / FPS else 0.6) * (1 - kf / 0.2) ** 1.5
+            a[..., :3] = a[..., :3] * (1 - w) + np.array([240, 255, 215]) * w
+            frame = Image.fromarray(a.astype(np.uint8), "RGBA")
+        # 周辺減光（ずっと少し）＋溜めのスロー中・必殺のタメ・光線が迫る所は強める
+        tame = clamp01((t - out_of_st(T_TAME)) / 0.25) if out_of_st(T_TAME) <= t < tf else 0
+        vig = (0.32 + (0.25 if 1.05 <= t < 1.50 else 0) + 0.4 * tame
+               + (0.3 * clamp01((t - 11.2) / 0.3) if t >= 11.2 else 0))
         frame = self._vignette(frame, vig)
         return frame
 
@@ -1213,6 +1454,8 @@ def make_audio(wav):
     mix.play("r.guard", OUT_IMP + 0.01, pan(BX), 1.2)
     mix.play("k.wave.hit", OUT_IMP + 0.02, pan(BX), 1.0)
     mix.play("c.backstep", out_of(T_IMP + 0.1), pan(K3_FOOT), 0.8)        # 弾かれて滑る
+    mix.play("c.backstep", out_of(T_IMP + 0.05), pan(R_X), 0.7)           # ルミナも押し下げられる
+    mix.play("c.land", out_of(T_LAND), pan(R_X), 0.8)                     # しゃがんで踏みとどまる
     # 残心：余韻のある衝撃音
     mix.play("c.step", out_of(T_K4 + 0.02), pan(konsei_x_after()), 0.6)
     mix.play("x.wind", 2.7, 0.0, 0.8, 1.5)
@@ -1232,6 +1475,8 @@ def make_audio(wav):
     mix.play("c.step", out_of(T_GUARD + 0.02), pan(konsei_x_after()), 0.7)
     mix.play("k.beam.charge", out_of(T_GUARD + 0.1), pan(konsei_x_after()), 0.6, 0.8)
     mix.play("r.ult.riser", out_of(T_CHARGE), pan(R_X), 1.0)
+    mix.play("r.ult.charge", out_of(T_TAME), pan(R_X), 1.2, out_of(T_FIRE[0]) - out_of(T_TAME))   # タメ
+    mix.play("r.ult.fire", out_of(T_FIRE[0]), pan(R_X), 1.3)                                     # 発射の衝撃
     for i, tf in enumerate(T_FIRE):
         x = pan(circle_pos(i, tf)[0][0])
         mix.play("r.circle.fire", out_of(tf), x, 0.9)
