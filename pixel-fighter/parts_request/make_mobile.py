@@ -48,7 +48,7 @@ page = page.replace("/*DATA*/[]", json.dumps(cards, ensure_ascii=False))
 # 添付用の参考画像（スマホに無いもの）をページに埋め込む。長押しで保存できる
 import base64, io
 from PIL import Image
-REFS = [("stage_now.png", "BG0 に添付（今の背景）"), ("rumina_vs.png", "ルミナ A・B1 に添付"),
+REFS = [("rumina_vs.png", "ルミナ A・B1 に添付"),
         ("rumina_design.png", "ルミナ A に添付")]
 figs = []
 for f, note in REFS:
