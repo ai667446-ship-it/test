@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>万環レーザー・降り注ぐ光線（影環ルミナの必殺）</title>
+<!-- 相手の頭上に水平の巨大な陣を開き、光線を雨のように降らせ、最後に太い一本で貫く。
+     c＝(450,900)＝相手の足もと（地面）、1.4 秒。段階：陣が開く 0–.3 → 細い光線が次々に降る .3–.75 → 溜め .75–.82 →
+     太い一本 .82–1.0（地面で弾ける）→ 消える 1.0–1.15 → 陣がほどけ粒が舞い上がる 1.0–1.4 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  svg { display: block; overflow: visible; }
+</style></head>
+<body>
+<svg id="s" width="900" height="1000" viewBox="0 0 900 1000"></svg>
+<script src="lib.js"></script>
+<script src="rumina_fx.js"></script>
+<script>
+const svg = document.getElementById("s");
+RU.defs(svg);
+const { seg, ease, rng } = { ...RU, rng: VFX.rng };
+const back = VFX.el("g", {}, svg), mid = VFX.el("g", {}, svg), front = VFX.el("g", {}, svg);
+const GY = 900, CY = 130;
+const big = RU.Circle(back, 450, CY, 52, 6.2, 120);
+const inner = RU.Circle(back, 450, CY, 30, 6.0, 121);
+const r = rng(5);
+const rain = Array.from({ length: 11 }, (_, i) => {
+  const x = 450 + (r() - .5) * 560 * (i < 9 ? 1 : .3);
+  const g = VFX.el("g", { transform: `translate(${x.toFixed(1)} 0) rotate(90)` }, mid);
+  return { l: RU.Laser(g, 0, 4 + r() * 2), x, t0: .3 + i * .042 + r() * .02, b: RU.Burst(front, x, GY, 200 + i) };
+});
+const gF = VFX.el("g", { transform: `translate(450 0) rotate(90)` }, mid);
+const final = RU.Laser(gF, 0, 30);
+const fb = RU.Burst(front, 450, GY, 300);
+const fb2 = RU.Burst(front, 450, GY - 60, 301);
+const up = RU.Motes(front, 70, 9, (t, p) => {
+  const u = seg(t, .85 + p.a * .2, 1.4);
+  if (u <= 0 || u >= 1) return null;
+  const x = 450 + (p.b - .5) * 520 + Math.sin(u * 6 + p.c * 6) * 30, y = GY - 20 - ease.out(u) * (200 + p.d * 500);
+  return { x, y, o: 1 - u, r: u * 500, s: .9 + p.a * 1.4 };
+});
+RU.run(1.4, t => {
+  const bright = t < 1.0 ? 1 + .4 * Math.max(0, 1 - Math.abs(t - .82) / .06) : 1 - ease.io(seg(t, 1.0, 1.4));
+  big.draw(t, bright, seg(t, 0, .3), t * 2);
+  inner.draw(t, bright, seg(t, .1, .35), -t * 3);
+  for (const d of rain) {
+    const u = seg(t, d.t0, d.t0 + .2);
+    if (u <= 0 || u >= 1) { d.l.draw(0, 0, 0, 0, 0); d.b.draw(-1, 1); continue; }
+    const head = CY + (GY - CY) * ease.out(seg(u, 0, .25)), tail = CY + (GY - CY) * ease.in(seg(u, .45, 1));
+    d.l.draw(tail, head, u < .25 ? 1.3 : 1 - .5 * seg(u, .5, 1), t * 50, .6);
+    d.b.draw(seg(t, d.t0 + .05, d.t0 + .3), 34, .45);
+  }
+  const fu = seg(t, .82, 1.15);
+  if (fu > 0 && fu < 1) {
+    const head = CY + (GY - CY) * ease.out(seg(t, .82, .86));
+    const w = t < .86 ? 1.4 : t < 1.0 ? 1 + .1 * Math.sin(t * 90) : 1 - ease.in(seg(t, 1.0, 1.15));
+    final.draw(CY, head, w, t * 50, 1.2);
+  } else final.draw(0, 0, 0, 0, 0);
+  fb.draw(seg(t, .85, 1.25), 160, .4);
+  fb2.draw(seg(t, .9, 1.25), 110, .7);
+  up.draw(t);
+});
+</script>
+</body></html>

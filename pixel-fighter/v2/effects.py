@@ -354,7 +354,7 @@ class Explosion(Effect):
 
     def draw(self, fx):
         t, s = self.t, self.size
-        F = {"fire": fx.boom, "ice": fx.ice, "elec": fx.elec}[self.color]
+        F = {"fire": fx.boom, "ice": fx.ice, "elec": fx.elec, "lime": fx.lime}[self.color]
         if t < 5:   # 白熱した芯
             F.blob(self.x, self.y, (3 + 4 * s) * min(1, (t + 1) / 2), 1.6, mode="max")
         for q in self.puffs:
@@ -606,6 +606,7 @@ class PetalPillar(Effect):
 ELEC = [(30, 50, 110), (50, 110, 210), (110, 190, 255), (190, 238, 255), (248, 254, 255)]
 ELEC_LV = [0.12, 0.3, 0.55, 0.85, 1.15]
 ICE = [(40, 60, 120), (60, 130, 210), (110, 200, 245), (190, 240, 255), (245, 254, 255)]
+LIME = [(30, 60, 10), (70, 130, 20), (130, 200, 40), (200, 244, 90), (248, 255, 220)]      # 影環ルミナ（幻・風）
 CRYSTAL = [(230, 250, 255), (150, 220, 250), (80, 160, 225), (40, 90, 170)]
 
 
@@ -904,6 +905,7 @@ class FX:
         self.polys_glass = []                    # 半透明の面と縁（障壁）
         self.bolts, self.lines_back = [], []     # 太さつきの折れ線（稲妻）、後ろの細い線（魔法陣）
         self.elec, self.ice = Field(w, h), Field(w, h)
+        self.lime = Field(w, h)
         self.center2 = (0, 0)
         self.rings, self.glows = [], []          # 楕円の輪、なめらかな光（anim 側で拡大後に重ねる）
         self.events = []          # 爆発など、anim 側でカメラの揺れや人形の反応に使う出来事
@@ -929,7 +931,7 @@ class FX:
 
     def render(self):
         """(キャラの後ろに置く層, キャラの前に置く層)"""
-        for f in (self.fire, self.fire_back, self.smoke, self.dust, self.smoke_dark, self.boom, self.elec, self.ice):
+        for f in (self.fire, self.fire_back, self.smoke, self.dust, self.smoke_dark, self.boom, self.elec, self.ice, self.lime):
             f.clear()
         self.lines = []
         self.polys, self.polys_back, self.rings, self.glows = [], [], [], []
@@ -961,6 +963,7 @@ class FX:
         front.alpha_composite(self.fire.render(FIRE, FIRE_LV))
         front.alpha_composite(self.ice.render(ICE, ELEC_LV, 0.12))
         front.alpha_composite(self.elec.render(ELEC, ELEC_LV, 0.12))
+        front.alpha_composite(self.lime.render(LIME, ELEC_LV, 0.12))
         if self.polys_glass or self.bolts:
             lay = Image.new("RGBA", (self.w, self.h))
             d = ImageDraw.Draw(lay)
@@ -980,3 +983,43 @@ class FX:
             for a, b, c in self.lines:
                 d.line([a, b], fill=c, width=1)
         return back, front
+
+
+class Motes(Effect):
+    """影環ルミナの光の欠片（1〜2 ドットの菱形）。風に流されて漂い、明るい色から暗い色へ冷えて消える。
+    pts：[(x, y, vx, vy, 寿命, 遅れ)]。wind：毎フレーム足す横風。converge=(x, y) を渡すと、そこへ吸い込まれる（現れるとき）"""
+
+    def __init__(self, pts, wind=(0.0, -0.02), converge=None, drag=0.94):
+        self.p = [list(q) + [0] for q in pts]
+        self.wind, self.conv, self.drag = wind, converge, drag
+        self.dead = False
+
+    def update(self):
+        for q in self.p:
+            q[6] += 1
+            if q[6] <= q[5]:
+                continue
+            if self.conv:
+                k = (q[6] - q[5]) / q[4]
+                q[0] += (self.conv[0] - q[0]) * (0.05 + 0.3 * k * k)
+                q[1] += (self.conv[1] - q[1]) * (0.05 + 0.3 * k * k)
+            else:
+                q[0] += q[2]
+                q[1] += q[3]
+                q[2] = q[2] * self.drag + self.wind[0]
+                q[3] = q[3] * self.drag + self.wind[1]
+        self.p = [q for q in self.p if q[6] - q[5] < q[4]]
+        self.dead = not self.p
+
+    def draw(self, fx):
+        for x, y, _, _, life, delay, age in self.p:
+            if age <= delay:
+                continue
+            u = (age - delay) / life
+            if self.conv:
+                u = 1 - u
+            c = LIME[4 - min(3, int(u * 4))]
+            if u < 0.5:
+                fx.polys.append(([(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)], c + (255,)))
+            else:
+                fx.polys.append(([(x, y), (x + 0.6, y), (x + 0.6, y + 0.6), (x, y + 0.6)], c + (int(255 * (1.5 - u)),)))

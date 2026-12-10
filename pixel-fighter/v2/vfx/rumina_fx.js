@@ -70,7 +70,7 @@ const RU = (() => {
         // 紋様の輪（第 2 輪の内側）：短い弧と点が逆に回る
         s = "";
         for (let i = 0; i < 14; i++) {
-          const a = -rot * 1.4 + i * Math.PI * 2 / 14 + runeAng[i];
+          const a = -rot * 1.5 + i * Math.PI * 2 / 14 + runeAng[i];
           s += ring(R3 + ry * 0.07, 4, a, 0.22) + " ";
           const q = P(a + 0.3, R3 + ry * 0.07);
           s += `M${(q[0] - 1.5).toFixed(1)} ${q[1].toFixed(1)} L${(q[0] + 1.5).toFixed(1)} ${q[1].toFixed(1)} `;
@@ -109,10 +109,10 @@ const RU = (() => {
         core.setAttribute("d", shape(x0 + 6, x1 - 4, th * 0.38 * w));
         helix.forEach((h, k) => {
           const pts = [];
-          for (let x = x0 + 10; x <= x1 - 20; x += 6) {
+          for (let x = x0 + 10; x <= x1 - 20; x += Math.max(6, th / 2)) {
             const u = (x - x0) / Math.max(1, x1 - x0);
             const a = helixAmp * th * 1.9 * w * Math.min(1, u * 5);
-            pts.push([x, y + Math.sin((x - x0) / 46 * Math.PI * 2 - phase + k * Math.PI) * a]);
+            pts.push([x, y + Math.sin((x - x0) / (46 * Math.max(1, th / 7)) * Math.PI * 2 - phase + k * Math.PI) * a]);
           }
           h.setAttribute("d", pts.length > 1 ? fmt(pts) : "");
           h.setAttribute("opacity", (0.85 * w).toFixed(2));
@@ -150,7 +150,7 @@ const RU = (() => {
     const spk = VFX.spikes(0, 0, 9, 1, .18, r);
     return {
       draw(u, size, squash = 0.55) {        // u：0..1 の経過
-        if (u < 0 || u >= 1) { g.setAttribute("opacity", 0); return; }
+        if (!(u > 0 && u < 1)) { g.setAttribute("opacity", 0); return; }
         g.setAttribute("opacity", 1);
         const a = 1 - ease.in(u);
         const s1 = size * (0.6 + 0.6 * ease.out(u * 2));

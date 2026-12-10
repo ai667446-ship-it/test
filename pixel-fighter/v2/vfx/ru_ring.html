@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>環状展開（影環ルミナ）</title>
+<!-- 相手を 6 つの陣で囲み、四方から細い光線を同時に収束させる。中心＝(500,500)＝相手、1.3 秒。
+     陣はそれぞれ中心を向いて傾く（楕円の短い軸が中心向き）。段階：陣が順に開く 0–.36 → 放出（少しずつずらして）.42–.52 →
+     中心で収束の閃光 .5 → 照射 .52–.8 → 消える .8–.95 → 陣がほどける .8–1.3 -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  svg { display: block; overflow: visible; }
+</style></head>
+<body>
+<svg id="s" width="1000" height="1000" viewBox="0 0 1000 1000"></svg>
+<script src="lib.js"></script>
+<script src="rumina_fx.js"></script>
+<script>
+const svg = document.getElementById("s");
+RU.defs(svg);
+const { seg, ease } = RU;
+const back = VFX.el("g", {}, svg), mid = VFX.el("g", {}, svg), front = VFX.el("g", {}, svg);
+const N = 6, R = 380;
+const spokes = Array.from({ length: N }, (_, i) => {
+  const ang = -90 + i * 360 / N + 15;
+  const gb = VFX.el("g", { transform: `translate(500 500) rotate(${ang})` }, back);
+  const gm = VFX.el("g", { transform: `translate(500 500) rotate(${ang})` }, mid);
+  return { c: RU.Circle(gb, -R, 0, 62, 0.34, 60 + i), l: RU.Laser(gm, 0, 5), d: i * .05 };
+});
+const core = RU.Burst(front, 500, 500, 9);
+const core2 = RU.Burst(front, 500, 500, 13);
+const motes = RU.Motes(front, 60, 77, (t, p) => {
+  const t0 = .5 + p.a * .35, u = seg(t, t0, t0 + .45);
+  if (u <= 0 || u >= 1) return null;
+  const a = p.b * Math.PI * 2 + u * 2.5 * (p.c < .5 ? 1 : -1), r = 30 + ease.out(u) * (120 + p.d * 220);
+  return { x: 500 + Math.cos(a) * r, y: 500 + Math.sin(a) * r * .8, o: 1 - u, r: u * 360, s: .7 + p.a };
+});
+RU.run(1.3, t => {
+  for (const s of spokes) {
+    const f = .42 + s.d * .2;
+    const bright = t < .8 ? 1 + .5 * Math.max(0, 1 - Math.abs(t - f) / .05) : 1 - ease.io(seg(t, .8, 1.3));
+    s.c.draw(t, bright, seg(t, s.d, s.d + .2), t * 3);
+    const head = -R + 10 + (R - 6) * ease.out(seg(t, f, f + .07));
+    const w = t < f + .07 ? 1.25 : t < .8 ? 1 + .15 * Math.sin(t * 70 + s.d * 40) : 1 - ease.in(seg(t, .8, .95));
+    s.l.draw(-R + 10, head, t < f ? 0 : w, t * 40, .8);
+  }
+  core.draw(seg(t, .5, .85), 120, 1);
+  core2.draw(seg(t, .62, .95), 80, .8);
+  motes.draw(t);
+});
+</script>
+</body></html>

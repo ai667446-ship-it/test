@@ -425,6 +425,24 @@ def s_barrier(size=1.0):
     return norm(ring * 0.7 + punch(180, 70, d, 0.05, 2.5) * 0.6, 0.8)
 
 
+def s_laser(size=1.0):
+    """細い光線：鋭い「ピシュン」。高い音から一気に下がる掃引＋薄いきらめき＋小さな芯"""
+    d = 0.32 + 0.1 * size
+    n = int(SR * d)
+    t = T(d)
+    f = 900 + 3600 * np.exp(-t * 22)
+    zip_ = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.001, 0.09 + 0.04 * size)
+    shine = fft_filter(noise(n), lo=4000, hi=12000) * env(n, 0.001, 0.05)
+    return norm(zip_ * 0.7 + norm(shine) * 0.35 + punch(260, 90, d, 0.04, 2.0) * 0.45 * size, 0.7)
+
+
+def s_wind(size=1.0):
+    """風の踏み込み：短く吹き抜ける「ヒュッ」"""
+    d = 0.28 + 0.12 * size
+    w = swept_noise(d, lambda u: 500 + 2600 * math.sin(math.pi * u) ** 2, q=1.4)
+    return norm(w * swell(len(w), 0.35, 1.6, 1.4), 0.6)
+
+
 def ambience(d):
     n = int(SR * d)
     wind = swept_noise(d, lambda u: 300 + 120 * math.sin(u * 7.0), q=0.6)
@@ -443,14 +461,14 @@ SOUNDS = {
     "ko": lambda s: s_ko(s), "punch": lambda s: s_swing(0.7), "cast": lambda s: s_cast(s),
     "thunder": lambda s: s_thunder(s), "zap": lambda s: s_zap(s), "beam": lambda s: s_beam(s),
     "crystal": lambda s: s_crystal(s), "circle": lambda s: s_circle(), "clash": lambda s: s_clash(s),
-    "barrier": lambda s: s_barrier(s),
+    "barrier": lambda s: s_barrier(s), "laser": lambda s: s_laser(s), "wind": lambda s: s_wind(s),
 }
 # 音量：打撃（当たり・爆発・叩きつけ）は大きく、それ以外は控えめにして差をつける
 GAIN = {"swing": 0.45, "hit": 1.0, "big": 1.0, "dash": 0.5, "step": 0.35, "spin": 0.35, "swirl": 0.3,
         "kyubi": 0.35, "launch": 0.28, "boom": 0.75, "final": 1.0, "snap": 0.9, "slam": 0.7, "suck": 0.8,
         "guard": 0.85, "petal": 0.85, "ring": 0.45, "bloom": 0.55, "shatter": 0.7, "intro": 0.9, "ko": 0.85,
         "punch": 0.45, "cast": 0.55, "thunder": 0.85, "zap": 0.5, "beam": 0.6, "crystal": 0.7, "circle": 0.45,
-        "clash": 0.75, "barrier": 0.8}
+        "clash": 0.75, "barrier": 0.8, "laser": 0.6, "wind": 0.4}
 IMPACT = {"hit": 0.06, "big": 0.09, "slam": 0.04, "boom": 0.0, "guard": 0.03, "petal": 0.05, "thunder": 0.03}   # 打撃の直前にほかの音を引っ込める長さ（秒）
 
 

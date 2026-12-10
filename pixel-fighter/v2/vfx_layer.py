@@ -137,6 +137,14 @@ SPECS = {
     "clash": dict(html="clash.html", secs=0.6, w=600, h=600, c=(300, 300)),            # ぶつかり合いの点（ループ）
     "strike": dict(html="strike.html", secs=0.5, w=600, h=900, c=(300, 800)),          # 落雷（c＝落ちる地面）
     "spikes": dict(html="spikes.html", secs=1.0, w=800, h=600, c=(400, 470)),          # 魔法陣と結晶の棘（c＝陣の中心）
+    # 影環ルミナ（幻・風）
+    "ru_shot": dict(html="ru_shot.html", secs=0.8, w=1400, h=600, c=(120, 300)),       # 魔法陣射撃（光線は 0.2 秒で先端まで）
+    "ru_chain": dict(html="ru_chain.html", secs=1.0, w=1400, h=600, c=(120, 300)),     # 連環陣（放出 0.3 秒）
+    "ru_ring": dict(html="ru_ring.html", secs=1.3, w=1000, h=1000, c=(500, 500)),      # 環状展開（c＝相手。収束 0.5 秒）
+    "ru_ult": dict(html="ru_ult.html", secs=1.8, w=1400, h=600, c=(120, 300)),         # 万環レーザーの本線（BEAM_PHASE）
+    "ru_rain": dict(html="ru_rain.html", secs=1.4, w=900, h=1000, c=(450, 900)),       # 降り注ぐ光線（c＝相手の足もと）
+    "ru_hit": dict(html="ru_hit.html", secs=0.45, w=600, h=600, c=(300, 300)),         # 光線の当たり
+    "ru_gust": dict(html="ru_gust.html", secs=0.5, w=600, h=400, c=(300, 330)),        # 風の踏み込み（c＝足もと）
 }
 BEAM_PHASE = dict(release=21, loop=(30, 72), outro=75)      # 光線の段階（フレーム）：放出・出力のループ・消失
 
@@ -144,10 +152,11 @@ BEAM_PHASE = dict(release=21, loop=(30, 72), outro=75)      # 光線の段階（
 class Clips:
     """透過 PNG 連番のエフェクトを、動きの時計に合わせて重ねる。
 
-    add(name, start, at, k, first=0, loop=None, hold_until=None, outro=None, flip=False, length=None)
+    add(name, start, at, k, first=0, loop=None, hold_until=None, outro=None, flip=False, length=None, rot=None)
       start：連番の first 枚目を出す動きの時計のフレーム / at：pivot を置く舞台座標（関数なら毎フレーム呼ぶ）
       k：画像 1px が舞台の何ドットか / loop=(a,b)：hold_until まで a..b をくり返す / outro：hold_until 以降はここから
-      flip：左右反転（左向きの攻撃）/ length：光線の長さ（舞台ドット。関数可）。pivot から先を切る"""
+      flip：左右反転（左向きの攻撃）/ length：光線の長さ（舞台ドット。関数可）。pivot から先を切る
+      rot：画像の +x を画面のこの角度（度・y 下向き＝時計回りが正。関数可）へ向ける。pivot を中心に回す"""
 
     def __init__(self):
         self.seqs = {}
@@ -158,10 +167,10 @@ class Clips:
             self.seqs[name] = load_seq(SPECS[name])
         return self.seqs[name]
 
-    def add(self, name, start, at, k, first=0, loop=None, hold_until=None, outro=None, flip=False, length=None):
+    def add(self, name, start, at, k, first=0, loop=None, hold_until=None, outro=None, flip=False, length=None, rot=None):
         self._seq(name)
         it = dict(name=name, start=start, at=at, k=k, first=first, loop=loop, hold=hold_until, outro=outro,
-                  flip=flip, length=length, done=False)
+                  flip=flip, length=length, rot=rot, done=False)
         self.items.append(it)
         return it
 
@@ -200,5 +209,19 @@ class Clips:
             im2 = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.BILINEAR)
             at = it["at"](f_src) if callable(it["at"]) else it["at"]
             sx, sy = to_screen(at)
-            frame.alpha_composite(im2, (int(round(sx - cx * s)), int(round(sy - cy * s))))
+            px, py = cx * s, cy * s
+            rot = it["rot"](f_src) if callable(it["rot"]) else it["rot"]
+            if rot:
+                R = int(math.ceil(max(math.hypot(px - a, py - b) for a in (0, im2.width) for b in (0, im2.height)))) + 2
+                pad = Image.new("RGBA", (2 * R, 2 * R))
+                pad.alpha_composite(im2, (int(round(R - px)), int(round(R - py))))
+                im2 = pad.rotate(-rot, resample=Image.BILINEAR, center=(R, R))
+                px = py = R
+            dx, dy = int(round(sx - px)), int(round(sy - py))
+            if dx < 0 or dy < 0:            # 画面の外へはみ出す分は切る（alpha_composite は負の位置を受けない）
+                cl = (max(0, -dx), max(0, -dy), im2.width, im2.height)
+                if cl[0] >= im2.width or cl[1] >= im2.height:
+                    continue
+                im2, dx, dy = im2.crop(cl), max(0, dx), max(0, dy)
+            frame.alpha_composite(im2, (dx, dy))
         self.items = [it for it in self.items if not it["done"]]

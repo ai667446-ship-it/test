@@ -1,0 +1,88 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>万環レーザー・本線（影環ルミナの必殺）</title>
+<!-- 必殺の本線。手もと＝(120,300)、+x 向き、1.8 秒。蒼耀の奔流と同じ段階（放出 21F・ループ 30–72F・消失 75F〜）。
+     背後に大きな陣、そのまわりを小さな陣 4 つが回り、小陣から出た細い光線が本線に螺旋で巻きつきながら合流する。
+     ループ区間（.5–1.2 秒）は、回転・螺旋・粒をすべて 0.7 秒周期にしてつなぎ目を消す -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  svg { display: block; overflow: visible; }
+</style></head>
+<body>
+<svg id="s" width="1400" height="600" viewBox="0 0 1400 600"></svg>
+<script src="lib.js"></script>
+<script src="rumina_fx.js"></script>
+<script>
+const svg = document.getElementById("s");
+RU.defs(svg);
+const { seg, ease, clamp, C } = RU;
+const back = VFX.el("g", {}, svg), mid = VFX.el("g", {}, svg), front = VFX.el("g", {}, svg);
+const P = .7, W = Math.PI * 2 / P;                     // ループの周期
+const big = RU.Circle(back, 150, 300, 210, 0.3, 91);
+const sats = [0, 1, 2, 3].map(i => ({ c: RU.Circle(back, 0, 0, 44, 0.32, 95 + i), g: null, a0: i * Math.PI / 2 }));
+sats.forEach(s => { s.g = s.c.g; });
+const main = RU.Laser(mid, 300, 26);
+const wraps = [0, 1, 2, 3].map(i => VFX.el("path", { fill: "none", stroke: i % 2 ? C.pale : C.main, "stroke-width": 3, "stroke-linecap": "round" }, mid));
+const wrapsG = [0, 1, 2, 3].map(i => VFX.el("path", { fill: "none", stroke: C.glow, "stroke-width": 10, opacity: .6, filter: "url(#bM)" }, mid));
+const flash = RU.Burst(front, 170, 300, 17);
+const gather = RU.Motes(front, 50, 31, (t, p) => {
+  const t0 = p.a * .25, u = seg(t, t0, t0 + .12);
+  if (u <= 0 || u >= 1) return null;
+  const a = p.b * Math.PI * 2, r = (1 - ease.in(u)) * (160 + p.c * 200);
+  return { x: 150 + Math.cos(a) * r * .5, y: 300 + Math.sin(a) * r, o: Math.min(1, u * 4), r: a * 57, s: 1 + p.d };
+});
+const flow = RU.Motes(front, 46, 32, (t, p) => {
+  if (t < .36 || t > 1.5) return null;
+  const ph = ((t * 2 / P + p.a) % 1);                  // 0.35 秒周期で流れる
+  const x = 200 + ph * 1150, y = 300 + Math.sin(ph * 9 + p.b * 6) * (40 + p.c * 40);
+  const fade = t < .45 ? seg(t, .36, .45) : 1 - seg(t, 1.25, 1.5);
+  return { x, y, o: fade * (1 - ph * .6), r: ph * 500, s: .8 + p.d * 1.4 };
+});
+const scatter = RU.Motes(front, 70, 33, (t, p) => {
+  const u = seg(t, 1.25 + p.a * .1, 1.8);
+  if (u <= 0 || u >= 1) return null;
+  const x = 200 + p.b * 1150 + u * 120, y = 300 + (p.c - .5) * 50 + (p.d - .5) * 260 * ease.out(u);
+  return { x, y, o: 1 - u, r: u * 600 * (p.d - .5), s: .8 + p.a };
+});
+RU.run(1.8, t => {
+  const end = 1340;
+  const relT = .35;
+  const out = seg(t, 1.25, 1.45);
+  const bright = t < 1.25 ? 1 + .5 * Math.max(0, 1 - Math.abs(t - relT) / .06) : 1 - ease.io(seg(t, 1.25, 1.7));
+  big.draw(t, bright, seg(t, 0, .3), t * W / 3);
+  // 小陣：大陣のまわり（大陣の面＝縦の楕円）を回る
+  const orb = [];
+  sats.forEach((s, i) => {
+    const a = s.a0 + t * W / 2;
+    const x = 150 + Math.cos(a) * 210 * .3 + 40, y = 300 + Math.sin(a) * 160;
+    s.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    s.c.draw(t, bright * clamp(seg(t, .08 + i * .04, .2 + i * .04) * 1.2), seg(t, .08 + i * .04, .28 + i * .04), -t * W / 3 * 2);
+    orb.push([x, y, a]);
+  });
+  const head = 170 + (end - 170) * ease.out(seg(t, relT, relT + .07));
+  let w = t < relT + .07 ? 1.3 : 1 + .08 * Math.sin(t * W * 4) + .05 * Math.sin(t * W * 7);
+  if (t > 1.25) w = 1 - ease.in(out);
+  const tail = 170 + 1000 * ease.in(seg(t, 1.3, 1.45));
+  main.draw(t > 1.3 ? tail : 170, t < relT ? 0 : head, w, t * W * 2, 1.2);
+  // 小陣からの光線：本線へ螺旋で合流しながら先まで
+  orb.forEach(([x, y, a], i) => {
+    if (t < relT + .02 || t > 1.45) { wraps[i].setAttribute("d", ""); wrapsG[i].setAttribute("d", ""); return; }
+    const hx = Math.min(head, end - 30);
+    const pts = [];
+    for (let X = x; X <= hx; X += 8) {
+      const u = (X - x) / 300;
+      const conv = Math.exp(-u * 1.6);                 // 本線へ寄っていく
+      const amp = (y - 300) * conv + 34 * w * (1 - conv) * Math.sin((X - x) / 140 * Math.PI * 2 - t * W * 2 + i * Math.PI / 2);
+      pts.push([X, 300 + amp]);
+    }
+    const d = pts.length > 1 ? RU.fmt(pts) : "";
+    wraps[i].setAttribute("d", d); wrapsG[i].setAttribute("d", d);
+    const o = (t > 1.25 ? 1 - out : 1).toFixed(2);
+    wraps[i].setAttribute("opacity", o); wrapsG[i].setAttribute("opacity", (o * .6).toFixed(2));
+  });
+  flash.draw(seg(t, relT, relT + .3), 150, .55);
+  gather.draw(t); flow.draw(t); scatter.draw(t);
+});
+</script>
+</body></html>

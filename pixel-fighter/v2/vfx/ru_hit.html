@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>被弾の光（影環ルミナの光線が当たった所）</title>
+<!-- c＝(300,300)、0.45 秒。とがった閃光＋途切れた輪＋小さな菱形の欠片が前へ散る（+x＝光線の向き） -->
+<style>
+  html, body { margin: 0; background: transparent; }
+  body.preview { background: #0d0b1c; display: grid; place-items: center; min-height: 100vh; }
+  svg { display: block; overflow: visible; }
+</style></head>
+<body>
+<svg id="s" width="600" height="600" viewBox="0 0 600 600"></svg>
+<script src="lib.js"></script>
+<script src="rumina_fx.js"></script>
+<script>
+const svg = document.getElementById("s");
+RU.defs(svg);
+const { seg, ease } = RU;
+const b = RU.Burst(svg, 300, 300, 4);
+const m = RU.Motes(svg, 22, 8, (t, p) => {
+  const u = seg(t, p.a * .05, .4);
+  if (u <= 0 || u >= 1) return null;
+  const a = (p.b - .5) * 2.2, v = 120 + p.c * 200;
+  return { x: 300 + Math.cos(a) * v * ease.out(u), y: 300 + Math.sin(a) * v * ease.out(u), o: 1 - u, r: a * 57 + 90, s: 1 + p.d * 1.5 };
+});
+RU.run(.45, t => { b.draw(seg(t, 0, .4), 90, .6); m.draw(t); });
+</script>
+</body></html>

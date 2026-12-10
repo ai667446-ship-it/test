@@ -91,8 +91,15 @@ class VSIntro:
             dark = (1 - xs) if i == 0 else xs                  # 画面の外側ほど暗く
             v *= 1 - 0.45 * dark ** 2
             self.art[i] = Image.fromarray(v.clip(0, 255).astype(np.uint8), "RGB").convert("RGBA")
-        self.names = [text_layer(left_name, 190, (255, 255, 255), glow=left_col + (255,)),
-                      text_layer(right_name, 190, (255, 255, 255), glow=right_col + (255,))]
+        self.names = []
+        for nm, col in ((left_name, left_col), (right_name, right_col)):
+            size = 190
+            while True:                                     # 長い名前は、画面の半分に収まる大きさまで縮める
+                im = text_layer(nm, size, (255, 255, 255), glow=col + (255,))
+                if im.width <= 840 or size <= 90:
+                    break
+                size -= 10
+            self.names.append(im)
         self.vs = text_layer("VS", 300, (255, 236, 140), stroke=14, glow=(255, 160, 40, 255))
         # 境目のマスク
         self.mask = []
@@ -122,12 +129,14 @@ class VSIntro:
         return (math.sin(i * 2.7) * amp, math.cos(i * 3.9) * amp * 0.7)
 
     def frame(self, i):
-        fr = Image.new("RGBA", (W, H), (8, 6, 18, 255))
+        # 抜けるときは背景も透けて、下の試合の画面が見えてくる
+        bg_a = 1 - ease_in((i - F_OUT) / ((N - F_OUT) * 0.7), 2)
+        fr = Image.new("RGBA", (W, H), (8, 6, 18, int(255 * bg_a)))
         d = ImageDraw.Draw(fr)
         # 集中線（流れる）
         for y0, sp, ln in self.lines:
             x = (i * 60 * sp + y0 * 3) % (W + ln) - ln
-            col = (60, 60, 110, 255)
+            col = (60, 60, 110, int(255 * bg_a))
             d.line([(x, y0), (x + ln, y0 + ln * 0.08)], fill=col, width=2)
         enter = ease_out(i / F_SEAM, 4)
         leave = ease_in((i - F_OUT) / (N - F_OUT), 2)
@@ -220,7 +229,27 @@ class VSIntro:
         dx, dy = self.shake(i)
         if dx or dy:
             fr = ImageChops.offset(fr, int(dx), int(dy))
+        if i >= F_OUT:                                     # 抜けた後に残る暗い膜を消す（透明の所の色は残さない）
+            a = np.array(fr)
+            a[..., 3] = np.where(a[..., 3] < 4, 0, a[..., 3])
+            fr = Image.fromarray(a, "RGBA")
         return fr
+
+
+def portraits():
+    """影環ルミナ・紺星の 1 枚絵（設定資料の左上の立ち絵）"""
+    ref = os.path.join(HERE, "ref")
+    ru = Image.open(os.path.join(ref, "rumina_design.png")).convert("RGB")
+    ko = Image.open(os.path.join(ref, "konsei_design.png")).convert("RGB").crop((6, 6, 238, 282))
+    return ru.crop(RUMINA_CROP), ko
+
+
+RUMINA_CROP = (4, 4, 262, 266)
+
+
+def make_intro():
+    ru, ko = portraits()
+    return VSIntro(ru, "影環ルミナ", (170, 230, 60), ko, "紺星", (90, 80, 230), left_focus=(0.5, 0.42), right_focus=(0.5, 0.45))
 
 
 def main():
@@ -228,9 +257,7 @@ def main():
     sys.path.insert(0, HERE)
     import sound
     ref = os.path.join(HERE, "ref")
-    gi = Image.open(os.path.join(ref, "ginei_design.png")).convert("RGB").crop((6, 6, 284, 282))
-    ko = Image.open(os.path.join(ref, "konsei_design.png")).convert("RGB").crop((6, 6, 238, 282))
-    intro = VSIntro(gi, "銀霆", (120, 210, 255), ko, "紺星", (90, 80, 230), left_focus=(0.4, 0.45), right_focus=(0.5, 0.45))
+    intro = make_intro()
     tmp = os.path.join(HERE, "out", "_vs")
     os.makedirs(tmp, exist_ok=True)
     for i in range(N):
