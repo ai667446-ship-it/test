@@ -190,7 +190,7 @@ def main():
         fig = m.pose(**at(i / 60))
         big = fig.resize((fig.width * 3, fig.height * 3), Image.LANCZOS)
         fr = bg.copy()
-        fr.alpha_composite(big, (960 - big.width // 2, 990 - big.height))
+        fr.alpha_composite(big, (960 - big.width // 2, 990 - big.height + 72))   # 足もとを床へ
         fr.convert("RGB").save(os.path.join(tmp, f"{i:04d}.png"))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "60", "-i", os.path.join(tmp, "%04d.png"),
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", os.path.join(OUT, "konsei2_anim.mp4")], check=True)
