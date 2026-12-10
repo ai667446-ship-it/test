@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """約7頭身キャラ（脚 13・13）の共通の描画部品。服・髪・靴の違いは LOOK（設定の辞書）で切り替える。
 
-銀霆（ginei.py）・紺星（konsei.py）が使う。描き方は rig.py / hana.py と同じ：左向き・原点は足元・y は上がマイナス。
+銀霆（ginei.py）・紺星（konsei.py）・影環ルミナ（rumina.py）が使う。描き方は rig.py / hana.py と同じ：左向き・原点は足元・y は上がマイナス。
 ポーズのパラメータも同じ（lean, hip, f_/b_thigh/shin, f_/b_up/low, face）。加えて
   hair：長い髪のなびき（+ で後ろへ流れる）  cape：コート・スカートのなびき
 """
@@ -112,10 +112,12 @@ def draw(look, pose=None):
         for off in (0.35, 0.7):
             c.paint(c.line([T(19, vol * off + 1), T(8, vol * off + 1.5 + hs * 0.4), T(-2, vol * off + 2 + hs * 0.7),
                             T(L + 3, vol * off + 2 + hs)], 1) & m, "I" if off < 0.5 else "h", on=hid)
-        if look.get("tips"):                   # 紺星：毛先の 1/3 が水色
-            tip = c.poly([T(L + 10, -2), T(L + 10, vol + 6 + hs), T(L - 6, vol + 6 + hs * 1.3), T(L - 6, -2)])
+        if look.get("tips"):                   # 紺星：毛先の 1/3 が水色（ルミナ：下半分がライム）
+            t0 = look.get("tip_from", L + 10)
+            tip = c.poly([T(t0, -2), T(t0, vol + 6 + hs), T(L - 6, vol + 6 + hs * 1.3), T(L - 6, -2)])
             c.paint(tip & m, "C", on=hid)
-            c.paint(c.poly([T(L + 4, -2), T(L + 4, vol + 6 + hs), T(L - 6, vol + 6 + hs), T(L - 6, -2)]) & m, "c", on=hid)
+            t1 = L + (t0 - L) * 0.6
+            c.paint(c.poly([T(t1, -2), T(t1, vol + 6 + hs), T(L - 6, vol + 6 + hs), T(L - 6, -2)]) & m, "c", on=hid)
 
     # ---------------------------------------------------------------- 後ろから順に
     back_hair()
@@ -133,6 +135,8 @@ def draw(look, pose=None):
         sid = c.add(sk, "D", "d", shade=(2, 1))
         c.paint(c.poly([T(-6.0, 9), T(-9.5, 9 + cf), T(-9.0, -7), T(-6.0, -7)]) & sk, "L", on=sid)
         c.paint(c.line([T(-6.4, -6), T(-7.0, 8 + cf * 0.8)], 1) & sk, "l", on=sid)
+    elif look["outfit"] == "suit":             # ボディスーツ：スカートは無く、腰に細い銀のベルト
+        pass
     else:                                      # 短い紺のスカート
         sk = c.poly([T(3.5, -3.8), T(3.5, 4.0), T(-4.5, 5.6 + cf * 0.3), T(-5.0, -5.0)])
         sid = c.add(sk, "d", "d", shade=(1, 1))
@@ -149,6 +153,14 @@ def draw(look, pose=None):
         c.paint(c.line([T(12.5, -3.6), T(8.0, -2.2)], 1) & torso, "l", on=tid)
         c.paint(c.line([T(4.2, -3.6), T(4.2, 3.4)], 1), "l", on=tid)
         c.dot(*T(10.5, -3.0), "G")              # 胸の雷の飾り
+    elif look["outfit"] == "suit":
+        # 光沢の黒いボディスーツ：背中側にライムの縁の光、胸元の銀の輪、腰の銀のベルト、肩は肌
+        c.paint(c.line([T(14.5, 3.2), T(9, 3.6), T(3.0, 3.4)], 1) & torso, "Q", on=tid)
+        c.paint(c.line([T(13.5, -3.0), T(9.5, -3.8)], 1) & torso, "I", on=tid)          # 胸のつや
+        c.paint(c.poly([T(15.2, -1.0), T(15.2, 2.6), T(13.4, 2.6), T(13.4, -1.0)]) & torso, "S", on=tid)   # 出した肩
+        c.paint(c.line([T(3.6, -3.6), T(3.6, 3.6)], 1) & torso, "V", on=tid)
+        c.dot(*T(12.2, -3.6), "V")
+        c.dot(*T(3.6, -3.4), "G")
     else:
         # 前を開けた長いコートの前身頃（胸の前から脚の前まで垂れる）
         coat_f = c.poly([T(15.4, -2.8), T(15.4, -0.6), T(6, -1.8), T(-6, -2.4 + cf * 0.3), T(-20, -2.2 + cf * 0.7),
@@ -173,6 +185,9 @@ def draw(look, pose=None):
     if look["outfit"] == "coat":                # フード（首の後ろにたまる）と高い襟
         c.add(c.poly([T(17.5, 1.5), T(17.0, 5.8), T(13.0, 6.2), T(13.5, 2.0)]), "D", "d", shade=(1, 1))
         c.add(c.poly([T(17.8, -2.2), T(17.6, 1.6), T(15.0, 1.8), T(15.2, -2.6)]), "V", "v", shade=(1, 0))
+    elif look["outfit"] == "suit":              # 黒い高い襟（縁がライム）
+        c.add(c.poly([T(17.8, -2.2), T(17.8, 1.6), T(15.4, 2.2), T(15.4, -2.8)]), "D", "d", shade=(1, 0))
+        c.dot(*T(17.8, -2.0), "G")
     else:                                       # レースの高い襟と光る耳飾り
         c.add(c.poly([T(17.8, -2.4), T(17.8, 1.8), T(15.2, 2.6), T(15.2, -3.0)]), "L", "l", shade=(1, 0))
         c.dot(*T(19.2, 1.6), "G")
