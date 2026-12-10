@@ -65,8 +65,8 @@ AIR_SHOT = W(AIR_THROW, f_up=146, f_low=146, b_up=110, b_low=150, lean=6)       
 KNEEL = W(CROUCH, hip=(0, -17.5), lean=22, face="closed", f_up=110, f_low=120)
 COOL = W(STANCE, face="closed")
 # 紺星の斬り上げ（溜め → 振り上げ）
-UPCH = W(CROUCH, lean=20, hip=(0, -21), f_up=50, f_low=70)
-UPSLASH = W(PALM, lean=-10, hip=(-4, -26), f_up=240, f_low=250, b_up=100, b_low=130)
+UPCH = W(CROUCH, lean=20, hip=(0, -21), f_up=75, f_low=95)
+UPSLASH = W(PALM, lean=-10, hip=(-4, -26), f_up=235, f_low=245, b_up=100, b_low=130)
 
 
 # ------------------------------------------------------------------ タイムライン
