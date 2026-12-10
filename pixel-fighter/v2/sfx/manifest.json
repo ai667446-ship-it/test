@@ -1,0 +1,1062 @@
+{
+ "step_stone": [
+  {
+   "file": "step_stone_01.wav",
+   "use": "石の床の足音・着地",
+   "freesound_id": 197780,
+   "title": "Footstep on Stone 3",
+   "author": "sgossner",
+   "duration": 0.446,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/sgossner/sounds/197780/"
+  },
+  {
+   "file": "step_stone_02.wav",
+   "use": "石の床の足音・着地",
+   "freesound_id": 151238,
+   "title": "Hard Female Footstep (2)",
+   "author": "OwlStorm",
+   "duration": 0.488,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/OwlStorm/sounds/151238/"
+  },
+  {
+   "file": "step_stone_03.wav",
+   "use": "石の床の足音・着地",
+   "freesound_id": 251788,
+   "title": "Footstep 01.wav",
+   "author": "VKProduktion",
+   "duration": 0.92,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/VKProduktion/sounds/251788/"
+  },
+  {
+   "file": "step_stone_04.wav",
+   "use": "石の床の足音・着地",
+   "freesound_id": 32646,
+   "title": "Step 9.wav",
+   "author": "carrigsound",
+   "duration": 0.488,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/carrigsound/sounds/32646/"
+  }
+ ],
+ "land_heavy": [
+  {
+   "file": "land_heavy_01.wav",
+   "use": "重い着地・踏み切り",
+   "freesound_id": 364690,
+   "title": "Human Impact on Ground",
+   "author": "alegemaate",
+   "duration": 0.798,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/alegemaate/sounds/364690/"
+  },
+  {
+   "file": "land_heavy_02.wav",
+   "use": "重い着地・踏み切り",
+   "freesound_id": 172960,
+   "title": "Jump Landing [remix MentalSanityOff's jumping 148796]",
+   "author": "qubodup",
+   "duration": 0.455,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/172960/"
+  },
+  {
+   "file": "land_heavy_03.wav",
+   "use": "重い着地・踏み切り",
+   "freesound_id": 207824,
+   "title": "Thump.wav",
+   "author": "Macif",
+   "duration": 1.4,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Macif/sounds/207824/"
+  }
+ ],
+ "cloth": [
+  {
+   "file": "cloth_02.wav",
+   "use": "衣擦れ・コートのはためき",
+   "freesound_id": 494797,
+   "title": "Jacket/Cloth Rustle 9",
+   "author": "brandondelehoy",
+   "duration": 0.335,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/brandondelehoy/sounds/494797/"
+  },
+  {
+   "file": "cloth_03.wav",
+   "use": "衣擦れ・コートのはためき",
+   "freesound_id": 443466,
+   "title": "iron whoosh",
+   "author": "squidge316",
+   "duration": 1.09,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/squidge316/sounds/443466/"
+  },
+  {
+   "file": "cloth_04.wav",
+   "use": "衣擦れ・コートのはためき",
+   "freesound_id": 496188,
+   "title": "Whoosh (Clothing Drag)",
+   "author": "JonasTisell",
+   "duration": 0.522,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/JonasTisell/sounds/496188/"
+  },
+  {
+   "file": "cloth_01.wav",
+   "use": "衣擦れ・コートのはためき",
+   "freesound_id": 802490,
+   "title": "Whoosh - Plastic Hanger 2 (middle clip) 9",
+   "author": "Sadiquecat",
+   "duration": 0.501,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Sadiquecat/sounds/802490/"
+  }
+ ],
+ "whoosh_fast": [
+  {
+   "file": "whoosh_fast_02.wav",
+   "use": "短く鋭い風切り（攻撃の振り始め）",
+   "freesound_id": 389590,
+   "title": "Swing Woosh",
+   "author": "Jofae",
+   "duration": 0.315,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Jofae/sounds/389590/"
+  },
+  {
+   "file": "whoosh_fast_03.wav",
+   "use": "短く鋭い風切り（攻撃の振り始め）",
+   "freesound_id": 60004,
+   "title": "Fast Sword Swing Sound",
+   "author": "qubodup",
+   "duration": 0.383,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/60004/"
+  },
+  {
+   "file": "whoosh_fast_04.wav",
+   "use": "短く鋭い風切り（攻撃の振り始め）",
+   "freesound_id": 719637,
+   "title": "Fast whoosh, bamboo swoosh through air, version 2",
+   "author": "zapsplat.com",
+   "duration": 0.489,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/zapsplat.com/sounds/719637/"
+  },
+  {
+   "file": "whoosh_fast_05.wav",
+   "use": "短く鋭い風切り（攻撃の振り始め）",
+   "freesound_id": 264591,
+   "title": "swoosh.wav",
+   "author": "vacuumfan7072",
+   "duration": 0.281,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/vacuumfan7072/sounds/264591/"
+  },
+  {
+   "file": "whoosh_fast_01.wav",
+   "use": "短く鋭い風切り（攻撃の振り始め）",
+   "freesound_id": 824189,
+   "title": "Pop in sfx",
+   "author": "Sadiquecat",
+   "duration": 0.556,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Sadiquecat/sounds/824189/"
+  }
+ ],
+ "whoosh_heavy": [
+  {
+   "file": "whoosh_heavy_01.wav",
+   "use": "重い風切り（蹴り・大振り）",
+   "freesound_id": 367182,
+   "title": "swing.mp3",
+   "author": "GaussTheWizard",
+   "duration": 0.697,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/GaussTheWizard/sounds/367182/"
+  },
+  {
+   "file": "whoosh_heavy_02.wav",
+   "use": "重い風切り（蹴り・大振り）",
+   "freesound_id": 475135,
+   "title": "FX - Swoosh - Low Pitch",
+   "author": "bolkmar",
+   "duration": 1.115,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/bolkmar/sounds/475135/"
+  }
+ ],
+ "dash_wind": [
+  {
+   "file": "dash_wind_01.wav",
+   "use": "ダッシュの風圧",
+   "freesound_id": 60013,
+   "title": "Whoosh",
+   "author": "qubodup",
+   "duration": 0.426,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/60013/"
+  },
+  {
+   "file": "dash_wind_02.wav",
+   "use": "ダッシュの風圧",
+   "freesound_id": 683101,
+   "title": "quick woosh",
+   "author": "florianreichelt",
+   "duration": 2.053,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/florianreichelt/sounds/683101/"
+  },
+  {
+   "file": "dash_wind_03.wav",
+   "use": "ダッシュの風圧",
+   "freesound_id": 181889,
+   "title": "Whosh - Reversed/Reverbed breath",
+   "author": "PrdiChlp",
+   "duration": 2.367,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/PrdiChlp/sounds/181889/"
+  }
+ ],
+ "glass_ding": [
+  {
+   "file": "glass_ding_01.wav",
+   "use": "結晶・ガラスの澄んだ響き（紺星）",
+   "freesound_id": 127149,
+   "title": "ding.wav",
+   "author": "Daphne_in_Wonderland",
+   "duration": 1.417,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Daphne_in_Wonderland/sounds/127149/"
+  },
+  {
+   "file": "glass_ding_02.wav",
+   "use": "結晶・ガラスの澄んだ響き（紺星）",
+   "freesound_id": 515643,
+   "title": "ding2.wav",
+   "author": "MashedTatoes2",
+   "duration": 0.354,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/MashedTatoes2/sounds/515643/"
+  },
+  {
+   "file": "glass_ding_04.wav",
+   "use": "結晶・ガラスの澄んだ響き（紺星）",
+   "freesound_id": 66876,
+   "title": "glass_ding.mp3",
+   "author": "hihirex",
+   "duration": 0.328,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/hihirex/sounds/66876/"
+  },
+  {
+   "file": "glass_ding_03.wav",
+   "use": "結晶・ガラスの澄んだ響き（紺星）",
+   "freesound_id": 627794,
+   "title": "pling sound effect ui interface ding ting sound.wav",
+   "author": "Leonardmedia.nl",
+   "duration": 1.992,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Leonardmedia.nl/sounds/627794/"
+  }
+ ],
+ "glass_shatter": [
+  {
+   "file": "glass_shatter_01.wav",
+   "use": "結晶が砕ける（紺星）",
+   "freesound_id": 221528,
+   "title": "Glass Break",
+   "author": "unfa",
+   "duration": 1.905,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/unfa/sounds/221528/"
+  },
+  {
+   "file": "glass_shatter_02.wav",
+   "use": "結晶が砕ける（紺星）",
+   "freesound_id": 244238,
+   "title": "Glass Smash.wav",
+   "author": "chewiesmissus",
+   "duration": 1.609,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/chewiesmissus/sounds/244238/"
+  },
+  {
+   "file": "glass_shatter_03.wav",
+   "use": "結晶が砕ける（紺星）",
+   "freesound_id": 141563,
+   "title": "Glass Break",
+   "author": "avrahamy",
+   "duration": 1.866,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/avrahamy/sounds/141563/"
+  },
+  {
+   "file": "glass_shatter_04.wav",
+   "use": "結晶が砕ける（紺星）",
+   "freesound_id": 212698,
+   "title": "Breaking a glass bottle",
+   "author": "dasebr",
+   "duration": 2.304,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/dasebr/sounds/212698/"
+  }
+ ],
+ "ice_crack": [
+  {
+   "file": "ice_crack_01.wav",
+   "use": "結晶の棘が突き出す・割れる（紺星）",
+   "freesound_id": 418194,
+   "title": "Hard Glass Impact",
+   "author": "deleted_user_3656686",
+   "duration": 0.652,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/deleted_user_3656686/sounds/418194/"
+  },
+  {
+   "file": "ice_crack_02.wav",
+   "use": "結晶の棘が突き出す・割れる（紺星）",
+   "freesound_id": 422633,
+   "title": "Break something (ice/glass/...)",
+   "author": "Aurelon",
+   "duration": 1.138,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Aurelon/sounds/422633/"
+  },
+  {
+   "file": "ice_crack_03.wav",
+   "use": "結晶の棘が突き出す・割れる（紺星）",
+   "freesound_id": 262635,
+   "title": "Ice Crack 1",
+   "author": "j_p_higgins",
+   "duration": 1.098,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/j_p_higgins/sounds/262635/"
+  }
+ ],
+ "metal_ring": [
+  {
+   "file": "metal_ring_01.wav",
+   "use": "硬質な金属の響き（障壁・星）",
+   "freesound_id": 320521,
+   "title": "Unsheathed blade",
+   "author": "deleted_user_2906614",
+   "duration": 3.0,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/deleted_user_2906614/sounds/320521/"
+  },
+  {
+   "file": "metal_ring_04.wav",
+   "use": "硬質な金属の響き（障壁・星）",
+   "freesound_id": 406562,
+   "title": "hit - metallic 01.wav",
+   "author": "Anthousai",
+   "duration": 0.677,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Anthousai/sounds/406562/"
+  },
+  {
+   "file": "metal_ring_02.wav",
+   "use": "硬質な金属の響き（障壁・星）",
+   "freesound_id": 405665,
+   "title": "metal bowl - hit - with wooden spoon 01.wav",
+   "author": "Anthousai",
+   "duration": 1.035,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Anthousai/sounds/405665/"
+  },
+  {
+   "file": "metal_ring_03.wav",
+   "use": "硬質な金属の響き（障壁・星）",
+   "freesound_id": 471095,
+   "title": "Sword clash 1.wav",
+   "author": "spycrah",
+   "duration": 2.801,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/spycrah/sounds/471095/"
+  }
+ ],
+ "chime": [
+  {
+   "file": "chime_01.wav",
+   "use": "星のきらめき（紺星の魔力）",
+   "freesound_id": 169855,
+   "title": "Wind Chime (G-003) +.wav",
+   "author": "GnoteSoundz",
+   "duration": 3.373,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/GnoteSoundz/sounds/169855/"
+  },
+  {
+   "file": "chime_02.wav",
+   "use": "星のきらめき（紺星の魔力）",
+   "freesound_id": 639429,
+   "title": "Crystal Twinkle",
+   "author": "LaurenPonder",
+   "duration": 3.982,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/LaurenPonder/sounds/639429/"
+  },
+  {
+   "file": "chime_03.wav",
+   "use": "星のきらめき（紺星の魔力）",
+   "freesound_id": 817466,
+   "title": "Cliche Magic Spell Sound",
+   "author": "qubodup",
+   "duration": 2.158,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/817466/"
+  }
+ ],
+ "bowl": [
+  {
+   "file": "bowl_01.wav",
+   "use": "深い共鳴（紺星の魔法陣）",
+   "freesound_id": 271370,
+   "title": "singing bowl strike sound",
+   "author": "inoshirodesign",
+   "duration": 6.269,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/inoshirodesign/sounds/271370/"
+  },
+  {
+   "file": "bowl_02.wav",
+   "use": "深い共鳴（紺星の魔法陣）",
+   "freesound_id": 400809,
+   "title": "Stereo Harmony Bells",
+   "author": "newagesoup",
+   "duration": 8.385,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/newagesoup/sounds/400809/"
+  }
+ ],
+ "bubbles": [
+  {
+   "file": "bubbles_01.wav",
+   "use": "泡立ち（ルミナの毒）",
+   "freesound_id": 539823,
+   "title": "Bubbles 001.wav",
+   "author": "ristooooo1",
+   "duration": 4.8,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/ristooooo1/sounds/539823/"
+  },
+  {
+   "file": "bubbles_03.wav",
+   "use": "泡立ち（ルミナの毒）",
+   "freesound_id": 145797,
+   "title": "chemistry.wav",
+   "author": "211redman112",
+   "duration": 4.238,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/211redman112/sounds/145797/"
+  },
+  {
+   "file": "bubbles_02.wav",
+   "use": "泡立ち（ルミナの毒）",
+   "freesound_id": 683102,
+   "title": "water drop",
+   "author": "florianreichelt",
+   "duration": 1.669,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/florianreichelt/sounds/683102/"
+  }
+ ],
+ "acid_sizzle": [
+  {
+   "file": "acid_sizzle_02.wav",
+   "use": "じゅっと焼ける・気化（ルミナの着弾）",
+   "freesound_id": 202094,
+   "title": "Acid Bubbling.wav",
+   "author": "spookymodem",
+   "duration": 2.187,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/spookymodem/sounds/202094/"
+  },
+  {
+   "file": "acid_sizzle_01.wav",
+   "use": "じゅっと焼ける・気化（ルミナの着弾）",
+   "freesound_id": 683100,
+   "title": "mutliple bubbles bursting",
+   "author": "florianreichelt",
+   "duration": 1.165,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/florianreichelt/sounds/683100/"
+  }
+ ],
+ "gas_hiss": [
+  {
+   "file": "gas_hiss_01.wav",
+   "use": "ガスの噴出・気化（ルミナの霧）",
+   "freesound_id": 234782,
+   "title": "Steam/hiss",
+   "author": "wubitog",
+   "duration": 1.474,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/wubitog/sounds/234782/"
+  },
+  {
+   "file": "gas_hiss_02.wav",
+   "use": "ガスの噴出・気化（ルミナの霧）",
+   "freesound_id": 668375,
+   "title": "Blow Torch",
+   "author": "adh.dreaming",
+   "duration": 3.423,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/adh.dreaming/sounds/668375/"
+  },
+  {
+   "file": "gas_hiss_03.wav",
+   "use": "ガスの噴出・気化（ルミナの霧）",
+   "freesound_id": 267709,
+   "title": "Aerosol Spray",
+   "author": "WeeJee_vdH",
+   "duration": 2.7,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/WeeJee_vdH/sounds/267709/"
+  }
+ ],
+ "slime": [
+  {
+   "file": "slime_01.wav",
+   "use": "粘る液体・圧縮（ルミナの充填）",
+   "freesound_id": 445109,
+   "title": "Mud Splat",
+   "author": "Breviceps",
+   "duration": 0.363,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Breviceps/sounds/445109/"
+  },
+  {
+   "file": "slime_02.wav",
+   "use": "粘る液体・圧縮（ルミナの充填）",
+   "freesound_id": 447929,
+   "title": "Step on a slug (Splat!) 1",
+   "author": "Breviceps",
+   "duration": 1.35,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Breviceps/sounds/447929/"
+  },
+  {
+   "file": "slime_03.wav",
+   "use": "粘る液体・圧縮（ルミナの充填）",
+   "freesound_id": 447930,
+   "title": "Step on a slug (Splat!) 2",
+   "author": "Breviceps",
+   "duration": 0.907,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Breviceps/sounds/447930/"
+  }
+ ],
+ "debris": [
+  {
+   "file": "debris_01.wav",
+   "use": "細かい破片・瓦礫",
+   "freesound_id": 536803,
+   "title": "Stone.ogg",
+   "author": "egomassive",
+   "duration": 1.99,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/egomassive/sounds/536803/"
+  },
+  {
+   "file": "debris_02.wav",
+   "use": "細かい破片・瓦礫",
+   "freesound_id": 105287,
+   "title": "Stein Aufschlag mit langem Decay 10.wav",
+   "author": "mbezzola",
+   "duration": 1.245,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/mbezzola/sounds/105287/"
+  },
+  {
+   "file": "debris_03.wav",
+   "use": "細かい破片・瓦礫",
+   "freesound_id": 703248,
+   "title": "Fall debris (crash)",
+   "author": "xkeril",
+   "duration": 3.926,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/xkeril/sounds/703248/"
+  }
+ ],
+ "charge": [
+  {
+   "file": "charge_01.wav",
+   "use": "エネルギーの充填",
+   "freesound_id": 172631,
+   "title": "Power Up Charge [Remix of LegoLunatic's Charged laser 151243]",
+   "author": "qubodup",
+   "duration": 1.0,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/172631/"
+  },
+  {
+   "file": "charge_02.wav",
+   "use": "エネルギーの充填",
+   "freesound_id": 203454,
+   "title": "metal sound, fighting game",
+   "author": "evilus",
+   "duration": 0.755,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/evilus/sounds/203454/"
+  },
+  {
+   "file": "charge_04.wav",
+   "use": "エネルギーの充填",
+   "freesound_id": 676451,
+   "title": "Anime Charge Sound.wav",
+   "author": "TheLittleCrow",
+   "duration": 3.087,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/TheLittleCrow/sounds/676451/"
+  },
+  {
+   "file": "charge_03.wav",
+   "use": "エネルギーの充填",
+   "freesound_id": 592573,
+   "title": "Laser Charge Up (Stronger)",
+   "author": "magnuswaker",
+   "duration": 1.1,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/592573/"
+  }
+ ],
+ "laser_shot": [
+  {
+   "file": "laser_shot_01.wav",
+   "use": "レーザーの発射",
+   "freesound_id": 193427,
+   "title": "Projectile Shoot",
+   "author": "unfa",
+   "duration": 0.601,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/unfa/sounds/193427/"
+  },
+  {
+   "file": "laser_shot_02.wav",
+   "use": "レーザーの発射",
+   "freesound_id": 512469,
+   "title": "Laser shot.wav",
+   "author": "michael_grinnell",
+   "duration": 1.017,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/michael_grinnell/sounds/512469/"
+  },
+  {
+   "file": "laser_shot_04.wav",
+   "use": "レーザーの発射",
+   "freesound_id": 156895,
+   "title": "a shot",
+   "author": "Halgrimm",
+   "duration": 0.7,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Halgrimm/sounds/156895/"
+  },
+  {
+   "file": "laser_shot_05.wav",
+   "use": "レーザーの発射",
+   "freesound_id": 221560,
+   "title": "laser shot",
+   "author": "AlaskaRobotics",
+   "duration": 0.286,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/AlaskaRobotics/sounds/221560/"
+  },
+  {
+   "file": "laser_shot_03.wav",
+   "use": "レーザーの発射",
+   "freesound_id": 435417,
+   "title": "shoot02.wav",
+   "author": "V-ktor",
+   "duration": 0.69,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/V-ktor/sounds/435417/"
+  }
+ ],
+ "beam_loop": [
+  {
+   "file": "beam_loop_01.wav",
+   "use": "持続するエネルギー音（光線）",
+   "freesound_id": 369516,
+   "title": "Energy Blast",
+   "author": "Kinoton",
+   "duration": 6.283,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Kinoton/sounds/369516/"
+  },
+  {
+   "file": "beam_loop_02.wav",
+   "use": "持続するエネルギー音（光線）",
+   "freesound_id": 610361,
+   "title": "Charge up",
+   "author": "BrickDeveloper171",
+   "duration": 6.348,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/BrickDeveloper171/sounds/610361/"
+  },
+  {
+   "file": "beam_loop_03.wav",
+   "use": "持続するエネルギー音（光線）",
+   "freesound_id": 362134,
+   "title": "Sci Fi Light Beam",
+   "author": "Jofae",
+   "duration": 1.965,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Jofae/sounds/362134/"
+  }
+ ],
+ "magic_spell": [
+  {
+   "file": "magic_spell_01.wav",
+   "use": "魔法の発動・解放",
+   "freesound_id": 241809,
+   "title": "Magic SFX for Games ",
+   "author": "suntemple",
+   "duration": 2.667,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/suntemple/sounds/241809/"
+  },
+  {
+   "file": "magic_spell_02.wav",
+   "use": "魔法の発動・解放",
+   "freesound_id": 442774,
+   "title": "Magic Spell",
+   "author": "qubodup",
+   "duration": 1.622,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/442774/"
+  },
+  {
+   "file": "magic_spell_04.wav",
+   "use": "魔法の発動・解放",
+   "freesound_id": 171255,
+   "title": "Sliding Trailer Woosh",
+   "author": "qubodup",
+   "duration": 1.627,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/171255/"
+  },
+  {
+   "file": "magic_spell_03.wav",
+   "use": "魔法の発動・解放",
+   "freesound_id": 442677,
+   "title": "Tree Burns Down",
+   "author": "qubodup",
+   "duration": 2.61,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/442677/"
+  }
+ ],
+ "drone_low": [
+  {
+   "file": "drone_low_01.wav",
+   "use": "不気味な低周波の共鳴（ルミナの魔法陣）",
+   "freesound_id": 321812,
+   "title": "Cinematic Deep Bass Rumble",
+   "author": "mmasonghi",
+   "duration": 28.235,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/mmasonghi/sounds/321812/"
+  },
+  {
+   "file": "drone_low_02.wav",
+   "use": "不気味な低周波の共鳴（ルミナの魔法陣）",
+   "freesound_id": 195137,
+   "title": "Cavernous Drone",
+   "author": "glueIsobar",
+   "duration": 12.166,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/glueIsobar/sounds/195137/"
+  }
+ ],
+ "riser": [
+  {
+   "file": "riser_01.wav",
+   "use": "エネルギーの急激な増幅",
+   "freesound_id": 648534,
+   "title": "Transition Hit SFX -001.wav",
+   "author": "AudioPapkin",
+   "duration": 4.288,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/AudioPapkin/sounds/648534/"
+  },
+  {
+   "file": "riser_02.wav",
+   "use": "エネルギーの急激な増幅",
+   "freesound_id": 683667,
+   "title": "dark riser buildup",
+   "author": "CogFireStudios",
+   "duration": 4.012,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/CogFireStudios/sounds/683667/"
+  },
+  {
+   "file": "riser_03.wav",
+   "use": "エネルギーの急激な増幅",
+   "freesound_id": 774635,
+   "title": "Reverse Cymbal Shiny",
+   "author": "loganzsound",
+   "duration": 2.902,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/loganzsound/sounds/774635/"
+  }
+ ],
+ "punch": [
+  {
+   "file": "punch_01.wav",
+   "use": "体への打撃",
+   "freesound_id": 94778,
+   "title": "Punch_1-2.wav",
+   "author": "taylorsyoung@gmail.com",
+   "duration": 0.634,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/taylorsyoung@gmail.com/sounds/94778/"
+  },
+  {
+   "file": "punch_03.wav",
+   "use": "体への打撃",
+   "freesound_id": 269232,
+   "title": "Punch (2)",
+   "author": "johnfolker",
+   "duration": 0.513,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/johnfolker/sounds/269232/"
+  },
+  {
+   "file": "punch_05.wav",
+   "use": "体への打撃",
+   "freesound_id": 244513,
+   "title": "Realistic Punch",
+   "author": "JewTwinz",
+   "duration": 0.401,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/JewTwinz/sounds/244513/"
+  },
+  {
+   "file": "punch_02.wav",
+   "use": "体への打撃",
+   "freesound_id": 321810,
+   "title": "Blocking Arm With Hand",
+   "author": "mmasonghi",
+   "duration": 0.431,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/mmasonghi/sounds/321810/"
+  },
+  {
+   "file": "punch_04.wav",
+   "use": "体への打撃",
+   "freesound_id": 276600,
+   "title": "body_hit.wav",
+   "author": "insanity54",
+   "duration": 0.841,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/insanity54/sounds/276600/"
+  }
+ ],
+ "hit_heavy": [
+  {
+   "file": "hit_heavy_01.wav",
+   "use": "重い打撃・吹き飛ばし",
+   "freesound_id": 504626,
+   "title": "BODY FALL - V HVY - DIRT",
+   "author": "leonelmail",
+   "duration": 1.634,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/leonelmail/sounds/504626/"
+  },
+  {
+   "file": "hit_heavy_03.wav",
+   "use": "重い打撃・吹き飛ばし",
+   "freesound_id": 418194,
+   "title": "Hard Glass Impact",
+   "author": "deleted_user_3656686",
+   "duration": 0.652,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/deleted_user_3656686/sounds/418194/"
+  },
+  {
+   "file": "hit_heavy_04.wav",
+   "use": "重い打撃・吹き飛ばし",
+   "freesound_id": 332056,
+   "title": "Fast Collision",
+   "author": "qubodup",
+   "duration": 0.309,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/qubodup/sounds/332056/"
+  },
+  {
+   "file": "hit_heavy_02.wav",
+   "use": "重い打撃・吹き飛ばし",
+   "freesound_id": 348243,
+   "title": "PUNCH-BOXING-02.wav",
+   "author": "newagesoup",
+   "duration": 1.28,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/newagesoup/sounds/348243/"
+  }
+ ],
+ "boom": [
+  {
+   "file": "boom_01.wav",
+   "use": "衝撃波・重低音の破裂",
+   "freesound_id": 209772,
+   "title": "Metal Boom",
+   "author": "Johnnyfarmer",
+   "duration": 2.057,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Johnnyfarmer/sounds/209772/"
+  },
+  {
+   "file": "boom_02.wav",
+   "use": "衝撃波・重低音の破裂",
+   "freesound_id": 201571,
+   "title": "JM_FX_Boom 01a.wav",
+   "author": "Julien_Matthey",
+   "duration": 4.792,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Julien_Matthey/sounds/201571/"
+  },
+  {
+   "file": "boom_03.wav",
+   "use": "衝撃波・重低音の破裂",
+   "freesound_id": 372086,
+   "title": "Distant Explosion",
+   "author": "Mr_KeybOred",
+   "duration": 4.382,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/Mr_KeybOred/sounds/372086/"
+  },
+  {
+   "file": "boom_04.wav",
+   "use": "衝撃波・重低音の破裂",
+   "freesound_id": 348243,
+   "title": "PUNCH-BOXING-02.wav",
+   "author": "newagesoup",
+   "duration": 1.28,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/newagesoup/sounds/348243/"
+  }
+ ],
+ "explosion": [
+  {
+   "file": "explosion_01.wav",
+   "use": "爆発",
+   "freesound_id": 47252,
+   "title": "bad explosion",
+   "author": "deleted_user_364925",
+   "duration": 1.49,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/deleted_user_364925/sounds/47252/"
+  },
+  {
+   "file": "explosion_02.wav",
+   "use": "爆発",
+   "freesound_id": 235968,
+   "title": "Explosion_01.wav",
+   "author": "tommccann",
+   "duration": 7.802,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/tommccann/sounds/235968/"
+  },
+  {
+   "file": "explosion_03.wav",
+   "use": "爆発",
+   "freesound_id": 255111,
+   "title": "Cinematic_Boom_Rhapsodize.wav",
+   "author": "rhapsodize",
+   "duration": 7.735,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/rhapsodize/sounds/255111/"
+  },
+  {
+   "file": "explosion_04.wav",
+   "use": "爆発",
+   "freesound_id": 204310,
+   "title": "Angry Boat - Epic Movie Horn",
+   "author": "anderz000",
+   "duration": 7.224,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/anderz000/sounds/204310/"
+  }
+ ],
+ "bodyfall": [
+  {
+   "file": "bodyfall_01.wav",
+   "use": "倒れ込み",
+   "freesound_id": 417994,
+   "title": "Body fall.wav",
+   "author": "DylanTheFish",
+   "duration": 1.784,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/DylanTheFish/sounds/417994/"
+  },
+  {
+   "file": "bodyfall_02.wav",
+   "use": "倒れ込み",
+   "freesound_id": 504626,
+   "title": "BODY FALL - V HVY - DIRT",
+   "author": "leonelmail",
+   "duration": 1.634,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/leonelmail/sounds/504626/"
+  },
+  {
+   "file": "bodyfall_03.wav",
+   "use": "倒れ込み",
+   "freesound_id": 82027,
+   "title": "Body Fall Over.wav",
+   "author": "raubana",
+   "duration": 0.351,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/raubana/sounds/82027/"
+  }
+ ],
+ "block": [
+  {
+   "file": "block_01.wav",
+   "use": "ガード（硬い衝突）",
+   "freesound_id": 370203,
+   "title": "shield guard",
+   "author": "nekoninja",
+   "duration": 0.824,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/nekoninja/sounds/370203/"
+  },
+  {
+   "file": "block_02.wav",
+   "use": "ガード（硬い衝突）",
+   "freesound_id": 138489,
+   "title": "Shield Hit 2",
+   "author": "JustInvoke",
+   "duration": 0.106,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/JustInvoke/sounds/138489/"
+  },
+  {
+   "file": "block_03.wav",
+   "use": "ガード（硬い衝突）",
+   "freesound_id": 641896,
+   "title": "Block - [Rpg] 1",
+   "author": "colorsCrimsonTears",
+   "duration": 1.001,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/colorsCrimsonTears/sounds/641896/"
+  }
+ ],
+ "night_wind": [
+  {
+   "file": "night_wind_01.wav",
+   "use": "夜風（環境音）",
+   "freesound_id": 117136,
+   "title": "Wind__Artic__Cold.wav",
+   "author": "cobratronik",
+   "duration": 59.0,
+   "license": "CC0 1.0",
+   "url": "https://freesound.org/people/cobratronik/sounds/117136/"
+  }
+ ]
+}

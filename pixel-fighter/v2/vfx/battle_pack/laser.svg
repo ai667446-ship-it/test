@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+<defs>
+ <linearGradient id="beam" x1="0" x2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#5bdcff"/><stop offset=".5" stop-color="#fff"/><stop offset=".88" stop-color="#3cbcff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <filter id="laserGlow" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="24" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+#beamGroup{transform-origin:180px 540px;animation:fire .62s ease-out both}
+@keyframes fire{0%{opacity:0;transform:scaleX(.02)}12%{opacity:1}65%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1.04)}}
+</style>
+<g id="beamGroup" filter="url(#laserGlow)">
+ <path d="M120 540 L1800 480 L1800 600Z" fill="#18a9ff" opacity=".24"/>
+ <path d="M120 540 L1800 515 L1800 565Z" fill="#48d8ff" opacity=".65"/>
+ <path d="M120 540 L1800 535 L1800 545Z" fill="url(#beam)"/>
+ <path d="M120 540 L1800 540" stroke="#fff" stroke-width="5" opacity=".95"/>
+ <path d="M1730 480l90 60-90 60" fill="none" stroke="#c9f8ff" stroke-width="8"/>
+</g></svg>

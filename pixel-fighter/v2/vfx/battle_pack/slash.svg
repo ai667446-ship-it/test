@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+<defs>
+ <linearGradient id="blade" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#061b55" stop-opacity="0"/><stop offset=".32" stop-color="#19a8ff"/><stop offset=".68" stop-color="#e9fbff"/><stop offset="1" stop-color="#6bdeff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="core" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#16a5ff" stop-opacity="0"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#7deaff" stop-opacity="0"/></linearGradient>
+ <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+#slash{transform-origin:50% 50%;animation:slashIn .34s cubic-bezier(.12,.8,.2,1) both}
+@keyframes slashIn{0%{opacity:0;transform:translate(-90px,70px) scale(.35) rotate(-8deg)}35%{opacity:1}100%{opacity:0;transform:translate(90px,-70px) scale(1.12) rotate(3deg)}}
+</style>
+<g id="slash" filter="url(#glow)">
+ <path d="M210 850 Q770 260 1690 160 Q1120 540 210 850Z" fill="url(#blade)" opacity=".78"/>
+ <path d="M260 820 Q860 300 1640 190" fill="none" stroke="#6bdcff" stroke-width="34" stroke-linecap="round" opacity=".7"/>
+ <path d="M320 790 Q900 330 1570 220" fill="none" stroke="url(#core)" stroke-width="12" stroke-linecap="round"/>
+ <path d="M450 870 Q940 480 1490 330" fill="none" stroke="#d8faff" stroke-width="4" opacity=".8"/>
+ <g fill="#dffaff"><path d="M1260 245l110-90-55 125z"/><path d="M1450 225l135-70-92 104z"/><circle cx="690" cy="560" r="9"/><circle cx="930" cy="410" r="6"/></g>
+</g></svg>

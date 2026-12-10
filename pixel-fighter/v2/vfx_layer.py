@@ -225,3 +225,86 @@ class Clips:
                 im2, dx, dy = im2.crop(cl), max(0, dx), max(0, dy)
             frame.alpha_composite(im2, (dx, dy))
         self.items = [it for it in self.items if not it["done"]]
+
+
+# ------------------------------------------------------------------ Battle VFX Pack Vol.1（全キャラ共通のエフェクトライブラリ）
+# 素材：vfx/battle_pack/*.svg（原本のまま）。組み合わせ：vfx/battle_presets.js。層の制御：vfx/battlefx.js。
+# 組み合わせ×パレット×時間の倍率ごとに vfx/bfx.html で透過 PNG の連番にし、絵のある所だけ切り出して持つ。
+# 画像の 1px ＝ カメラ等倍の画面 1px ＝ 舞台の 1/6 ドット。
+import json as _json
+import re as _re
+
+
+def bfx_presets():
+    with open(os.path.join(VFX, "battle_presets.js"), encoding="utf-8") as f:
+        s = f.read()
+    s = s[s.index("{"):s.rindex("}") + 1]
+    return _json.loads(s)
+
+
+class BattleFX:
+    """add(組み合わせ, パレット, 開始（動きの時計のフレーム）, 中心（舞台座標・関数可）, 大きさ=1, flip=False, time=1)
+      flip：左向きの攻撃（+x が攻撃の向き）。time：組み合わせ全体の時間の倍率（溜めの長さに合わせるなど）"""
+
+    STAGE_PX = 6.0          # カメラ等倍のとき、舞台 1 ドットが画面の何 px か
+
+    def __init__(self):
+        self.P = bfx_presets()
+        self.seqs = {}
+        self.items = []
+
+    def _seq(self, name, pal, time):
+        key = (name, pal, round(time, 3))
+        if key in self.seqs:
+            return self.seqs[key]
+        P = self.P[name]
+        secs = P["secs"] * time
+        tag = _re.sub(r"[^a-z0-9_]", "_", f"{name}_{pal}_{time:.3f}")
+        seq = os.path.join(VFX, "out", "bfx_seq", tag)
+        n = round(secs * 60)
+        if not os.path.isdir(seq) or len(os.listdir(seq)) < n:
+            subprocess.run(["node", "render.js", f"bfx.html?p={name}&pal={pal}&t={time}", seq, str(secs), "60",
+                            str(P["w"]), str(P["h"])], cwd=VFX, check=True, stdout=subprocess.DEVNULL)
+        frames = []
+        for i in range(n):
+            im = Image.open(os.path.join(seq, f"{i:04d}.png")).convert("RGBA")
+            bb = im.getchannel("A").point(lambda a: 255 if a > 2 else 0).getbbox()
+            frames.append((im.crop(bb), bb[0], bb[1]) if bb else None)
+        self.seqs[key] = (frames, P["c"])
+        return self.seqs[key]
+
+    def add(self, name, pal, start, at, scale=1.0, flip=False, time=1.0):
+        self._seq(name, pal, time)
+        it = dict(key=(name, pal, round(time, 3)), start=start, at=at, scale=scale, flip=flip)
+        self.items.append(it)
+        return it
+
+    def draw(self, frame, f_src, to_screen, px_per_stage):
+        keep = []
+        for it in self.items:
+            frames, (cx, cy) = self.seqs[it["key"]]
+            i = f_src - it["start"]
+            if i >= len(frames):
+                continue
+            keep.append(it)
+            if i < 0 or frames[i] is None:
+                continue
+            im, ox, oy = frames[i]
+            s = it["scale"] * px_per_stage / self.STAGE_PX
+            w, h = max(1, int(round(im.width * s))), max(1, int(round(im.height * s)))
+            im2 = im.resize((w, h), Image.BILINEAR)
+            dx_img = (ox - cx) * s
+            if it["flip"]:
+                im2 = im2.transpose(Image.FLIP_LEFT_RIGHT)
+                dx_img = -(ox - cx) * s - w
+            at = it["at"](f_src) if callable(it["at"]) else it["at"]
+            sx, sy = to_screen(at)
+            dx, dy = int(round(sx + dx_img)), int(round(sy + (oy - cy) * s))
+            x0, y0 = max(0, -dx), max(0, -dy)
+            x1, y1 = min(w, frame.width - dx), min(h, frame.height - dy)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            if (x0, y0, x1, y1) != (0, 0, w, h):
+                im2 = im2.crop((x0, y0, x1, y1))
+            frame.alpha_composite(im2, (dx + x0, dy + y0))
+        self.items = keep

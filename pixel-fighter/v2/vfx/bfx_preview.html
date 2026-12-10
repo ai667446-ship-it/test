@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battle VFX プレビュー</title>
+<!-- Battle VFX Pack Vol.1 の動作確認：素材 8 枚（原本の形のまま）を色・大きさ・速さを変えて繰り返し再生。下は攻撃ごとの組み合わせ。
+     ?sheet=1 で「時刻ごとの静止画の一覧」（自動の確認・コンタクトシート用）になる -->
+<style>
+:root{--bg:#0d0b1c;--panel:#17142b;--line:#2c2748;--ink:#e9e6ff;--dim:#9a93c4;--acc:#c4f43c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:20px 16px 8px;max-width:1240px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:16px;margin:28px 0 8px}
+p.note{color:var(--dim);margin:0}
+main{max-width:1240px;margin:0 auto;padding:0 16px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;position:sticky;top:0;z-index:5}
+.bar label{display:flex;gap:6px;align-items:center;color:var(--dim)}
+.pals{display:flex;gap:4px;flex-wrap:wrap}
+.pals button{border:1px solid var(--line);background:#0f0d20;color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.pals button[aria-pressed=true]{border-color:var(--acc)}
+.sw{display:inline-flex}.sw i{width:10px;height:12px;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.view{position:relative;aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 85%,#221d3d,#0b0918 70%);overflow:hidden;cursor:pointer}
+.view .root{position:absolute;left:0;top:0;transform-origin:0 0}
+.view .floor{position:absolute;left:0;right:0;bottom:16%;height:1px;background:#3a335f}
+.cap{padding:8px 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cap b{font-weight:600}.cap span{color:var(--dim);font-size:12px;text-align:right}
+button.replay{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:2px 8px;cursor:pointer}
+body.sheet header,body.sheet .bar,body.sheet main{display:none}
+#sheet{display:none}
+body.sheet #sheet{display:block;padding:8px;background:#0d0b1c}
+#sheet .row{display:flex;gap:4px;margin-bottom:4px;align-items:center}
+#sheet .lab{width:150px;font-size:13px;color:#cfc9f5}
+#sheet .f{position:relative;width:192px;height:108px;background:#0b0918;overflow:hidden;border:1px solid #221d3d}
+#sheet .f .root{position:absolute;left:0;top:0;transform-origin:0 0}
+#sheet .t{position:absolute;right:3px;bottom:1px;font-size:10px;color:#776fa8}
+</style></head>
+<body>
+<header>
+  <h1>Battle VFX Pack Vol.1 — 共通エフェクトライブラリ</h1>
+  <p class="note">原本の SVG（形・パス・アニメーション）はそのまま。色はパレット、位置・大きさ・回転・発光・透明度は CSS 変数で操作。クリックで再生し直し。</p>
+</header>
+<main>
+  <div class="bar">
+    <div class="pals" id="pals" role="group" aria-label="パレット"></div>
+    <label>大きさ <input type="range" id="scale" min="0.5" max="1.6" step="0.05" value="1"></label>
+    <label>速さ <input type="range" id="speed" min="0.25" max="1.5" step="0.05" value="1"></label>
+    <label>発光 <input type="range" id="glow" min="0" max="24" step="1" value="0"></label>
+    <label>回転 <input type="range" id="rot" min="-180" max="180" step="5" value="0"></label>
+  </div>
+  <h2>素材（8 枚・1920×1080 の素材を 1/5 で表示）</h2>
+  <div class="grid" id="mats"></div>
+  <h2>攻撃ごとの組み合わせ（fight4 で使用。色は紺星／ルミナを交互に）</h2>
+  <div class="grid" id="presets"></div>
+</main>
+<div id="sheet"></div>
+<script src="battle_pack/pack.js"></script>
+<script src="battle_presets.js"></script>
+<script src="battlefx.js"></script>
+<script>
+const MATS = ["slash", "laser", "shockwave", "particles", "afterimage", "explosion", "magic-circle", "ground-burst"];
+const NAMES = { slash: "斬撃", laser: "レーザー", shockwave: "衝撃波", particles: "粒子", afterimage: "残像",
+  explosion: "爆発", "magic-circle": "魔法陣", "ground-burst": "地面の噴出" };
+const LABEL = { orig: "原本", konsei: "紺星", lime: "ルミナ", toxic: "毒", white: "無属性", ember: "炎", violet: "紫電" };
+const VIEW_W = 384, VIEW_H = 216;          // 素材の 1920×1080 を 1/5 にした枠
+// 素材 1 枚を枠に置く：枠の座標（VIEW_W×VIEW_H）で中心・大きさ
+function matSpec(m, o) {
+  const k = 0.2 * o.scale;
+  const base = { m, pal: o.pal, s: k, r: o.rot, glow: o.glow, life: BFX.MAT[m].life ? BFX.MAT[m].life / o.speed : 2.4 / o.speed,
+    x: VIEW_W / 2, y: VIEW_H / 2 };
+  if (m === "laser") base.x = VIEW_W / 2 - (1800 - 120) / 2 * k;
+  if (m === "ground-burst") base.y = VIEW_H * 0.84;
+  if (m === "magic-circle") { base.s = 0.25 * o.scale; base.fadein = 0.2; base.fade = 0.3; base.spin = 3 * o.speed; }
+  return base;
+}
+const state = { pal: "orig", scale: 1, speed: 1, glow: 0, rot: 0 };
+const cells = [];
+function makeCell(parent, title, sub, kind, key) {
+  const c = document.createElement("div"); c.className = "cell";
+  c.innerHTML = `<div class="view"><div class="floor"></div><div class="root"></div></div>
+    <div class="cap"><b>${title}</b><span>${sub}</span></div>`;
+  parent.appendChild(c);
+  const view = c.querySelector(".view"), root = c.querySelector(".root");
+  const cell = { view, root, kind, key, st: BFX.Stage(root), t0: -1e9, period: 1.5, i: cells.length };
+  view.addEventListener("click", () => (cell.t0 = -1e9));
+  cells.push(cell);
+  return cell;
+}
+MATS.forEach(m => makeCell(document.getElementById("mats"), NAMES[m], m + ".svg", "mat", m));
+Object.entries(BFX_PRESETS).forEach(([k, p]) => makeCell(document.getElementById("presets"), k, p.desc, "preset", k));
+
+function fire(cell, now) {
+  cell.st.clear();
+  const w = cell.view.clientWidth;
+  if (cell.kind === "mat") {
+    cell.root.style.transform = `scale(${w / VIEW_W})`;
+    const sp = matSpec(cell.key, state);
+    cell.st.spawn(sp, now);
+    cell.period = sp.life + 0.6;
+  } else {
+    const P = BFX_PRESETS[cell.key];
+    // 組み合わせの画像（P.w×P.h）を枠に収める
+    const k = Math.min(w / P.w, (w * 9 / 16) / P.h) * 0.95;
+    cell.root.style.transform = `translate(${(w - P.w * k) / 2}px,${(w * 9 / 16 - P.h * k) / 2}px) scale(${k})`;
+    cell.root.style.width = P.w + "px"; cell.root.style.height = P.h + "px";
+    const pal = state.pal !== "orig" ? state.pal : (cell.i % 2 ? "lime" : "konsei");
+    cell.st.preset(cell.key, P.c[0], P.c[1], { pal, s: state.scale, time: 1 / state.speed }, now);
+    cell.period = P.secs / state.speed + 0.6;
+  }
+  cell.t0 = now;
+}
+function tick(ms) {
+  const now = ms / 1000;
+  for (const c of cells) {
+    if (now - c.t0 > c.period) fire(c, now);
+    c.st.update(now);
+  }
+  requestAnimationFrame(tick);
+}
+
+// パレットの切り替え
+const pals = document.getElementById("pals");
+for (const [k, ramp] of Object.entries(BFX.PALETTES)) {
+  const b = document.createElement("button");
+  b.innerHTML = `<span class="sw">${ramp.map(c => `<i style="background:${c}"></i>`).join("")}</span>${LABEL[k] || k}`;
+  b.setAttribute("aria-pressed", k === state.pal);
+  b.onclick = () => { state.pal = k; pals.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); cells.forEach(c => (c.t0 = -1e9)); };
+  pals.appendChild(b);
+}
+for (const id of ["scale", "speed", "glow", "rot"])
+  document.getElementById(id).addEventListener("input", e => { state[id] = +e.target.value; cells.forEach(c => (c.t0 = -1e9)); });
+
+// ---- 静止画の一覧（?sheet=1）：各素材 × 時刻、各パレット、各組み合わせ
+function buildSheet() {
+  document.body.classList.add("sheet");
+  const sheet = document.getElementById("sheet");
+  const T = [0.04, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9];
+  const row = lab => { const r = document.createElement("div"); r.className = "row"; r.innerHTML = `<div class="lab">${lab}</div>`; sheet.appendChild(r); return r; };
+  const frame = (r, u, label) => {
+    const f = document.createElement("div"); f.className = "f";
+    f.innerHTML = `<div class="root"></div><div class="t">${label}</div>`; r.appendChild(f);
+    return f.querySelector(".root");
+  };
+  const stages = [];
+  const addMat = (m, pal) => {
+    const r = row(`${NAMES[m]}<br><small>${m} / ${LABEL[pal]}</small>`);
+    for (const u of T) {
+      const root = frame(r, u, "u=" + u); root.style.transform = "scale(.5)";
+      const st = BFX.Stage(root), sp = matSpec(m, { pal, scale: 1, speed: 1, glow: 0, rot: 0 });
+      st.spawn(sp, 0); stages.push([st, u * sp.life]);
+    }
+  };
+  MATS.forEach(m => addMat(m, "orig"));
+  ["konsei", "lime", "white", "ember"].forEach(p => addMat("explosion", p));
+  ["konsei", "lime"].forEach(p => addMat("slash", p));
+  Object.entries(BFX_PRESETS).forEach(([k, P], i) => {
+    const r = row(`${k}<br><small>${i % 2 ? "lime" : "konsei"}</small>`);
+    for (const u of T) {
+      const root = frame(r, u, "u=" + u);
+      const kk = Math.min(192 / P.w, 108 / P.h);
+      root.style.transform = `translate(${(192 - P.w * kk) / 2}px,${(108 - P.h * kk) / 2}px) scale(${kk})`;
+      root.style.width = P.w + "px"; root.style.height = P.h + "px";
+      const st = BFX.Stage(root);
+      st.preset(k, P.c[0], P.c[1], { pal: i % 2 ? "lime" : "konsei" }, 0); stages.push([st, u * P.secs]);
+    }
+  });
+  window.onFrame = () => stages.forEach(([st, t]) => st.update(t));
+  window.onFrame();
+  window.VFX_READY = true;
+}
+if (new URLSearchParams(location.search).get("sheet")) buildSheet();
+else requestAnimationFrame(tick);
+</script>
+</body></html>

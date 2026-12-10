@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+<defs><filter id="pg"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<style>.p{transform-box:fill-box;transform-origin:center;animation:scatter .7s ease-out both}@keyframes scatter{0%{opacity:0;transform:translate(0,0) scale(.2)}15%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.05)}}</style>
+<g filter="url(#pg)" fill="#9ceeff">
+<circle class="p" cx="960" cy="540" r="13" style="--x:-390px;--y:-220px"/><circle class="p" cx="960" cy="540" r="8" style="--x:330px;--y:-310px"/>
+<circle class="p" cx="960" cy="540" r="16" style="--x:420px;--y:130px"/><circle class="p" cx="960" cy="540" r="7" style="--x:-260px;--y:300px"/>
+<circle class="p" cx="960" cy="540" r="10" style="--x:80px;--y:-390px"/><circle class="p" cx="960" cy="540" r="6" style="--x:-470px;--y:40px"/>
+<path class="p" d="M960 500l9 34-9 24-9-24z" style="--x:250px;--y:-170px"/><path class="p" d="M960 500l9 34-9 24-9-24z" style="--x:-160px;--y:230px"/>
+</g></svg>

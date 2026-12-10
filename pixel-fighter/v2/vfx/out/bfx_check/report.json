@@ -1,0 +1,197 @@
+{
+ "report": {
+  "afterimage": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 4,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 4,
+    "colorChanged": 3,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "explosion": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 7,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 7,
+    "colorChanged": 6,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "ground-burst": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 6,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 6,
+    "colorChanged": 5,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "laser": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 11,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 11,
+    "colorChanged": 9,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "magic-circle": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 2,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 2,
+    "colorChanged": 1,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "particles": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 1,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 8,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 1,
+    "colorChanged": 1,
+    "idClash": 0,
+    "anims": 8,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "shockwave": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 12,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 12,
+    "colorChanged": 8,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  },
+  "slash": {
+   "orig": {
+    "shapeDiff": 0,
+    "colorCount": 15,
+    "colorChanged": 0,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   },
+   "lime": {
+    "shapeDiff": 0,
+    "colorCount": 15,
+    "colorChanged": 10,
+    "idClash": 0,
+    "anims": 1,
+    "moves": true,
+    "before": "hidden",
+    "mid": "visible",
+    "after": "hidden"
+   }
+  }
+ },
+ "errors": []
+}
