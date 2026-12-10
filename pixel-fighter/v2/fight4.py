@@ -421,8 +421,8 @@ def dist(a, b):
 
 
 # ------------------------------------------------------------------ 組み立て
-def build(tmp):
-    """フレームを tmp に 1 枚ずつ書き出す。戻り値：(フレーム数, 効果音のログ)"""
+def build(write):
+    """フレームを 1 枚ずつ write(RGB の bytes) へ流す（ffmpeg の標準入力）。戻り値：(フレーム数, 効果音のログ)"""
     rk_ill, rk_real, kk = rumina_keys(), rumina_keys_real(), konsei_keys()
     ck = [clone_keys(p, ft - 0.2) for p, ft in CLONES]
     hits = {fr(t): (who, kind, fl, stop, amp) for t, who, kind, fl, stop, amp in HITS}
@@ -927,7 +927,7 @@ def build(tmp):
         if n_out < vs_intro.N:
             frame.alpha_composite(intro.frame(n_out))
         overlay(frame, t_out, t_ko)
-        frame.convert("RGB").save(os.path.join(tmp, f"{n_out:04d}.png"), compress_level=1)
+        write(frame.convert("RGB").tobytes())
         for c in "rk":
             flash[c] = max(0, flash[c] - 1)
         n_out += 1
@@ -944,19 +944,20 @@ def build(tmp):
 def main():
     out = os.path.join(HERE, "out")
     os.makedirs(out, exist_ok=True)
-    tmp = os.path.join(out, "_frames4")
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
-    n, log = build(tmp)
+    silent = os.path.join(out, "_fight4_video.mp4")
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                           "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                           "-crf", "16", silent], stdin=subprocess.PIPE)
+    n, log = build(ff.stdin.write)
+    ff.stdin.close()
+    ff.wait()
     print(f"{n}フレーム = {n / FPS:.2f}秒（{FPS}fps）")
     wav = os.path.join(out, "fight4_sfx.wav")
     sound.render(log, n, FPS, wav, stage.SW)
     print(f"効果音 {len(log)} 個")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(tmp, "%04d.png"),
-                    "-i", wav, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", "-r", str(FPS),
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", os.path.join(out, "fight4.mp4")], check=True)
-    if "--keep" not in sys.argv:
-        shutil.rmtree(tmp)
+    os.remove(silent)
 
 
 if __name__ == "__main__":
