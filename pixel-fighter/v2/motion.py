@@ -25,6 +25,7 @@ KINDS = {
     "cast":  dict(a=dict(lean=-7, hx=2.0, hy=1.4, f=-26, b=12), f=dict(lean=5, hx=-2.0, hy=0.4, f=6, b=-10)),
     "cast2": dict(a=dict(lean=-9, hx=2.5, hy=2.0, f=-24, b=-24), f=dict(lean=6, hx=-2.5, hy=0.8, f=6, b=6)),
     "throw": dict(a=dict(lean=-9, hx=1.5, hy=0.0, f=-34, b=14), f=dict(lean=8, hx=-1.0, hy=0.0, f=12, b=-16)),
+    "upslash": dict(a=dict(lean=6, hx=1.5, hy=2.5, f=-20, b=10), f=dict(lean=-6, hx=-1.0, hy=-1.2, f=10, b=-6)),
     "dash":  dict(a=dict(lean=-6, hx=2.0, hy=2.4, f=-10, b=10), f=dict(lean=4, hx=-2.0, hy=0.0, f=0, b=0)),
 }
 REACT = dict(lean=-15, hx=4.0, hy=1.6, f=22, b=30)       # のけぞり（strength 1）

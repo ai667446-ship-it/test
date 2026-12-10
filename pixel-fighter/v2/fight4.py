@@ -64,6 +64,9 @@ FLOAT = W(JUMP, f_thigh=150, f_shin=118, b_thigh=132, b_shin=104, f_up=120, f_lo
 AIR_SHOT = W(AIR_THROW, f_up=146, f_low=146, b_up=110, b_low=150, lean=6)        # 宙から斜め下へ撃つ
 KNEEL = W(CROUCH, hip=(0, -17.5), lean=22, face="closed", f_up=110, f_low=120)
 COOL = W(STANCE, face="closed")
+# 紺星の斬り上げ（溜め → 振り上げ）
+UPCH = W(CROUCH, lean=20, hip=(0, -21), f_up=50, f_low=70)
+UPSLASH = W(PALM, lean=-10, hip=(-4, -26), f_up=240, f_low=250, b_up=100, b_low=130)
 
 
 # ------------------------------------------------------------------ タイムライン
@@ -113,9 +116,10 @@ def rumina_keys():
     add(10.24, GUARD, (-108, 0))
     add(10.32, HIT, (-110, 0), ease="in")                              # 掌
     add(10.44, GUARD, (-114, 0))
-    add(10.52, HIT, (-116, 0), ease="in")                              # 蹴り：大きく吹き飛ぶ
-    add(10.66, BLOWN, (-128, -14), ease="out2")
-    add(10.86, SLIDE, (-134, 0), ease="in2")
+    add(10.52, HIT, (-116, 0), ease="in")                              # 斬り上げ：上へ打ち上げられる
+    add(10.62, BLOWN, (-124, -30), ease="out2")
+    add(10.76, W(BLOWN, lean=-14), (-130, -22))
+    add(10.90, SLIDE, (-134, 0), ease="in2")
     add(11.06, KNEEL, (-132, 0), ease="out")                           # 膝をつく（これが幻）
     add(16.0, KNEEL, (-132, 0))
     return k
@@ -135,10 +139,14 @@ def rumina_keys_real():
     add(15.36, STANCE, (-104, 0), ease="out")
     add(15.42, WINDUP, (-104, 0))
     add(15.50, CAST, (-104, 0), ease="in")                             # 分身と 3 方向から射撃
-    add(16.10, W(CAST, lean=4), (-104, 0))
-    add(16.40, COOL, (-104, 0), ease="out")
-    add(16.80, STANCE, (-104, 0))
-    add(16.82, W(STANCE, lean=8), (-104, 0))                           # 風の転移で消える
+    add(16.06, W(CAST, lean=4), (-104, 0))
+    add(16.12, GUARD, (-104, 0))                                       # 紺星の反撃を受ける
+    add(16.18, HIT, (-106, 0), ease="in")
+    add(16.32, BLOWN, (-118, -8), ease="out2")
+    add(16.46, SLIDE, (-122, 0), ease="in2")
+    add(16.62, STANCE, (-118, 0), ease="out")
+    add(16.80, STANCE, (-118, 0))
+    add(16.82, W(STANCE, lean=8), (-118, 0))                           # 魔力の斬撃を風の転移でかわす
     add(16.96, FLOAT, (-132, -56))                                     # 宙の、攻撃から大きく離れた所に現れる
     add(17.04, AIR_SHOT, (-132, -56), ease="out")
     add(17.40, W(AIR_SHOT, lean=0), (-128, -50))
@@ -206,8 +214,8 @@ def konsei_keys():
     add(10.24, W(STANCE, lean=10), (-82, 0))
     add(10.32, PALM2, (-86, 0), ease="in")                             # 掌（さらに一歩）
     add(10.38, W(PALM2, lean=24, hip=(-6, -24)), (-89, 0), ease="out2")
-    add(10.44, CHAMBER, (-90, 0))
-    add(10.52, KICK, (-92, 0), ease="in")                              # 蹴り
+    add(10.44, UPCH, (-90, 0))                                         # 沈んで
+    add(10.52, UPSLASH, (-92, 0), ease="in")                           # 斬り上げ
     add(10.66, W(STANCE, lean=14), (-96, 0), ease="out")
     add(10.90, BACKSTEP, (-68, 0), ease="out2")
     add(11.10, STANCE, (-52, 0))
@@ -221,21 +229,26 @@ def konsei_keys():
     add(14.70, HIT, (-48, 0), ease="in")                               # 環状展開の収束
     add(14.86, W(HIT, lean=-24), (-44, 0))
     add(15.10, W(STANCE, lean=8), (-44, 0), ease="out")
-    add(15.66, HIT, (-43, 0), ease="in")                               # 3 方向の射撃
-    add(15.78, W(HIT, lean=-22), (-42, 0), ease="in")
-    add(15.90, HIT, (-40, 0), ease="in")
-    add(16.20, KNEEL, (-40, 0), ease="out")
-    add(16.50, KNEEL, (-40, 0))
-    add(16.58, W(CROUCH, lean=16, hip=(0, -21), face="shout"), (-40, 0))   # 猛攻
-    add(16.70, DASH, (-62, 0), ease="in2")
-    add(16.80, W(DASH, lean=30), (-90, 0), ease="lin")                 # 一瞬で詰める
-    add(16.88, PALM, (-98, 0), ease="out")                             # 空を切る
-    add(16.98, W(PALM, lean=26, hip=(-6, -24)), (-104, 0), ease="out2")   # 勢いのまま前へ流れる
-    add(17.10, W(STANCE, lean=10), (-100, 0), ease="out")
-    add(17.16, W(GUARD, lean=-14, face="shout"), (-100, 0))            # 頭上を見上げる
-    add(17.28, HIT, (-98, 0), ease="in")                               # 宙からの一射
-    add(17.42, BLOWN, (-70, -16), ease="out2")
-    add(17.62, SLIDE, (-40, 0), ease="in2")
+    add(15.46, GUARD, (-44, 0))                                        # 本物の射撃は障壁で受ける
+    add(15.66, W(GUARD, lean=-10), (-46, 0), ease="out")
+    add(15.72, W(CROUCH, lean=10, hip=(0, -21)), (-46, 0))
+    add(15.80, JUMP, (-50, -30), ease="out2")                          # 分身の射撃を跳んでかわす
+    add(15.94, W(JUMP, lean=-4), (-56, -22))
+    add(16.04, CROUCH, (-62, 0), ease="in2")
+    add(16.10, DASH, (-72, 0), ease="in2")                             # 着地から一気に反撃の斬撃
+    add(16.18, PALM, (-84, 0), ease="in")
+    add(16.26, W(PALM, lean=24, hip=(-6, -24)), (-88, 0), ease="out2")
+    add(16.40, STANCE, (-82, 0), ease="out")
+    add(16.56, W(CROUCH, lean=16, hip=(0, -21), face="shout"), (-78, 0))   # 魔力を込めて
+    add(16.70, DASH, (-86, 0), ease="in2")
+    add(16.80, W(DASH, lean=30), (-100, 0), ease="lin")                # 一瞬で詰める
+    add(16.88, PALM, (-106, 0), ease="out")                            # 魔力の斬撃（転移でかわされる）
+    add(16.98, W(PALM, lean=26, hip=(-6, -24)), (-110, 0), ease="out2")   # 勢いのまま前へ流れる
+    add(17.10, W(STANCE, lean=10), (-106, 0), ease="out")
+    add(17.16, W(GUARD, lean=-14, face="shout"), (-106, 0))            # 頭上を見上げる
+    add(17.28, HIT, (-104, 0), ease="in")                              # 宙からの一射
+    add(17.42, BLOWN, (-76, -16), ease="out2")
+    add(17.62, SLIDE, (-44, 0), ease="in2")
     add(17.80, CROUCH, (-30, 0), ease="out")
     add(18.10, STANCE, (-28, 0))
     add(18.22, BACKSTEP, (6, 0), ease="out2")
@@ -378,16 +391,19 @@ def vanished_pixels(im, xy, u0, u1):
 # 当たり：(時刻, 誰が受けるか r/k, 種類, 光る F, 止める F, 揺れ)
 # ヒットストップは 2〜4 フレーム（受け流し・軽い 2・中 3・重い 4）。決着の一撃だけは「強烈な一撃の画面停止」として 8 フレーム
 HITS = [(4.46, "k", "block", 0, 2, 1), (4.86, "k", "block", 0, 2, 1), (5.56, "k", "break", 2, 4, 2),
-        (6.94, "r", "blast", 2, 4, 2), (8.40, "r", "spike", 2, 3, 2),
+        (6.94, "r", "dslash", 2, 4, 2), (8.40, "r", "spike", 2, 3, 2),
         (9.42, "r", "gblock", 0, 2, 1), (9.54, "r", "gblock", 0, 2, 1), (9.66, "r", "shard", 1, 2, 1),
-        (10.12, "r", "palm", 1, 3, 1), (10.32, "r", "palm", 1, 3, 1), (10.52, "r", "kick", 2, 4, 2),
+        (10.12, "r", "slash", 1, 3, 1), (10.32, "r", "slash", 1, 3, 1), (10.52, "r", "upslash", 2, 4, 2),
         (12.66, "r", "illusion", 0, 2, 1),
-        (14.70, "k", "ring", 2, 4, 2), (15.66, "k", "laser", 1, 3, 1), (15.78, "k", "laser", 1, 3, 1),
-        (15.90, "k", "laser_big", 2, 4, 2), (17.28, "k", "laser_big", 2, 4, 2),
+        (14.70, "k", "ring", 2, 4, 2), (15.66, "k", "block", 0, 2, 1),
+        (16.18, "r", "counter", 2, 4, 2), (17.28, "k", "laser_big", 2, 4, 2),
         (22.62, "k", "final", 3, 8, 3)]
+# 紺星の斬撃 → 見た目の当たり（打撃の枝）
+VIS = {"dslash": "blast", "slash": "palm", "upslash": "kick", "counter": "blast"}
 DURATION = (30 * FPS - 1 - sum(h[4] for h in HITS)) / FPS   # ヒットストップ込みで出力がちょうど 30.00 秒
-HP_DMG = {"block": 0.02, "break": 0.18, "blast": 0.18, "spike": 0.14, "gblock": 0.01, "shard": 0.06, "palm": 0.06,
-          "kick": 0.14, "illusion": 0.0, "ring": 0.16, "laser": 0.05, "laser_big": 0.11}
+# 減り方は威力に合わせる（受けた・かすった < 連続斬り < 接近斬り・反撃・斬り上げ・棘 < 障壁破り・環状展開）
+HP_DMG = {"block": 0.02, "break": 0.15, "dslash": 0.12, "spike": 0.10, "gblock": 0.01, "shard": 0.04, "slash": 0.06,
+          "upslash": 0.12, "counter": 0.10, "illusion": 0.0, "ring": 0.15, "laser": 0.05, "laser_big": 0.12}
 ARROWS = [(3.40, 3.60), (3.62, 3.82), (3.86, 4.06)]                    # 結晶の矢（撃つ, 着く）。ルミナのいた所へ
 SHOTS_R = [4.40, 4.80]                                                 # 魔法陣射撃（光線が出る時刻）
 CHAIN = 5.20                                                           # 連環陣（クリップの開始。放出は +0.3 秒）
@@ -409,14 +425,15 @@ RAIN_HITS = [22.12, 22.24, 22.36, 22.48]
 SLAMS = [(23.22, 1.2), (23.44, 0.6)]
 GUSTS = [(3.42, "r", -1), (3.76, "r", -1), (4.05, "r", 1), (16.82, "r", -1)]   # 風の踏み込み（時刻, 誰, 向き）
 DUSTS = [(3.99, "r", 0.8), (6.70, "k", 1.1), (7.38, "r", 1.0), (8.90, "r", 1.0), (9.10, "k", 1.0), (9.92, "k", 0.9),
-         (10.86, "r", 1.0), (15.20, "r", 0.8), (16.70, "k", 1.1), (17.62, "k", 1.0), (17.70, "r", 0.8), (18.22, "k", 0.9)]
+         (10.90, "r", 1.0), (15.20, "r", 0.8), (16.04, "k", 0.9), (16.46, "r", 0.9), (16.70, "k", 1.1), (17.62, "k", 1.0), (17.70, "r", 0.8), (18.22, "k", 0.9)]
 # 攻撃モーションの上乗せ（motion.py）：当たる（腕が伸び切る）時刻・種類・強さ・予備動作の長さ
 STRIKES = {
     "k": [Strike(3.40, "cast", 0.6, 0.07), Strike(3.62, "cast", 0.6, 0.07), Strike(3.86, "cast", 0.6, 0.07),
           Strike(6.70, "dash", 1.0, 0.13), Strike(6.94, "punch", 1.2, 0.05),
           Strike(9.28, "throw", 0.6, 0.06), Strike(9.40, "throw", 0.6, 0.05), Strike(9.52, "throw", 0.7, 0.05),
           Strike(10.00, "dash", 0.7, 0.07), Strike(10.12, "punch", 1.0, 0.07), Strike(10.32, "palm2", 1.0, 0.08),
-          Strike(10.52, "kick", 1.1, 0.07), Strike(12.60, "cast2", 1.0, 0.15),
+          Strike(10.52, "upslash", 1.1, 0.08), Strike(12.60, "cast2", 1.0, 0.15),
+          Strike(16.10, "dash", 0.9, 0.06), Strike(16.18, "punch", 1.1, 0.05),
           Strike(16.70, "dash", 1.0, 0.12), Strike(16.88, "punch", 1.1, 0.06), Strike(19.90, "cast2", 1.3, 0.15)],
     "r": [Strike(4.05, "dash", 0.8, 0.06), Strike(4.38, "cast", 0.7, 0.08), Strike(4.78, "cast", 0.7, 0.07),
           Strike(5.24, "cast2", 0.9, 0.09), Strike(14.22, "cast", 0.6, 0.10), Strike(15.50, "cast", 0.8, 0.07),
@@ -424,7 +441,14 @@ STRIKES = {
 }
 REACTS = {"r": [], "k": []}                 # 受けた側ののけぞり：(時刻, 強さ)
 RECOILS = {"r": [], "k": []}                # 撃った側の反動（遠距離の当たり）：(時刻, 強さ)
-MELEE = ("blast", "palm", "kick", "spike", "shard")
+MELEE = ("blast", "palm", "kick", "spike", "shard", "dslash", "slash", "upslash", "counter")
+# 紺星の斬撃の軌跡（当たる時刻, 組み合わせ, 大きさ）。軌跡は当たりの 4 フレーム前から出る
+K_SLASHES = [(6.94, "k_slash", 0.8), (10.12, "k_slash", 0.62), (10.32, "k_slash2", 0.62), (10.52, "k_upslash", 0.75),
+             (16.18, "k_slash2", 0.75), (16.88, "k_mslash", 0.85)]
+K_WAVE = (16.90, 17.10)                     # 魔力の斬撃から飛ぶ斬撃（出る, 奥の壁に当たる）
+# ルミナの魔法の発射（光線が手もとから出る時刻, 撃つもの, 大きさ）。撃つもの：r＝本人 / 数字＝分身
+MAGIC = [(ts - 0.14, "r", 0.85) for ts in SHOTS_R] + [(CHAIN + 0.30, "r", 1.2)] + \
+    [(SHOT_RR - 0.17, "r", 0.9)] + [(ft - 0.17, j, 0.85) for j, (_, ft) in enumerate(CLONES)] + [(AIR_HIT - 0.17, "r", 1.1)]
 for _t, _w, _k, _fl, _st, _amp in HITS:
     if _k != "illusion":
         REACTS[_w].append((_t, {"block": 0.3, "gblock": 0.3, "shard": 0.5}.get(_k, 0.55 * _amp)))
@@ -589,6 +613,8 @@ def build(write, window=None):
                 recoil[ag_] = [recoil[ag_][0], -sg_ * (0.5 + 0.5 * kb_amp)]
             if FX["cam_zoom"]:
                 zoom.v += 0.010 * kb_amp                                              # 強さに比例した寄り
+                if new_hit[2] >= 2:                                                   # 強い攻撃：短く寄る
+                    zpunch = max(zpunch, 0.05 * new_hit[2])
             if FX["shake"]:                             # 打たれた向きへ振れて減衰する揺れ（強さで振れ幅と長さ）
                 hd_ = 0.0 if kb_w == "k" else math.pi
                 A_ = 1.0 + 1.2 * kb_amp
@@ -654,6 +680,7 @@ def build(write, window=None):
                 p = dict(p, hair=2.5 + 0.8 * math.sin(f * 0.07 + j), cape=1.0)
                 im, xy, hip, hand, chest = draw_char(rumina, p, pos, rot, 1, 1, True)
                 clones.append(dict(im=im, xy=xy, hip=hip, hand=hand, chest=chest))
+                live[("chand", j)] = hand
         rh, kh = S["r"]["hip"], S["k"]["hip"]
         live["rhand"], live["khand"] = S["r"]["hand"], S["k"]["hand"]
         live["kchest"] = S["k"]["chest"]
@@ -669,6 +696,7 @@ def build(write, window=None):
         if new_hit:
             who, kind, fl, stop, amp = new_hit
             hp[who] = 0.0 if kind == "final" else max(0.02, hp[who] - HP_DMG.get(kind, 0.1))
+            kind = VIS.get(kind, kind)              # 斬撃は打撃の枝で描く（青い軌跡は K_SLASHES）
             lag_wait[who] = 24
             at = S[who]["hip"]
             front = -1 if who == "k" else 1
@@ -702,6 +730,12 @@ def build(write, window=None):
                 fx.add(effects.Explosion(*hit_pt, 0.8, rng, color="lime"))
                 FX["shockwave"] and fx.add(effects.Shockwave(*hit_pt, 0.0, 1.0, rng))
                 bfx.add("barrier_break", "orig", f_src, hit_pt, 1.0)
+                if FX["magic_fx"]:                      # 命中：大きな爆発と衝撃波
+                    bfx.add("impact_heavy", "lime", f_src, hit_pt, 1.05)
+                    fx.add(effects.Explosion(*hit_pt, 0.9, rng, color="lime"))
+                    FX["shockwave"] and fx.add(effects.Shockwave(*hit_pt, 0.0, 1.5, rng, span=360, flat=0.8))
+                    if FX["cam_impact"]:
+                        shocks.append([hit_pt[0], hit_pt[1], 0, 0.6])
                 bfx.add("toxic_small", "lime", f_src, hit_pt, 0.9)
                 clips.add("ru_hit", f_src, hit_pt, KH * 1.2)
                 glow = (hit_pt[0], hit_pt[1], 6, 6, 34)
@@ -761,7 +795,13 @@ def build(write, window=None):
                 fx.add(effects.Explosion(*c_, 0.9 if big else 0.4, rng, color="lime"))
                 bfx.add("hit_heavy" if big else "hit_small", "lime", f_src, c_, 0.9 if big else 0.7)
                 if FX["fx_layers"]:
-                    bfx.add("impact_heavy" if big else "impact_light", "lime", f_src, c_, 0.7 if big else 0.55)
+                    bfx.add("impact_heavy" if big else "impact_light", "lime", f_src, c_,
+                            (1.05 if FX["magic_fx"] else 0.7) if big else 0.55)
+                if big and FX["magic_fx"]:              # 命中：大きな爆発と衝撃波
+                    fx.add(effects.Explosion(*c_, 0.9, rng, color="lime"))
+                    FX["shockwave"] and fx.add(effects.Shockwave(*c_, 0.0, 1.5, rng, span=360, flat=0.8))
+                    if FX["cam_impact"]:
+                        shocks.append([c_[0], c_[1], 0, 0.6])
                 bfx.add("toxic_heavy" if big else "toxic_small", "lime", f_src, c_, 0.6 if big else 0.7)
                 if big:
                     FX["shockwave"] and fx.add(effects.Shockwave(*c_, 0.0, 1.0, rng))
@@ -808,6 +848,8 @@ def build(write, window=None):
             # ---- 障壁
             if f_src == fr(4.24):
                 barrier = fx.add(effects.Barrier(kh[0] - 9, kh[1] - 8, -1, 82, rng))
+            if f_src == fr(15.46):                # 本物の射撃を受ける障壁（受けたらすぐ消す）
+                fx.add(effects.Barrier(kh[0] - 9, kh[1] - 8, -1, 16, rng))
             # ---- 魔法陣射撃（2 発）・連環陣
             for ts in SHOTS_R:
                 if f_src == fr(ts - 0.14):
@@ -844,10 +886,10 @@ def build(write, window=None):
                 bfx.add("circle_charge", "lime", f_src, lambda fs: live["rhand"], 1.4, time=1.0)
             if f_src == fr(19.20):
                 bfx.add("circle_charge", "konsei", f_src, lambda fs: live["khand"], 1.2, time=0.7)
-            for td in (DASH_K[0], 10.0, 16.70):  # 紺星の踏み込み：残像（左へ）
+            for td in (DASH_K[0], 10.0, 16.10, 16.70):  # 紺星の踏み込み：残像（左へ）
                 if f_src == fr(td):
                     bfx.add("trail", "konsei", f_src, (kh[0] + 4, kh[1] - 14), 1.0, flip=True)
-            for tg_ in (6.54, 9.84, 10.14, 16.54):   # 予備動作：踏み込み・打撃の直前に力が手もとへ集まる
+            for tg_ in (6.54, 9.84, 10.14, 16.02, 16.54):   # 予備動作：踏み込み・打撃の直前に力が手もとへ集まる
                 if f_src == fr(tg_):
                     bfx.add("anticip", "konsei", f_src, lambda fs: live["khand"], 1.4)
             r_glints = [ts - 0.22 for ts in SHOTS_R] + [CHAIN + 0.10, RING - 0.05] + \
@@ -871,13 +913,50 @@ def build(write, window=None):
             if FX["ult_stages"] and f_src == fr(ULT[0] - 0.95):   # エネルギー収束：らせんで吸い込む粒・縮む輪・脈打つ球
                 bfx.add("ult_converge", "lime", f_src, lambda fs: live["rhand"], 1.0, time=1.0)
                 bfx.add("ult_converge", "konsei", f_src + 6, lambda fs: live["khand"], 0.85, time=0.95)
-            for tt_ in (6.89, 10.08, 10.28, 16.84):  # 掌打の軌跡（腕の向き＝左へ）
-                if f_src == fr(tt_):
+            for th_, pre_, s_ in K_SLASHES:     # 紺星の斬撃：手の魔力の刃が描く青い軌跡（左向き）
+                if f_src == fr(th_) - 4:
                     h_ = S["k"]["hand"]
-                    bfx.add("strike", "konsei", f_src, (h_[0] - 2, h_[1]), 0.8, flip=True)
-            for ts_ in (10.44,):                # 大振り（蹴り）：斬撃の軌跡
-                if f_src == fr(ts_):
-                    bfx.add("slash", "konsei", f_src, lambda fs: live["khand"], 0.55, flip=True)
+                    if FX["k_slashes"]:
+                        dy_ = -4 if pre_ == "k_upslash" else 0
+                        bfx.add(pre_, "konsei", f_src, (h_[0] - 10, h_[1] + dy_), s_, flip=True)
+                    else:
+                        bfx.add("strike", "konsei", f_src, (h_[0] - 2, h_[1]), 0.8, flip=True)
+            if FX["k_slashes"] and f_src == fr(K_WAVE[0]):   # 魔力の斬撃：刃が飛んで奥の壁に当たる
+                x0_, f0_ = S["k"]["hand"][0] - 14, f_src
+                wx_ = lambda fs, x0=x0_, f0=f0_: max(4.0, x0 - (fs - f0) * (x0 - 4.0) / max(1, fr(K_WAVE[1]) - f0))
+                bfx.add("k_wave", "konsei", f_src, lambda fs: (wx_(fs), GROUND - 22), 0.7, flip=True)
+            if FX["k_slashes"] and f_src == fr(K_WAVE[1]):
+                pw_ = (6.0, GROUND - 22)
+                bfx.add("impact_heavy", "konsei", f_src, pw_, 0.8)
+                bfx.add("ice_heavy", "konsei", f_src, pw_, 0.8)
+                fx.add(effects.Shards(*pw_, 14, 4.5, rng, dir=0.0, spread=1.0))
+                FX["shockwave"] and fx.add(effects.Shockwave(*pw_, 0.0, 1.0, rng))
+                if FX["shake"]:
+                    shake_left, shake_amp = max(shake_left, 8), max(shake_amp, 2)
+                if FX["cam_impact"]:
+                    shocks.append([pw_[0], pw_[1], 0, 0.5])
+            # ---- ルミナの魔法：魔法陣 3 枚（時間差・回る速さが違う）→ 収束 → 発射の中心光 → 光線の周りの不規則なエネルギー
+            if FX["magic_fx"]:
+                for tf_, src_, s_ in MAGIC:
+                    f0_ = fr(tf_)
+                    if not f0_ - 27 <= f_src <= f0_ + 2 or f_src not in (f0_ - 27, f0_ - 18, f0_, f0_ + 2):
+                        continue
+                    hfn_ = (lambda fs: live["rhand"]) if src_ == "r" else \
+                        (lambda fs, j=src_: live.get(("chand", j), (CX + CLONES[j][0][0] + 8, GROUND + CLONES[j][0][1] - 20)))
+                    h0_ = hfn_(0)
+                    aim_ = live.get("shot_at") if (f_src >= f0_ and tf_ > 15) else (S["k"]["chest"][0], S["k"]["chest"][1] - 2)
+                    if tf_ < 15:
+                        aim_ = (kh[0] - 9, h0_[1])
+                    rot_ = ang_to(h0_, aim_)
+                    if f_src == f0_ - 27:
+                        bfx.add("ult_converge", "lime", f_src, hfn_, 0.4 * s_, time=0.5)
+                    elif f_src == f0_ - 18:
+                        bfx.add("ru_circles", "lime", f_src, hfn_, s_, rot=rot_)
+                    elif f_src == f0_:
+                        bfx.add("muzzle", "lime", f_src, hfn_, 0.8 * s_)
+                    else:
+                        L_ = max(10.0, dist(h0_, aim_))
+                        bfx.add("arc_laser", "lime", f_src, hfn_, L_ * 6 / 680, rot=rot_)
             if f_src == fr(BEAM_K[0]) - B_["release"]:
                 circle_k = fx.add(effects.MagicCircle(kh[0], GROUND, 22, rng, color=(130, 140, 255)))
                 clips.add("crystal", f_src, lambda fs: live["khand"], KB, loop=B_["loop"], hold_until=fr(BEAM_K[1]),
@@ -931,7 +1010,11 @@ def build(write, window=None):
                     clips.add("ru_shot", f_src, hand_fn, KB, rot=ang_to(h0, tgt), length=dist(h0, tgt) + 2)
                     live["shot_at"] = tgt
                     pass
-                if f_src == fr(th):
+                if f_src == fr(th) and src == "c":          # 分身の射撃は跳んでかわされる：狙った所で光が散る
+                    p_ = live.get("shot_at", S["k"]["chest"])
+                    bfx.add("impact_light", "lime", f_src, p_, 0.35)
+                    scatter_motes([(p_[0] + rng.uniform(-3, 3), p_[1] + rng.uniform(-4, 4)) for _ in range(10)])
+                elif f_src == fr(th):
                     clips.add("ru_hit", f_src, live.get("shot_at", S["k"]["chest"]), KH,
                               rot=ang_to(live["rhand"] if src == "r" else clones[j]["hand"] if j is not None and j < len(clones) else rh,
                                          live.get("shot_at", S["k"]["chest"])))
@@ -1076,6 +1159,8 @@ def build(write, window=None):
         # 大規模攻撃（降り注ぐ光線）：寄りをいったん引いて全体を見せる → 決着で戻す
         wide = ease("io", min(1.0, max(0.0, (t - RAIN_CLIP - 0.1) / 0.35))) * (1.0 if t < ULT[1] else 0.0)
         z = zoom.step(zt - 0.1 * intro_z - lift * 0.006 + (0.07 if stopped else 0.0) - 0.06 * ult + 0.16 * push * (1 - 0.8 * wide))
+        if FX["ult_pull"] and ULT[0] + 0.05 < t < ULT[0] + 0.9:            # 必殺の発動中：いったん引いて全体を見せる
+            z -= 0.22 * math.sin(math.pi * (t - ULT[0] - 0.05) / 0.85)
         z = max(1.0, z + zpunch)
         zpunch *= 0.84
         vw, vh = stage.SW / z, stage.SH / z
@@ -1212,7 +1297,7 @@ def cues():
     # 紺星の見せ場（予備動作 → 急加速 → 打撃）
     add(6.60, "c.swing", "k", 0.6)
     add(6.70, "k.dash", "k", 1.1)
-    add(6.88, "c.swing", "k", 1.0)
+    add(6.86, "k.slash.swing", "k", 1.1)
     add(7.08, "c.jump", "r", 0.6)
     add(7.38, "c.land", "r", 1.0)
     circle("k", 7.50, 7.90, "k", 1.0)                    # 紺星の足もとの陣 → ルミナの足もとへ
@@ -1224,10 +1309,12 @@ def cues():
         add(t0, "k.shardrain.cast", "k")
     add(9.92, "c.land", "k", 1.0)
     add(10.00, "k.dash", "k", 0.8)
-    add(10.06, "c.swing", "k", 0.9)
-    add(10.26, "c.swing", "k", 0.9)
-    add(10.44, "c.swing_heavy", "k", 1.1)
-    add(10.86, "c.land", "r", 1.0)
+    add(10.06, "k.slash.swing", "k", 0.9)
+    add(10.26, "k.slash.swing", "k", 0.9)
+    add(10.44, "c.swing", "k", 0.7)
+    add(10.47, "k.slash.swing", "k", 1.1)
+    add(10.62, "c.jump", "r", 0.6)
+    add(10.90, "c.land", "r", 1.0)
     add(10.90, "c.backstep", "k", 0.9)
     # 蒼耀の奔流：陣と溜め（低い振動）→ 発射 → 持続 → 幻を貫く → 消える残響
     circle("k", 11.90, BEAM_K[0], "k", 1.1)
@@ -1250,10 +1337,17 @@ def cues():
         big = th in (CLONES[-1][1], AIR_HIT)
         circle("r", th - 0.20, th - 0.06, "r", 0.8)
         laser(th - 0.16, th - 0.06, th, "r", "k", 1.1 if big else 0.85, fade=th in (CLONES[-1][1], AIR_HIT))
+    add(15.46, "k.barrier.up", "k", 0.7)
+    add(15.74, "c.jump", "k", 0.9)
+    add(16.04, "c.land", "k", 0.9)
+    add(16.10, "k.dash", "k", 1.0)
+    add(16.13, "k.slash.swing", "k", 1.0)
+    add(16.46, "c.land", "r", 0.9)
     add(CLONE_SHOW[1], "r.vanish", "r", 0.7)
     add(16.58, "c.swing", "k", 0.6)
     add(16.70, "k.dash", "k", 1.1)
-    add(16.84, "c.swing_heavy", "k", 1.0)
+    add(16.84, "k.slash.heavy", "k", 1.0)
+    add(K_WAVE[1], "k.wave.hit", "k", 1.0)
     add(TELE[0], "r.windstep", "r", 1.1)
     add(TELE[0] + 0.02, "r.vanish", "r", 0.6)
     add(TELE[1] - 0.06, "r.clone", "r", 0.8)
@@ -1289,6 +1383,8 @@ HIT_SOUNDS = {
     "block": [("r.laser.block", 1.0), ("k.guard", 0.9)],
     "break": [("r.chain.break", 1.2), ("k.barrier.break", 1.1), ("hit.light", 0.9)],
     "blast": [("k.palm.hit", 1.2)], "palm": [("k.palm.hit", 0.9)], "kick": [("k.kick.hit", 1.2)],
+    "dslash": [("k.slash.hit", 1.2), ("k.palm.hit", 0.6)], "slash": [("k.slash.hit", 0.9)],
+    "upslash": [("k.slash.hit", 1.1), ("k.kick.hit", 0.7)], "counter": [("k.slash.hit", 1.2), ("k.palm.hit", 0.5)],
     "spike": [("k.spikes", 1.2), ("hit.crystal", 1.0)], "gblock": [("r.guard", 0.9)], "shard": [("k.shard.hit", 1.0)],
     "illusion": [("illusion.pierce", 1.0), ("r.vanish", 1.2)],
     "ring": [("r.ring.hit", 1.2)], "laser": [("r.laser.impact", 0.85)],

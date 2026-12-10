@@ -281,6 +281,39 @@
     };
   }
 
+  // ---------------------------------------------------------------- 光線の周りの不規則なエネルギー（ルミナの光線）
+  // 原点＝手もと、+x＝光線の向き（長さ 680px を基準に、呼ぶ側で光線の長さへ拡大する）
+  // コア：根もとの白い脈動／メイン：毎フレーム形の変わる折れ線 3 本（振れ幅は光線の中ほどで大きい）／外周：光線から離れて散る火の粉
+  function arc_energy(svg, pal, seed) {
+    const r = rng(seed * 43 + 1), L = 680;
+    const lines = [0, 1, 2].map(i => el("path", { fill: "none", stroke: i === 1 ? pal[4] : i ? pal[2] : pal[3], "stroke-width": i === 1 ? 3 : 5 - i,
+      "stroke-linejoin": "bevel" }, svg));
+    const motes = Array.from({ length: 16 }, () => ({ e: el("rect", { x: -2, y: -2, width: 4, height: 4, fill: r() < 0.5 ? pal[3] : pal[4] }, svg),
+      x: 40 + r() * (L - 80), vy: (r() < 0.5 ? -1 : 1) * (30 + r() * 70), d0: r() * 0.6, life: 0.2 + r() * 0.3 }));
+    const root = el("circle", { r: 16, fill: pal[4] }, svg);
+    return u => {
+      const k = Math.floor(u * 40), jr = rng(seed * 101 + k * 7 + 3);      // 1.5 フレームごとに形を変える
+      const grow = out3(seg(u, 0, 0.25)), fade = seg(u, 0.55, 1);
+      lines.forEach((p, i) => {
+        let d = "M0 0";
+        const n = 18, amp = 12 + 10 * i;
+        for (let j = 1; j <= n; j++) {
+          const x = (j / n) * L * grow, env = Math.sin(Math.PI * j / n);
+          d += ` L${x.toFixed(1)} ${((jr() - 0.5) * 2 * amp * env).toFixed(1)}`;
+        }
+        p.setAttribute("d", d);
+        op(p, (1 - fade) * (jr() < 0.18 ? 0.25 : 0.9 - 0.2 * i));
+      });
+      for (const m of motes) {
+        const v = seg(u, m.d0, m.d0 + m.life);
+        tf(m.e, Math.min(m.x, L * grow), m.vy * out3(v), 45, 1 - 0.6 * v);
+        op(m.e, seg(u, m.d0, m.d0 + 0.03) * (1 - v) * (m.x < L * grow ? 1 : 0));
+      }
+      tf(root, 0, 0, 0, (0.6 + 0.5 * Math.sin(u * 70)) * (1 - 0.7 * fade)); op(root, 0.9 * (1 - fade));
+    };
+  }
+
+  BFX.register("arc_energy", { life: 0.45, size: 1400, build: arc_energy });
   BFX.register("impact", { life: 0.42, size: 600, build: impact });
   BFX.register("converge", { life: 0.9, size: 600, build: converge });
   BFX.register("ignite", { life: 0.7, size: 800, build: ignite });

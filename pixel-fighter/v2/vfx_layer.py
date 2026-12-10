@@ -283,9 +283,10 @@ class BattleFX:
         self.seqs[key] = (frames, P["c"])
         return self.seqs[key]
 
-    def add(self, name, pal, start, at, scale=1.0, flip=False, time=1.0):
+    def add(self, name, pal, start, at, scale=1.0, flip=False, time=1.0, rot=0.0):
+        """rot：画面での回転（度。時計回りが +）。中心（c）のまわりに回す"""
         self._seq(name, pal, time)
-        it = dict(key=(name, pal, round(time, 3)), start=start, at=at, scale=scale, flip=flip)
+        it = dict(key=(name, pal, round(time, 3)), start=start, at=at, scale=scale, flip=flip, rot=rot)
         self.items.append(it)
         return it
 
@@ -303,13 +304,20 @@ class BattleFX:
             s = it["scale"] * px_per_stage / self.STAGE_PX
             w, h = max(1, int(round(im.width * s))), max(1, int(round(im.height * s)))
             im2 = im.resize((w, h), Image.BILINEAR)
-            dx_img = (ox - cx) * s
+            ax, ay = (cx - ox) * s, (cy - oy) * s                # 中心（c）の、切り出した絵の中での位置
             if it["flip"]:
                 im2 = im2.transpose(Image.FLIP_LEFT_RIGHT)
-                dx_img = -(ox - cx) * s - w
+                ax = w - ax
+            if it.get("rot"):
+                Rr = int(max(math.hypot(ax - x_, ay - y_) for x_ in (0, w) for y_ in (0, h))) + 1
+                pad = Image.new("RGBA", (2 * Rr, 2 * Rr))
+                pad.paste(im2, (int(round(Rr - ax)), int(round(Rr - ay))))
+                im2 = pad.rotate(-it["rot"], resample=Image.BILINEAR)
+                ax = ay = Rr
+                w, h = im2.size
             at = it["at"](f_src) if callable(it["at"]) else it["at"]
             sx, sy = to_screen(at)
-            dx, dy = int(round(sx + dx_img)), int(round(sy + (oy - cy) * s))
+            dx, dy = int(round(sx - ax)), int(round(sy - ay))
             x0, y0 = max(0, -dx), max(0, -dy)
             x1, y1 = min(w, frame.width - dx), min(h, frame.height - dy)
             if x1 <= x0 or y1 <= y0:

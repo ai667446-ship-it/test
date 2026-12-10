@@ -77,6 +77,16 @@ ev("k.palm.hit", L("punch", "impact", gain=0, which=(1, 5)), L("hit_heavy", "imp
    L("glass_ding", "tail", gain=-12, pitch=-3, len=0.5), SUB(gain=-8), duck=0.45)
 ev("k.kick.hit", L("hit_heavy", "impact", gain=0, which=(2,)), L("punch", "impact", gain=-3, which=(1, 3)),
    L("ice_crack", "impact", gain=-10, which=(1,)), SUB(gain=-5, len=0.6), L("debris", "tail", gain=-16, len=0.6), duck=0.55)
+# 斬撃（魔力の刃）：鋭い風切り＋金属の鳴り → 命中は重い衝突＋氷の割れ＋刃の鳴り
+ev("k.slash.swing", L("whoosh_fast", "move", gain=-3, which=(2, 3), pitch=2), L("metal_ring", "attack", gain=-15, which=(2,), pitch=7, len=0.25),
+   L("glass_ding", "tail", gain=-18, pitch=6, len=0.25))
+ev("k.slash.hit", L("hit_heavy", "impact", gain=-2, which=(2,)), L("ice_crack", "impact", gain=-6, which=(1, 3)),
+   L("metal_ring", "impact", gain=-11, which=(4,), pitch=4, len=0.35), L("punch", "impact", gain=-7, which=(1,)), SUB(gain=-8, len=0.35),
+   duck=0.45)
+ev("k.slash.heavy", L("whoosh_heavy", "move", gain=-1), L("magic_spell", "magic", gain=-8, len=0.6, pitch=-2),
+   L("glass_shatter", "attack", gain=-10, len=0.5), L("boom", "impact", gain=-10, which=(2,), len=0.8, lp=2200), duck=0.3)
+ev("k.wave.hit", L("boom", "impact", gain=-3, which=(2,), len=1.0), L("ice_crack", "impact", gain=-4, which=(1, 2)),
+   L("debris", "tail", gain=-12, len=0.8), SUB(gain=-6, len=0.5), duck=0.45)
 # 魔法陣：発動の共鳴（鉢）→ 展開のきらめき → 完成の解放
 ev("k.spikes", L("ice_crack", "impact", gain=0, which=(1, 2)), L("glass_shatter", "impact", gain=-5, which=(3,)),
    L("boom", "impact", gain=-8, which=(2,), len=0.8, lp=1800), L("debris", "tail", gain=-12, which=(1, 3), len=1.0), SUB(gain=-8), duck=0.5)

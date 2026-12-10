@@ -72,6 +72,43 @@ const BFX_PRESETS = {
  "circle_floor": {"desc": "足もとの魔法陣（寝かせた陣）", "w": 600, "h": 300, "c": [300, 150], "secs": 1.0,
   "layers": [
    {"m": "magic-circle", "s": 0.32, "sy": 0.26, "life": 1.0, "fadein": 0.15, "fade": 0.25, "spin": 2, "glow": 4}]},
+ "ru_circles": {"desc": "ルミナの射撃：魔法陣 3 枚が時間差で開き、それぞれ違う速さで回る（中は逆回り）", "w": 520, "h": 520, "c": [200, 260], "secs": 0.62,
+  "layers": [
+   {"m": "magic-circle", "s": 0.2, "sx": 0.34, "life": 0.6, "fadein": 0.06, "fade": 0.15, "spin": 2.5, "glow": 3},
+   {"m": "magic-circle", "s": 0.15, "sx": 0.34, "x": 30, "start": 0.07, "life": 0.53, "fadein": 0.06, "fade": 0.15, "spin": 5, "flip": true},
+   {"m": "magic-circle", "s": 0.1, "sx": 0.34, "x": 56, "start": 0.14, "life": 0.46, "fadein": 0.06, "fade": 0.15, "spin": 9}]},
+ "muzzle": {"desc": "発射直後の強い中心光（光線の根もと）", "w": 520, "h": 460, "c": [240, 230], "secs": 0.3,
+  "layers": [
+   {"m": "impact", "s": 0.5, "life": 0.28}]},
+ "arc_laser": {"desc": "光線の周りの不規則なエネルギー（+x へ 680px）", "w": 760, "h": 260, "c": [60, 130], "secs": 0.46,
+  "layers": [
+   {"m": "arc_energy", "s": 1.0, "life": 0.45}]},
+ "k_slash": {"desc": "紺星の斬撃：青い弧 2 枚（奥と手前）＋粒", "w": 760, "h": 560, "c": [380, 280], "secs": 0.45,
+  "layers": [
+   {"m": "slash", "s": 0.36, "r": -8, "life": 0.28, "glow": 5},
+   {"m": "slash", "s": 0.27, "r": -20, "x": 10, "start": 0.02, "life": 0.26, "o": 0.75, "pal": "white"},
+   {"m": "particles", "s": 0.42, "x": 40, "start": 0.04, "life": 0.4}]},
+ "k_slash2": {"desc": "紺星の返しの斬撃（逆向きの弧）", "w": 760, "h": 560, "c": [380, 280], "secs": 0.45,
+  "layers": [
+   {"m": "slash", "s": 0.36, "sy": -1, "r": 10, "life": 0.28, "glow": 5},
+   {"m": "slash", "s": 0.27, "sy": -1, "r": 22, "x": 10, "start": 0.02, "life": 0.26, "o": 0.75, "pal": "white"},
+   {"m": "particles", "s": 0.42, "x": 40, "start": 0.04, "life": 0.4}]},
+ "k_upslash": {"desc": "紺星の斬り上げ：下から上への青い弧＋上へ散る粒", "w": 640, "h": 760, "c": [300, 420], "secs": 0.5,
+  "layers": [
+   {"m": "slash", "s": 0.4, "r": -72, "life": 0.3, "glow": 5},
+   {"m": "slash", "s": 0.3, "r": -84, "y": -10, "start": 0.02, "life": 0.28, "o": 0.75, "pal": "white"},
+   {"m": "particles", "s": 0.48, "y": -70, "start": 0.04, "life": 0.45}]},
+ "k_mslash": {"desc": "紺星の魔力の大斬撃：大きな弧 2 枚＋衝撃の輪＋氷の炸裂＋粒", "w": 1200, "h": 860, "c": [600, 430], "secs": 0.6,
+  "layers": [
+   {"m": "slash", "s": 0.62, "r": -10, "life": 0.36, "glow": 8},
+   {"m": "slash", "s": 0.48, "r": -24, "x": 16, "start": 0.03, "life": 0.32, "o": 0.8, "pal": "white"},
+   {"m": "shockwave", "s": 0.3, "r": 90, "x": 60, "start": 0.04, "life": 0.45},
+   {"m": "ice_burst", "s": 0.6, "x": 30, "start": 0.03, "life": 0.5},
+   {"m": "particles", "s": 0.7, "x": 80, "start": 0.05, "life": 0.55}]},
+ "k_wave": {"desc": "紺星の飛ぶ斬撃（縦の三日月の刃）", "w": 560, "h": 860, "c": [280, 430], "secs": 0.5,
+  "layers": [
+   {"m": "slash", "s": 0.44, "r": -74, "life": 0.5, "glow": 6},
+   {"m": "slash", "s": 0.34, "r": -80, "x": 14, "life": 0.5, "o": 0.7, "pal": "white"}]},
  "impact_light": {"desc": "当たりの閃光（軽）：白い芯＋割れ形 3 枚＋暈＋ばらつく火花", "w": 520, "h": 460, "c": [240, 230], "secs": 0.36,
   "layers": [
    {"m": "impact", "s": 0.42, "life": 0.34}]},

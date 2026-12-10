@@ -60,7 +60,7 @@ const fs = require("fs");
   // 自作の部品：組み立てられる・時刻で形が変わる・終わったら外れる・何度出しても DOM が残らない
   const comp = await page.evaluate(() => {
     const root = document.getElementById("root"), st = BFX.Stage(root), res = {};
-    for (const m of ["glint", "thrust", "toxic_mist", "ice_burst", "impact", "converge", "ignite", "afterglow"]) {
+    for (const m of ["glint", "thrust", "toxic_mist", "ice_burst", "impact", "converge", "ignite", "afterglow", "arc_energy"]) {
       const before = root.querySelectorAll("*").length;
       for (let k = 0; k < 5; k++) st.spawn({ m, x: 300, y: 300, s: 0.5, pal: k % 2 ? "lime" : "konsei" }, 0);
       const life = BFX.MAT[m].life;
