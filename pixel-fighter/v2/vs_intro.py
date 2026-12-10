@@ -237,19 +237,16 @@ class VSIntro:
 
 
 def portraits():
-    """影環ルミナ・紺星の 1 枚絵（設定資料の左上の立ち絵）"""
+    """影環ルミナ・紺星の 1 枚絵（対戦表示用のキャラ絵）"""
     ref = os.path.join(HERE, "ref")
-    ru = Image.open(os.path.join(ref, "rumina_design.png")).convert("RGB")
-    ko = Image.open(os.path.join(ref, "konsei_design.png")).convert("RGB").crop((6, 6, 238, 282))
-    return ru.crop(RUMINA_CROP), ko
-
-
-RUMINA_CROP = (4, 4, 262, 266)
+    ru = Image.open(os.path.join(ref, "rumina_vs.png")).convert("RGB")
+    ko = Image.open(os.path.join(ref, "konsei_vs.png")).convert("RGB")
+    return ru, ko
 
 
 def make_intro():
     ru, ko = portraits()
-    return VSIntro(ru, "影環ルミナ", (170, 230, 60), ko, "紺星", (90, 80, 230), left_focus=(0.5, 0.42), right_focus=(0.5, 0.45))
+    return VSIntro(ru, "影環ルミナ", (170, 230, 60), ko, "紺星", (90, 80, 230), left_focus=(0.5, 0.3), right_focus=(0.42, 0.3))
 
 
 def main():
