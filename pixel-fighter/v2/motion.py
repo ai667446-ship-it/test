@@ -27,7 +27,8 @@ KINDS = {
     "throw": dict(a=dict(lean=-9, hx=1.5, hy=0.0, f=-34, b=14), f=dict(lean=8, hx=-1.0, hy=0.0, f=12, b=-16)),
     "dash":  dict(a=dict(lean=-6, hx=2.0, hy=2.4, f=-10, b=10), f=dict(lean=4, hx=-2.0, hy=0.0, f=0, b=0)),
 }
-REACT = dict(lean=-11, hx=2.8, hy=1.2, f=16, b=22)       # のけぞり（strength 1）
+REACT = dict(lean=-15, hx=4.0, hy=1.6, f=22, b=30)       # のけぞり（strength 1）
+RECOIL = dict(lean=-5, hx=1.6, hy=0.6, f=-10, b=6)        # 撃った側の反動（遠距離の当たり）
 GAIN = 1.3                                                # 全体の量
 
 
@@ -65,12 +66,12 @@ def _follow(t, st):
 
 def _react(t, t_hit):
     d = t - t_hit
-    if d < 0 or d > 0.45:
+    if d < 0 or d > 0.6:
         return 0.0
-    return min(1.0, d / 0.02) * math.exp(-d / 0.13) * (1 + 0.25 * math.sin(d * 40) * math.exp(-d / 0.05))
+    return min(1.0, d / 0.02) * math.exp(-d / 0.18) * (1 + 0.25 * math.sin(d * 40) * math.exp(-d / 0.05))
 
 
-def offsets(t, strikes, hits=(), opts=None):
+def offsets(t, strikes, hits=(), opts=None, recoils=()):
     """時刻 t に足す量 {lean, hx, hy, f, b, th}"""
     opts = opts or {}
     o = dict(lean=0.0, hx=0.0, hy=0.0, f=0.0, b=0.0, th=0.0)
@@ -91,6 +92,11 @@ def offsets(t, strikes, hits=(), opts=None):
             w = _react(t, th_) * amp * GAIN
             if w:
                 for k, v in REACT.items():
+                    o[k] += v * w
+        for th_, amp in recoils:
+            w = _react(t, th_) * amp * GAIN * 0.8
+            if w:
+                for k, v in RECOIL.items():
                     o[k] += v * w
     return o
 

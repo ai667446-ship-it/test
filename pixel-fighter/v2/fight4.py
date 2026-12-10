@@ -74,15 +74,16 @@ def rumina_keys():
     add(1.20, W(STANCE, hip=(0, -26.2)), (-46, 0))
     add(2.40, STANCE, (-46, 0))
     add(3.40, STANCE, (-46, 0))
-    add(3.44, W(BACKSTEP, lean=-4), (-52, 0), ease="in2")              # 風の足さばき 1（矢 1 をかわす）
-    add(3.54, BACKSTEP, (-68, 0), ease="out2")
-    add(3.64, STANCE, (-68, 0))
-    add(3.70, W(CROUCH, lean=10), (-68, 0))
-    add(3.78, JUMP, (-82, -18), ease="out2")                           # 2：後ろへ跳ぶ
-    add(3.90, W(JUMP, lean=-4), (-88, -10))
-    add(3.99, CROUCH, (-90, 0), ease="in2")
-    add(4.06, DASH, (-80, 0), ease="in2")                              # 3：前へ滑る
-    add(4.16, STANCE, (-74, 0), ease="out")
+    add(3.42, W(BACKSTEP, lean=-4), (-50, 0), ease="in2")              # 風の足さばき 1（矢 1 を大きく後ろへかわす）
+    add(3.52, W(BACKSTEP, lean=-14), (-80, 0), ease="out2")
+    add(3.64, STANCE, (-84, 0), ease="out")
+    add(3.70, W(CROUCH, lean=10), (-85, 0))
+    add(3.80, JUMP, (-106, -26), ease="out2")                          # 2：後ろ上へ大きく跳ぶ
+    add(3.92, W(JUMP, lean=-4), (-114, -14))
+    add(3.99, CROUCH, (-116, 0), ease="in2")
+    add(4.05, DASH, (-92, 0), ease="in2")                              # 3：前へ一気に滑り込む
+    add(4.12, W(DASH, lean=18), (-78, 0), ease="out2")
+    add(4.20, STANCE, (-74, 0), ease="out")
     add(4.28, WINDUP, (-74, 0))
     add(4.38, CAST, (-74, 0), ease="in")                               # 魔法陣射撃 1
     add(4.60, W(CAST, lean=4), (-74, 0))
@@ -94,11 +95,11 @@ def rumina_keys():
     add(5.85, W(CAST2, lean=10), (-76, 0))
     add(6.10, COOL, (-74, 0), ease="out")
     add(6.90, COOL, (-74, 0))
-    add(6.94, W(HIT, face="shout"), (-72, 0), ease="in")              # 紺星の掌打
-    add(7.08, BLOWN, (-86, -10), ease="out2")
-    add(7.26, W(BLOWN, lean=-14), (-92, -6))
-    add(7.38, SLIDE, (-94, 0), ease="in2")
-    add(7.60, CROUCH, (-96, 0), ease="out")
+    add(6.94, W(HIT, face="shout"), (-72, 0), ease="in")              # 紺星の掌打：大きく吹き飛ぶ
+    add(7.08, BLOWN, (-92, -14), ease="out2")
+    add(7.26, W(BLOWN, lean=-14), (-100, -6))
+    add(7.38, SLIDE, (-102, 0), ease="in2")
+    add(7.60, CROUCH, (-100, 0), ease="out")
     add(8.20, STANCE, (-96, 0))
     add(8.40, HIT, (-96, 0), ease="in")                                # 足もとの棘
     add(8.54, BLOWN, (-98, -24), ease="out2")
@@ -108,15 +109,15 @@ def rumina_keys():
     add(9.30, GUARD, (-100, 0))                                        # 結晶の雨を受ける
     add(9.66, W(HIT, face="shout"), (-101, 0), ease="in")
     add(9.80, GUARD, (-100, 0), ease="out")
-    add(10.12, HIT, (-102, 0), ease="in")                              # 掌
-    add(10.24, GUARD, (-102, 0))
-    add(10.32, HIT, (-104, 0), ease="in")                              # 掌
-    add(10.44, GUARD, (-104, 0))
-    add(10.52, HIT, (-106, 0), ease="in")                              # 蹴り
-    add(10.66, BLOWN, (-116, -8), ease="out2")
-    add(10.86, SLIDE, (-122, 0), ease="in2")
-    add(11.06, KNEEL, (-124, 0), ease="out")                           # 膝をつく（これが幻）
-    add(16.0, KNEEL, (-124, 0))
+    add(10.12, HIT, (-104, 0), ease="in")                              # 掌：押し込まれる
+    add(10.24, GUARD, (-108, 0))
+    add(10.32, HIT, (-110, 0), ease="in")                              # 掌
+    add(10.44, GUARD, (-114, 0))
+    add(10.52, HIT, (-116, 0), ease="in")                              # 蹴り：大きく吹き飛ぶ
+    add(10.66, BLOWN, (-128, -14), ease="out2")
+    add(10.86, SLIDE, (-134, 0), ease="in2")
+    add(11.06, KNEEL, (-132, 0), ease="out")                           # 膝をつく（これが幻）
+    add(16.0, KNEEL, (-132, 0))
     return k
 
 
@@ -138,9 +139,9 @@ def rumina_keys_real():
     add(16.40, COOL, (-104, 0), ease="out")
     add(16.80, STANCE, (-104, 0))
     add(16.82, W(STANCE, lean=8), (-104, 0))                           # 風の転移で消える
-    add(16.96, FLOAT, (-118, -48))                                     # 宙に現れる
-    add(17.04, AIR_SHOT, (-118, -48), ease="out")
-    add(17.40, W(AIR_SHOT, lean=0), (-116, -44))
+    add(16.96, FLOAT, (-132, -56))                                     # 宙の、攻撃から大きく離れた所に現れる
+    add(17.04, AIR_SHOT, (-132, -56), ease="out")
+    add(17.40, W(AIR_SHOT, lean=0), (-128, -50))
     add(17.56, JUMP, (-112, -20), ease="in2")
     add(17.70, CROUCH, (-108, 0), ease="in2")
     add(17.90, STANCE, (-108, 0), ease="out")
@@ -177,15 +178,18 @@ def konsei_keys():
     add(4.58, GUARD, (48, 0))
     add(4.86, W(GUARD, lean=-10), (50, 0), ease="out")
     add(5.00, GUARD, (50, 0))
-    add(5.56, HIT, (56, 0), ease="in")                                 # 連環陣が障壁ごと撃ち抜く
-    add(5.74, SLIDE, (64, 0), ease="out")
-    add(6.00, CROUCH, (66, 0))
-    add(6.40, STANCE, (66, 0), ease="out")
-    add(6.58, W(CROUCH, lean=16, hip=(0, -21)), (66, 0))               # 紺星の見せ場：踏み込む
-    add(6.72, DASH, (20, 0), ease="in2")
+    add(5.56, HIT, (58, 0), ease="in")                                 # 連環陣が障壁ごと撃ち抜く：大きく押し戻される
+    add(5.70, W(BLOWN, lean=-20), (72, -6), ease="out2")
+    add(5.82, SLIDE, (80, 0), ease="in2")
+    add(6.00, CROUCH, (82, 0), ease="out")
+    add(6.40, STANCE, (80, 0), ease="out")
+    add(6.60, W(CROUCH, lean=16, hip=(0, -21)), (84, 0))               # 紺星の見せ場：後ろへ沈んでから
+    add(6.70, DASH, (56, 0), ease="in2")                               # 一瞬で間合いを詰める（約 8 フレームで 100 ドット）
+    add(6.80, W(DASH, lean=30), (-36, 0), ease="lin")
     add(6.88, W(PALM, f_up=150, f_low=220), (-46, 0), ease="out")
     add(6.94, PALM, (-48, 0), ease="in")                               # 掌打
-    add(7.10, STANCE, (-47, 0), ease="out")
+    add(7.02, W(PALM, lean=24, hip=(-6, -24)), (-55, 0), ease="out2")   # 振り抜いて体が前へ流れる
+    add(7.20, STANCE, (-50, 0), ease="out")
     add(7.50, CIRCLE, (-50, 0))                                        # 魔法陣展開（ルミナの足もと）
     add(8.36, CHARGE_UP, (-50, 0), ease="in")
     add(8.60, STANCE, (-50, 0))
@@ -196,14 +200,16 @@ def konsei_keys():
         add(t0, AIR_THROW, (-72, -46), ease="in")
     add(9.70, JUMP, (-76, -24), ease="in2")
     add(9.92, CROUCH, (-80, 0), ease="in2")
-    add(10.00, DASH, (-79, 0), ease="in2")
-    add(10.12, PALM, (-78, 0), ease="in")                              # 掌
-    add(10.22, W(STANCE, lean=10), (-79, 0))
-    add(10.32, PALM2, (-80, 0), ease="in")                             # 掌
-    add(10.44, CHAMBER, (-82, 0))
-    add(10.52, KICK, (-82, 0), ease="in")                              # 蹴り
-    add(10.66, STANCE, (-86, 0), ease="out")
-    add(10.90, BACKSTEP, (-62, 0), ease="out2")
+    add(10.00, DASH, (-70, 0), ease="in2")
+    add(10.12, PALM, (-78, 0), ease="in")                              # 掌（踏み込みながら）
+    add(10.18, W(PALM, lean=22, hip=(-5, -24)), (-81, 0), ease="out2")
+    add(10.24, W(STANCE, lean=10), (-82, 0))
+    add(10.32, PALM2, (-86, 0), ease="in")                             # 掌（さらに一歩）
+    add(10.38, W(PALM2, lean=24, hip=(-6, -24)), (-89, 0), ease="out2")
+    add(10.44, CHAMBER, (-90, 0))
+    add(10.52, KICK, (-92, 0), ease="in")                              # 蹴り
+    add(10.66, W(STANCE, lean=14), (-96, 0), ease="out")
+    add(10.90, BACKSTEP, (-68, 0), ease="out2")
     add(11.10, STANCE, (-52, 0))
     add(11.25, CIRCLE, (-50, 0))                                       # 蒼耀の奔流の溜め
     add(11.90, CHARGE_UP, (-50, 0))
@@ -221,13 +227,15 @@ def konsei_keys():
     add(16.20, KNEEL, (-40, 0), ease="out")
     add(16.50, KNEEL, (-40, 0))
     add(16.58, W(CROUCH, lean=16, hip=(0, -21), face="shout"), (-40, 0))   # 猛攻
-    add(16.72, DASH, (-70, 0), ease="in2")
-    add(16.88, PALM, (-84, 0), ease="in")                              # 空を切る
-    add(17.00, W(STANCE, lean=10), (-84, 0))
-    add(17.12, W(GUARD, lean=-14, face="shout"), (-84, 0))             # 頭上を見上げる
-    add(17.28, HIT, (-82, 0), ease="in")                               # 宙からの一射
-    add(17.42, BLOWN, (-60, -12), ease="out2")
-    add(17.62, SLIDE, (-36, 0), ease="in2")
+    add(16.70, DASH, (-62, 0), ease="in2")
+    add(16.80, W(DASH, lean=30), (-90, 0), ease="lin")                 # 一瞬で詰める
+    add(16.88, PALM, (-98, 0), ease="out")                             # 空を切る
+    add(16.98, W(PALM, lean=26, hip=(-6, -24)), (-104, 0), ease="out2")   # 勢いのまま前へ流れる
+    add(17.10, W(STANCE, lean=10), (-100, 0), ease="out")
+    add(17.16, W(GUARD, lean=-14, face="shout"), (-100, 0))            # 頭上を見上げる
+    add(17.28, HIT, (-98, 0), ease="in")                               # 宙からの一射
+    add(17.42, BLOWN, (-70, -16), ease="out2")
+    add(17.62, SLIDE, (-40, 0), ease="in2")
     add(17.80, CROUCH, (-30, 0), ease="out")
     add(18.10, STANCE, (-28, 0))
     add(18.22, BACKSTEP, (6, 0), ease="out2")
@@ -383,7 +391,7 @@ HP_DMG = {"block": 0.02, "break": 0.18, "blast": 0.18, "spike": 0.14, "gblock": 
 ARROWS = [(3.40, 3.60), (3.62, 3.82), (3.86, 4.06)]                    # 結晶の矢（撃つ, 着く）。ルミナのいた所へ
 SHOTS_R = [4.40, 4.80]                                                 # 魔法陣射撃（光線が出る時刻）
 CHAIN = 5.20                                                           # 連環陣（クリップの開始。放出は +0.3 秒）
-DASH_K = (6.72, 6.88)                                                  # 紺星の踏み込み（結晶の跡）
+DASH_K = (6.70, 6.86)                                                  # 紺星の踏み込み（結晶の跡）
 SPIKES_R = 8.40                                                        # 魔法陣展開の棘
 RAIN_K = [(9.28, 9.42), (9.40, 9.54), (9.52, 9.66)]                    # 宙からの結晶の雨
 BEAM_K = (12.60, 13.30)                                                # 蒼耀の奔流（幻を呑む）
@@ -399,25 +407,29 @@ ULT = (19.90, 22.62)
 RAIN_CLIP = ULT[1] - 0.82                                              # 降り注ぐ光線のクリップの開始
 RAIN_HITS = [22.12, 22.24, 22.36, 22.48]
 SLAMS = [(23.22, 1.2), (23.44, 0.6)]
-GUSTS = [(3.44, "r", -1), (3.74, "r", -1), (4.06, "r", 1), (16.82, "r", -1)]   # 風の踏み込み（時刻, 誰, 向き）
-DUSTS = [(3.99, "r", 0.8), (6.72, "k", 1.1), (7.38, "r", 1.0), (8.90, "r", 1.0), (9.10, "k", 1.0), (9.92, "k", 0.9),
-         (10.86, "r", 1.0), (15.20, "r", 0.8), (16.72, "k", 1.1), (17.62, "k", 1.0), (17.70, "r", 0.8), (18.22, "k", 0.9)]
+GUSTS = [(3.42, "r", -1), (3.76, "r", -1), (4.05, "r", 1), (16.82, "r", -1)]   # 風の踏み込み（時刻, 誰, 向き）
+DUSTS = [(3.99, "r", 0.8), (6.70, "k", 1.1), (7.38, "r", 1.0), (8.90, "r", 1.0), (9.10, "k", 1.0), (9.92, "k", 0.9),
+         (10.86, "r", 1.0), (15.20, "r", 0.8), (16.70, "k", 1.1), (17.62, "k", 1.0), (17.70, "r", 0.8), (18.22, "k", 0.9)]
 # 攻撃モーションの上乗せ（motion.py）：当たる（腕が伸び切る）時刻・種類・強さ・予備動作の長さ
 STRIKES = {
     "k": [Strike(3.40, "cast", 0.6, 0.07), Strike(3.62, "cast", 0.6, 0.07), Strike(3.86, "cast", 0.6, 0.07),
-          Strike(6.72, "dash", 1.0, 0.13), Strike(6.94, "punch", 1.2, 0.05),
+          Strike(6.70, "dash", 1.0, 0.13), Strike(6.94, "punch", 1.2, 0.05),
           Strike(9.28, "throw", 0.6, 0.06), Strike(9.40, "throw", 0.6, 0.05), Strike(9.52, "throw", 0.7, 0.05),
           Strike(10.00, "dash", 0.7, 0.07), Strike(10.12, "punch", 1.0, 0.07), Strike(10.32, "palm2", 1.0, 0.08),
           Strike(10.52, "kick", 1.1, 0.07), Strike(12.60, "cast2", 1.0, 0.15),
-          Strike(16.72, "dash", 1.0, 0.12), Strike(16.88, "punch", 1.1, 0.06), Strike(19.90, "cast2", 1.3, 0.15)],
-    "r": [Strike(4.06, "dash", 0.6, 0.06), Strike(4.38, "cast", 0.7, 0.08), Strike(4.78, "cast", 0.7, 0.07),
+          Strike(16.70, "dash", 1.0, 0.12), Strike(16.88, "punch", 1.1, 0.06), Strike(19.90, "cast2", 1.3, 0.15)],
+    "r": [Strike(4.05, "dash", 0.8, 0.06), Strike(4.38, "cast", 0.7, 0.08), Strike(4.78, "cast", 0.7, 0.07),
           Strike(5.24, "cast2", 0.9, 0.09), Strike(14.22, "cast", 0.6, 0.10), Strike(15.50, "cast", 0.8, 0.07),
           Strike(17.04, "throw", 0.8, 0.07), Strike(19.90, "cast2", 1.3, 0.15)],
 }
 REACTS = {"r": [], "k": []}                 # 受けた側ののけぞり：(時刻, 強さ)
+RECOILS = {"r": [], "k": []}                # 撃った側の反動（遠距離の当たり）：(時刻, 強さ)
+MELEE = ("blast", "palm", "kick", "spike", "shard")
 for _t, _w, _k, _fl, _st, _amp in HITS:
     if _k != "illusion":
-        REACTS[_w].append((_t, {"block": 0.25, "gblock": 0.25, "shard": 0.4}.get(_k, 0.45 * _amp)))
+        REACTS[_w].append((_t, {"block": 0.3, "gblock": 0.3, "shard": 0.5}.get(_k, 0.55 * _amp)))
+        if _k not in MELEE and _k != "final":
+            RECOILS["r" if _w == "k" else "k"].append((_t, 0.35 + 0.15 * _amp))
 
 
 HUD_ = hud.HUD(dict(name=NAME_L, mod=rumina, color=LIME, flip=True), dict(name=NAME_R, mod=konsei, color=INDIGO))
@@ -570,8 +582,11 @@ def build(write, window=None):
             new_hit = hits.pop(f_src)
             stop_left = new_hit[3] if FX["hitstop"] else 0
             kb_w, kb_amp = new_hit[0], new_hit[4]
-            if FX["knockback"]:                         # 攻撃の向きへ押し出され、ゆっくり滑って戻る
-                recoil[kb_w] = [recoil[kb_w][0], (1 if kb_w == "k" else -1) * (1.2 + 1.6 * kb_amp)]
+            if FX["knockback"]:                         # 攻撃の向きへ大きく押し出され、ゆっくり滑って戻る
+                sg_ = 1 if kb_w == "k" else -1
+                recoil[kb_w] = [recoil[kb_w][0], sg_ * (1.6 + 2.2 * kb_amp)]
+                ag_ = "r" if kb_w == "k" else "k"       # 攻撃した側も動かす：打撃は手応えの押し返し、遠距離は反動
+                recoil[ag_] = [recoil[ag_][0], -sg_ * (0.5 + 0.5 * kb_amp)]
             if FX["cam_zoom"]:
                 zoom.v += 0.010 * kb_amp                                              # 強さに比例した寄り
             if FX["shake"]:                             # 打たれた向きへ振れて減衰する揺れ（強さで振れ幅と長さ）
@@ -589,7 +604,7 @@ def build(write, window=None):
         for c, ks, mod, flipped in (("r", rks, rumina, True), ("k", kk, konsei, False)):
             p, pos, rot, sq = ksample(ks, t)
             p = dict(p)
-            p = motion.apply(p, motion.offsets(t, STRIKES[c], REACTS[c], FX), LEGS)     # 予備動作・フォロー・のけぞり
+            p = motion.apply(p, motion.offsets(t, STRIKES[c], REACTS[c], FX, RECOILS[c]), LEGS)     # 予備動作・フォロー・のけぞり
             dl = p["lean"] - prev_lean[c] if prev_lean[c] is not None and not stopped else 0.0
             prev_lean[c] = p["lean"]
             rc = recoil[c]
@@ -599,7 +614,7 @@ def build(write, window=None):
             if not stopped:
                 rc[0] += rc[1]
                 rc[1] *= 0.62
-                rc[0] = max(-12.0, min(12.0, rc[0] * 0.965))
+                rc[0] = max(-18.0, min(18.0, rc[0] * 0.965))
             hip_w = (pos[0] + (-1 if flipped else 1) * p["hip"][0], pos[1] + p["hip"][1])
             vx = vy = 0.0
             if prev[c] is not None and not stopped:
@@ -829,7 +844,7 @@ def build(write, window=None):
                 bfx.add("circle_charge", "lime", f_src, lambda fs: live["rhand"], 1.4, time=1.0)
             if f_src == fr(19.20):
                 bfx.add("circle_charge", "konsei", f_src, lambda fs: live["khand"], 1.2, time=0.7)
-            for td in (DASH_K[0], 10.0, 16.72):  # 紺星の踏み込み：残像（左へ）
+            for td in (DASH_K[0], 10.0, 16.70):  # 紺星の踏み込み：残像（左へ）
                 if f_src == fr(td):
                     bfx.add("trail", "konsei", f_src, (kh[0] + 4, kh[1] - 14), 1.0, flip=True)
             for tg_ in (6.54, 9.84, 10.14, 16.54):   # 予備動作：踏み込み・打撃の直前に力が手もとへ集まる
@@ -888,7 +903,7 @@ def build(write, window=None):
                 u0, u1 = (f_src - fr(TELE[0])) / (0.07 * FPS), (f_src - fr(TELE[0]) + 1) / (0.07 * FPS)
                 scatter_motes(vanished_pixels(im_, xy_, u0, u1), wind=(-0.05, -0.02), sp=(0.5, 1.4))
             if f_src == fr(TELE[1]) - 6:
-                converge_motes((CX - 118, GROUND - 48 - 14), 50, 22, 8)
+                converge_motes((CX - 132, GROUND - 56 - 14), 50, 22, 8)
             # ---- 環状展開
             if f_src == fr(RING):
                 clips.add("ru_ring", f_src, lambda fs: live["kchest"], KR)
@@ -1196,7 +1211,7 @@ def cues():
     add(5.74, "c.land", "k", 0.8)
     # 紺星の見せ場（予備動作 → 急加速 → 打撃）
     add(6.60, "c.swing", "k", 0.6)
-    add(6.72, "k.dash", "k", 1.1)
+    add(6.70, "k.dash", "k", 1.1)
     add(6.88, "c.swing", "k", 1.0)
     add(7.08, "c.jump", "r", 0.6)
     add(7.38, "c.land", "r", 1.0)
@@ -1237,7 +1252,7 @@ def cues():
         laser(th - 0.16, th - 0.06, th, "r", "k", 1.1 if big else 0.85, fade=th in (CLONES[-1][1], AIR_HIT))
     add(CLONE_SHOW[1], "r.vanish", "r", 0.7)
     add(16.58, "c.swing", "k", 0.6)
-    add(16.72, "k.dash", "k", 1.1)
+    add(16.70, "k.dash", "k", 1.1)
     add(16.84, "c.swing_heavy", "k", 1.0)
     add(TELE[0], "r.windstep", "r", 1.1)
     add(TELE[0] + 0.02, "r.vanish", "r", 0.6)

@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 60
+BASE = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else "before_vol2"   # 改善前の動画のフォルダ（out/ の下）
 
 
 def frames_of(path, idx, w=480, h=270, crop=None):
@@ -31,7 +32,7 @@ def main():
     step = int(sys.argv[sys.argv.index("--step") + 1]) if "--step" in sys.argv else 2
     cols = int(sys.argv[sys.argv.index("--cols") + 1]) if "--cols" in sys.argv else 8
     title = sys.argv[sys.argv.index("--title") + 1] if "--title" in sys.argv else ""
-    _, tr, _ = pickle.load(open(os.path.join(HERE, "out", "before_vol2", "track_before.pkl"), "rb"))
+    _, tr, _ = pickle.load(open(os.path.join(HERE, "out", BASE, "track_before.pkl"), "rb"))
     f0, f1 = round(a * FPS), round(b * FPS)
     bi = [i for i, x in enumerate(tr) if f0 <= x[0] <= f1][::step][:cols]
     n_after = int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
@@ -44,7 +45,7 @@ def main():
         ai = list(range(0, n_after, step))[:cols]
     crop = sys.argv[sys.argv.index("--crop") + 1].replace(",", ":") if "--crop" in sys.argv else None
     W, H = (400, round(400 * int(crop.split(":")[1]) / int(crop.split(":")[0]))) if crop else (480, 270)
-    top = frames_of(os.path.join(HERE, "out", "before_vol2", "fight4_before.mp4"), bi, W, H, crop)
+    top = frames_of(os.path.join(HERE, "out", BASE, "fight4_before.mp4"), bi, W, H, crop)
     bot = frames_of(after, ai, W, H, crop)
     pad = 34
     sheet = Image.new("RGB", (cols * W, 2 * H + pad * 2), (14, 12, 30))

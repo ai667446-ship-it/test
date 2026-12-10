@@ -89,6 +89,36 @@ def streak_smear(layer_size, im, pos, v, strength, seed):
     return sm.rotate(-ang, resample=Image.NEAREST, center=(cx, cy))
 
 
+def speed_lines(layer_size, im, pos, v, strength, col, seed):
+    """輪郭から伸びる速度線：体の後ろ側の端から少し離して、動きと逆向きに流れる細い線（行ごとに長さ・すき間・明るさが違う）"""
+    W, H = layer_size
+    base = Image.new("RGBA", (W, H))
+    _place(base, im, pos)
+    ang = math.degrees(math.atan2(v[1], v[0]))
+    cx, cy = pos[0] + im.width / 2, pos[1] + im.height / 2
+    a = np.array(base.rotate(ang, resample=Image.NEAREST, center=(cx, cy)))
+    alpha = a[..., 3] > 0
+    out = np.zeros_like(a)
+    rng = np.random.default_rng(seed)
+    rows = np.where(alpha.any(axis=1))[0]
+    light = np.array(col, np.float32) * 0.35 + 255 * 0.65
+    for y in rows[::2]:
+        if rng.random() < 0.35:
+            continue
+        xs = np.where(alpha[y])[0]
+        gap = int(rng.integers(2, 7))
+        L = int(strength * rng.uniform(14, 46))
+        x1 = xs[0] - gap
+        for k in range(L):
+            xx = x1 - k
+            if xx < 0:
+                break
+            f = (1 - k / L) ** 1.3
+            out[y, xx, :3] = light.astype(np.uint8)
+            out[y, xx, 3] = int(210 * f)
+    return Image.fromarray(out, "RGBA").rotate(-ang, resample=Image.NEAREST, center=(cx, cy))
+
+
 def dir_blur(layer_size, im, pos, v, strength):
     """動きの向きだけに伸びるブラー（進行方向の後ろへずらした絵の平均）"""
     W, H = layer_size
@@ -237,7 +267,7 @@ class Speed:
             alpha = (0.62 * (1 - u) ** 1.2 + 0.1) * linger
             br = 0.0
             if self.on("ghost_break") and (k > 0 or self.n % 3 == 0):
-                br = min(1.0, 0.35 + 0.5 * u)
+                br = min(1.0, 0.35 + 0.5 * u + 0.5 * self.fast_ago / 10)     # 時間がたつほど崩れて消える
             g = ghost_image(gim, self.theme, u, alpha, gv, 1 - 0.08 * u, br, self.seed + self.n * 7 + k)
             lay = Image.new("RGBA", (W, H))
             _place(lay, g, (gpos[0], gpos[1] + (gim.height - g.height)))
@@ -278,7 +308,10 @@ class Speed:
             tr = self._trails(W, H)
             if tr is not None:
                 back.append(tr)
-        # ---- ブラー
+        # ---- 速度線（速い移動のあいだ）
+        if self.on("speed_lines") and not stopped and spd > self.th["ghost"] * 1.3:
+            back.append(speed_lines(size, im, pos, v, min(1.6, spd / 5.0), self.theme, self.seed + self.n))
+        # ---- ブラー（短時間のモーションブラー）
         if self.on("blur") and self.blur > 0.05:
             back.append(dir_blur(size, im, pos, v if spd > 0.1 else (1, 0), self.blur))
         # ---- スメア
