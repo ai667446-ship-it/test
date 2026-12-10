@@ -101,7 +101,7 @@ function save(){ try { localStorage.setItem("pf-done", JSON.stringify(done)); } 
 function progress(){
   document.getElementById("prog").innerHTML = ["k","r","b"].map(g => {
     const all = CARDS.filter(c => c.g === g), n = all.filter(c => done[c.g + c.id]).length;
-    return `<div class="pg ${g}"><b>${n}/${all.length}</b><span>${NAME[g]}</span><div class="bar"><i style="width:${all.length ? n / all.length * 100 : 0}%"></i></div></div>`;
+    return `<div class="pg ${g}"><b>${all.length ? n + "/" + all.length : "揃った"}</b><span>${NAME[g]}</span><div class="bar"><i style="width:${all.length ? n / all.length * 100 : 100}%"></i></div></div>`;
   }).join("");
 }
 
