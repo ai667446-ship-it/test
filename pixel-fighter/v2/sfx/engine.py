@@ -35,6 +35,9 @@ BUSES = {
     "tail": dict(gain=-9.0, voices=10, send=0.35),      # 余韻・破片・消散
     "amb": dict(gain=-24.0, voices=2, send=0.0),        # 環境音
     "ui": dict(gain=-5.0, voices=8, send=0.15),         # 対戦表示の演出
+    # 必殺専用：音量ではなく「低音・空間の広がり・持続・衝撃の重なり」で格を上げる。
+    # 長い残響（ホール 2.6 秒・左右で別の響き）へ多めに送り、左右に広げ、低音の圧縮も通常より緩める
+    "ult": dict(gain=-4.0, voices=14, send=0.20, hall=0.55, width=1.6, low_boost=5.0),
 }
 MASTER_DB = 0.0
 TARGET_LUFS = -14.0          # TikTok 向けのラウドネス
@@ -237,6 +240,12 @@ class Mixer:
         gl, gr = math.cos((pan + 1) * math.pi / 4) * 1.41, math.sin((pan + 1) * math.pi / 4) * 1.41
         data = data * db(g) * np.array([gl, gr], np.float32)
         start = int((t + L.get("at", 0.0)) * SR)
+        # 打撃（impact・ult バス）は「音の頭」ではなく「ピークの立ち上がり」を命中の瞬間に合わせる：
+        # 最初の 150ms で最大値の半分を超える所まで、鳴らし始めを前へずらす（ゆっくり膨らむ爆発音でも遅れない）
+        if L.get("align", L.get("bus") in ("impact", "ult") and not L.get("sustain") and L.get("synth") != "sub"):
+            head = np.abs(data[: int(0.15 * SR)]).max(1)
+            if len(head) and head.max() > 0:
+                start -= int(np.argmax(head > 0.5 * head.max()))
         if start < 0:
             data, start = data[-start:], 0
         self.voices.append(dict(bus=L.get("bus", "attack"), start=start, data=data,
@@ -263,11 +272,15 @@ class Mixer:
         self._limit_voices()
         buses = {b: np.zeros((n, 2), np.float32) for b in BUSES}
         send = np.zeros((n, 2), np.float32)
+        hall_send = np.zeros((n, 2), np.float32)
         for v in self.voices:
             d = v["data"][: max(0, n - v["start"])]
             buses[v["bus"]][v["start"]:v["start"] + len(d)] += d
             if v["send"]:
                 send[v["start"]:v["start"] + len(d)] += d * v["send"]
+            hs = BUSES[v["bus"]].get("hall", 0.0)
+            if hs:
+                hall_send[v["start"]:v["start"] + len(d)] += d * hs
         if ambience:
             fn, a = self.bank.pick("night_wind", self.rng)
             if a is not None:
@@ -287,19 +300,34 @@ class Mixer:
             if r > p:
                 duck[p:r] = np.minimum(duck[p:r], lvl + (1 - lvl) * np.linspace(0, 1, r - p) ** 2)
         mix = np.zeros((n, 2), np.float32)
+        mix_ult = np.zeros((n, 2), np.float32)            # 必殺は低音の圧縮を別に（緩く）かける
         for b, cfg in BUSES.items():
             y = buses[b] * db(cfg["gain"])
+            if cfg.get("low_boost"):                      # 低音を持ち上げる（120Hz 未満）
+                y = y + filt(y, lp=120) * (db(cfg["low_boost"]) - 1)
+            if cfg.get("width"):                          # 左右の広がり（中央はそのまま、左右の差を強める）
+                mid, side = (y[:, 0] + y[:, 1]) / 2, (y[:, 0] - y[:, 1]) / 2 * cfg["width"]
+                y = np.stack([mid + side, mid - side], 1)
             if b in ("move", "tail", "amb", "magic"):
                 y = y * duck[:, None]
-            mix += y
+            if b == "ult":
+                mix_ult += y
+            else:
+                mix += y
         rev = signal.fftconvolve(filt(send, hp=200, lp=7000), reverb_ir(), axes=0)[:n].astype(np.float32)
         mix += rev * db(-12)
+        if np.abs(hall_send).max() > 0:                    # 必殺の広い残響（左右を入れ替えて広げる）
+            hall = signal.fftconvolve(filt(hall_send, hp=120, lp=6000), reverb_ir(rt=2.6, pre=0.03, seed=11), axes=0)[:n]
+            mix += hall[:, ::-1].astype(np.float32) * db(-10)
         # 低音の重なりすぎを抑える（80Hz 未満だけをゆるく圧縮）／耳に刺さる高音を抑える
-        low = filt(mix, lp=90)
-        high = mix - low
-        env = signal.sosfilt(signal.butter(1, 8, fs=SR, output="sos"), np.abs(low).max(1))
-        g = np.where(env > 0.25, (0.25 / np.maximum(env, 1e-6)) ** 0.5, 1.0).astype(np.float32)
-        mix = low * g[:, None] + high
+        def low_comp(m, thr, ratio_pow):
+            low = filt(m, lp=90)
+            high = m - low
+            env = signal.sosfilt(signal.butter(1, 8, fs=SR, output="sos"), np.abs(low).max(1))
+            g = np.where(env > thr, (thr / np.maximum(env, 1e-6)) ** ratio_pow, 1.0).astype(np.float32)
+            return low * g[:, None] + high
+        # 通常：80Hz 未満を 0.25 からゆるく圧縮（重なりすぎを防ぐ）。必殺：0.6 から、さらに緩く（重低音を残す）
+        mix = low_comp(mix, 0.25, 0.5) + low_comp(mix_ult, 0.6, 0.35)
         mix = filt(mix, hp=30)
         shelf = filt(mix, hp=7500)
         mix = mix - shelf * (1 - db(-3))                  # 7.5kHz より上を約 3dB 下げる

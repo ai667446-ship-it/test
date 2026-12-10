@@ -78,44 +78,22 @@ ev("k.palm.hit", L("punch", "impact", gain=0, which=(1, 5)), L("hit_heavy", "imp
 ev("k.kick.hit", L("hit_heavy", "impact", gain=0, which=(2,)), L("punch", "impact", gain=-3, which=(1, 3)),
    L("ice_crack", "impact", gain=-10, which=(1,)), SUB(gain=-5, len=0.6), L("debris", "tail", gain=-16, len=0.6), duck=0.55)
 # 魔法陣：発動の共鳴（鉢）→ 展開のきらめき → 完成の解放
-ev("k.circle", L("bowl", "magic", gain=-2, which=(1,), len=2.5), L("chime", "magic", gain=-12, which=(2,)),
-   L("glass_ding", "magic", gain=-14, at=0.35, pitch=7, len=0.4))
 ev("k.spikes", L("ice_crack", "impact", gain=0, which=(1, 2)), L("glass_shatter", "impact", gain=-5, which=(3,)),
    L("boom", "impact", gain=-8, which=(2,), len=0.8, lp=1800), L("debris", "tail", gain=-12, which=(1, 3), len=1.0), SUB(gain=-8), duck=0.5)
 ev("k.shardrain.cast", L("whoosh_fast", "attack", gain=-8, pitch=4), L("glass_ding", "attack", gain=-12, pitch=8, len=0.25))
 ev("k.shard.hit", L("ice_crack", "impact", gain=-3, which=(1, 3)), L("punch", "impact", gain=-6, which=(3,)),
    L("glass_shatter", "tail", gain=-14, len=0.5), duck=0.3)
 # 蒼耀の奔流（光線の 4 段階）：充填 → 発射の衝撃 → 持続 → 着弾
-ev("k.beam.charge", L("charge", "magic", gain=-4, which=(3,)), L("riser", "magic", gain=-8, which=(3,), len=1.4),
-   L("bowl", "magic", gain=-8, which=(1,), len=1.6, pitch=-3), L("chime", "tail", gain=-14, which=(1,), len=1.5))
 ev("k.beam.fire", L("boom", "impact", gain=-2, which=(2,), len=1.4), L("glass_shatter", "attack", gain=-6, which=(1,), len=0.8),
    L("laser_shot", "attack", gain=-5, which=(2,), pitch=-4), L("metal_ring", "tail", gain=-12, which=(2,), pitch=-5), SUB(gain=-4, len=0.7),
    duck=0.5)
 ev("k.beam.loop", L("beam_loop", "magic", gain=-3, which=(1,), sustain=True, release=0.3, pitch_var=0, offset=0.4),
    L("chime", "magic", gain=-16, which=(2,), sustain=True, release=0.5, pitch=2, hp=2000))
 # 必殺の決着での結晶の崩壊（星が砕ける）
-ev("k.star.shatter", L("glass_shatter", "impact", gain=-2, which=(1, 3)), L("chime", "tail", gain=-10, which=(1, 2)),
-   L("ice_crack", "impact", gain=-6))
 
 # ================================================================== 影環ルミナ（黄緑の魔力・圧縮・毒）
 # 魔法陣：不気味な低い唸り＋滑るような展開音＋泡
-ev("r.circle", L("drone_low", "magic", gain=-3, which=(2,), len=0.9, fade_out=0.35, offset=1.0),
-   L("magic_spell", "magic", gain=-10, which=(4,), lp=6000, pitch=-3), L("bubbles", "tail", gain=-16, which=(3,), len=0.6, pitch=-5))
-ev("r.circle.big", L("drone_low", "magic", gain=0, which=(1, 2), len=2.0, offset=2.0, fade_out=0.6),
-   L("magic_spell", "magic", gain=-8, which=(4,), pitch=-5), L("bubbles", "tail", gain=-12, which=(1, 3), len=1.4, pitch=-7),
-   L("riser", "magic", gain=-10, which=(2,), offset=1.6, len=1.8))
 # 光線の 4 段階：充填（押し縮められる粘り）→ 発射（詰まったエネルギーの破裂）→ 持続 → 着弾（焼ける泡・気化）
-ev("r.laser.charge", L("slime", "magic", gain=-8, pitch=-6, which=(1,)), L("charge", "magic", gain=-8, which=(1,), len=0.5, pitch=-3),
-   L("bubbles", "magic", gain=-16, which=(3,), len=0.35, pitch=-4))
-ev("r.laser.fire", L("laser_shot", "attack", gain=-3, which=(2, 4), pitch=-1), L("boom", "attack", gain=-10, which=(4,), lp=900, len=0.35),
-   L("gas_hiss", "attack", gain=-12, which=(1,), len=0.25, hp=2500), SUB(bus="attack", gain=-12, len=0.25, sub=(140, 60)), duck=0.2)
-ev("r.laser.travel", L("beam_loop", "magic", gain=-10, which=(3,), sustain=True, release=0.12, pitch=3, pitch_var=0),
-   L("gas_hiss", "magic", gain=-20, which=(1,), sustain=True, release=0.12, hp=3000))
-ev("r.laser.impact", L("punch", "impact", gain=-2, which=(5, 1)), L("acid_sizzle", "tail", gain=-6, which=(1, 2), len=0.8),
-   L("slime", "impact", gain=-8, which=(1,)), L("gas_hiss", "tail", gain=-14, which=(1,), len=0.5, hp=1500), SUB(gain=-9, len=0.35),
-   duck=0.4)
-ev("r.laser.block", L("block", "impact", gain=-3, which=(1, 2)), L("acid_sizzle", "tail", gain=-10, which=(1,), len=0.5),
-   L("metal_ring", "impact", gain=-10, which=(4,)), duck=0.25)
 ev("r.chain.pass", L("laser_shot", "attack", gain=-6, which=(1, 4), pitch=2), L("magic_spell", "attack", gain=-14, which=(2,), len=0.3, pitch=4))
 ev("r.chain.break", L("glass_shatter", "impact", gain=-1, which=(1, 2)), L("boom", "impact", gain=-4, which=(2,), len=1.0),
    L("acid_sizzle", "tail", gain=-6, which=(2,)), L("bubbles", "tail", gain=-12, which=(1,), len=1.0, pitch=-4), SUB(gain=-5), duck=0.55)
@@ -136,32 +114,107 @@ ev("r.clone", L("gas_hiss", "magic", gain=-10, which=(3,), reverse=True, len=0.5
 ev("r.guard", L("block", "impact", gain=-4, which=(1,)), L("dash_wind", "move", gain=-8, which=(1,)),
    L("ice_crack", "tail", gain=-14, which=(3,), len=0.3), duck=0.2)
 # 必殺「万環レーザー」：溜め → 急激な増幅 → 解放 → 持続 → 降り注ぐ光線 → 大きな衝撃と余韻
-ev("r.ult.charge", L("drone_low", "magic", gain=0, which=(1,), offset=12.0, len=1.4, fade_in=0.3),
-   L("bubbles", "magic", gain=-10, which=(1, 3), pitch=-8, len=1.3), L("slime", "magic", gain=-10, which=(2,), pitch=-8, at=0.5))
-ev("r.ult.riser", L("riser", "magic", gain=-2, which=(2,), offset=2.2, len=1.8), L("charge", "magic", gain=-6, which=(4,), len=1.2, pitch=-5))
-ev("r.ult.fire", L("explosion", "impact", gain=-2, which=(3,), len=2.5), L("laser_shot", "attack", gain=-3, which=(2,), pitch=-6),
-   L("gas_hiss", "attack", gain=-8, which=(2,), len=0.8), SUB(gain=-2, len=0.9, decay=0.5), duck=0.6, duck_len=0.4)
-ev("r.ult.loop", L("beam_loop", "magic", gain=-2, which=(1,), sustain=True, release=0.4, pitch=-3, pitch_var=0, offset=0.6),
-   L("bubbles", "magic", gain=-12, which=(1,), sustain=True, release=0.4, pitch=-6),
-   L("drone_low", "magic", gain=-6, which=(2,), sustain=True, release=0.5, offset=1.0))
-ev("r.rain", L("laser_shot", "attack", gain=-5, which=(1, 4), pitch=3), L("acid_sizzle", "tail", gain=-10, which=(1,), len=0.4),
-   L("punch", "impact", gain=-8, which=(5,)), duck=0.2)
-ev("r.final", L("explosion", "impact", gain=0, which=(2, 3)), L("boom", "impact", gain=-2, which=(2, 3)),
-   L("glass_shatter", "impact", gain=-6, which=(1,)), L("acid_sizzle", "tail", gain=-4, which=(2,)),
-   L("gas_hiss", "tail", gain=-8, which=(2,), len=1.5), L("bubbles", "tail", gain=-10, which=(1,), pitch=-6),
-   L("debris", "tail", gain=-8, which=(3,)), SUB(gain=0, len=1.4, decay=0.7, sub=(80, 30)), duck=0.75, duck_len=1.2)
 # 光線どうしのぶつかり合い（必殺の押し合い）
-ev("x.clash.loop", L("beam_loop", "magic", gain=-4, which=(1,), sustain=True, release=0.5, offset=1.5, pitch=2),
-   L("drone_low", "magic", gain=-4, which=(1,), sustain=True, release=0.5, offset=13.0),
-   L("acid_sizzle", "magic", gain=-14, which=(2,), sustain=True, release=0.4))
-ev("x.clash.beat", L("boom", "impact", gain=-6, which=(1, 2), len=0.8), L("glass_shatter", "tail", gain=-14, len=0.4),
-   L("acid_sizzle", "tail", gain=-12, which=(1,), len=0.4), SUB(gain=-10, len=0.4), duck=0.3)
 
 # ================================================================== 被弾（共通の重さの基準＋属性の色）
 ev("hit.crystal", L("punch", "impact", gain=0, which=(1, 5)), L("hit_heavy", "impact", gain=-5, which=(2,)),
    L("ice_crack", "impact", gain=-6, which=(1, 2)), L("glass_shatter", "tail", gain=-14, len=0.6), SUB(gain=-6), duck=0.55)
 ev("hit.light", L("punch", "impact", gain=-2, which=(3, 5)), L("cloth", "move", gain=-12), SUB(gain=-14, len=0.25), duck=0.3)
 ev("illusion.pierce", L("boom", "impact", gain=-8, which=(2,), len=0.6, lp=1500), L("glass_ding", "tail", gain=-12, pitch=-5, len=0.8))
+
+# ================================================================== 光線の 5 段階（ルミナ）
+# 発射前：エネルギーが集まる低い振動（溜めの長さに合わせて伸びる）→ 発射の瞬間：鋭い空気の破裂
+# → 飛翔中：高密度のエネルギーが流れる持続音 → 命中：爆発＋重い衝撃 → 消失：散っていくエネルギーの残響
+ev("r.laser.charge", L("drone_low", "magic", gain=-2, which=(2,), offset=2.0, sustain=True, release=0.03, lp=600, fade_in=0.04),
+   L("charge", "magic", gain=-10, which=(3,), len=0.4, pitch=-7, lp=3000),
+   L("slime", "magic", gain=-12, pitch=-8, which=(1,), len=0.4),
+   SUB(bus="magic", gain=-10, len=0.3, sub=(55, 45), decay=0.3))
+ev("r.laser.fire", L("boom", "attack", gain=-4, which=(4,), hp=1800, len=0.10),            # 空気が裂ける鋭い破裂
+   L("laser_shot", "attack", gain=-4, which=(2, 4), pitch=-1),
+   L("gas_hiss", "attack", gain=-10, which=(1,), len=0.14, hp=3000),
+   SUB(bus="attack", gain=-9, len=0.22, sub=(150, 55)), duck=0.25)
+ev("r.laser.travel", L("beam_loop", "magic", gain=-8, which=(3,), sustain=True, release=0.10, pitch=3, pitch_var=0),
+   L("beam_loop", "magic", gain=-16, which=(1,), sustain=True, release=0.10, hp=1500, offset=0.8),
+   L("gas_hiss", "magic", gain=-18, which=(1,), sustain=True, release=0.10, hp=3000))
+ev("r.laser.impact", L("explosion", "impact", gain=-5, which=(1,), len=0.8),                # 爆発
+   L("boom", "impact", gain=-6, which=(2,), len=0.7, lp=1600),                            # 重い衝撃
+   L("punch", "impact", gain=-3, which=(5, 1)),
+   L("acid_sizzle", "tail", gain=-8, which=(1, 2), len=0.8), L("slime", "impact", gain=-12, which=(1,)),
+   SUB(gain=-5, len=0.45, decay=0.3), duck=0.45)
+ev("r.laser.block", L("block", "impact", gain=-3, which=(1, 2)), L("explosion", "impact", gain=-12, which=(1,), len=0.5),
+   L("metal_ring", "impact", gain=-10, which=(4,)), L("acid_sizzle", "tail", gain=-12, which=(1,), len=0.5),
+   SUB(gain=-10, len=0.3), duck=0.3)
+ev("r.laser.fade", L("chime", "tail", gain=-16, which=(2,), pitch=-7, lp=5000, len=1.2, send=0.7),
+   L("gas_hiss", "tail", gain=-16, which=(1,), len=0.7, hp=1200, fade_in=0.05),
+   L("bowl", "tail", gain=-20, which=(2,), pitch=-12, len=1.0, send=0.8))
+# 紺星の光線も同じ段階：溜めに低い振動、消えるときに澄んだ残響
+ev("k.beam.charge", L("drone_low", "magic", gain=-4, which=(1,), offset=6.0, sustain=True, release=0.05, lp=500, fade_in=0.1),
+   L("charge", "magic", gain=-6, which=(3,)), L("riser", "magic", gain=-10, which=(3,), len=1.4),
+   L("bowl", "magic", gain=-10, which=(1,), len=1.6, pitch=-3), L("chime", "tail", gain=-16, which=(1,), len=1.5))
+ev("k.beam.fade", L("chime", "tail", gain=-12, which=(2,), len=1.4, send=0.7), L("glass_ding", "tail", gain=-16, which=(1,), pitch=-5, len=1.0),
+   L("bowl", "tail", gain=-18, which=(2,), pitch=-5, len=1.2, send=0.8))
+
+# ================================================================== 魔法陣の 4 段階（出現 → 回転 → 完成 → 発動）
+# 強さ s ＝ 陣の大きさ × 数の厚み（1.0 が普通の陣 1 つ）。厚いほど層が増え（min_s）、低音と残響が足される
+ev("r.circle.appear", L("magic_spell", "magic", gain=-8, which=(4,), pitch=-3, len=0.6),
+   L("drone_low", "magic", gain=-10, which=(2,), offset=1.0, len=0.5, fade_in=0.05, fade_out=0.3),
+   L("bubbles", "tail", gain=-18, which=(3,), len=0.5, pitch=-5, min_s=1.2))
+ev("r.circle.spin", L("drone_low", "magic", gain=-9, which=(2,), offset=3.0, sustain=True, release=0.15, lp=900),
+   L("beam_loop", "magic", gain=-20, which=(2,), sustain=True, release=0.15, hp=900, pitch=-7, min_s=1.3),
+   L("drone_low", "magic", gain=-12, which=(1,), offset=8.0, sustain=True, release=0.2, lp=200, min_s=1.6))
+ev("r.circle.complete", L("glass_ding", "magic", gain=-14, which=(1,), pitch=-8, lp=5000, len=0.5),
+   L("metal_ring", "magic", gain=-16, which=(2,), pitch=-9, len=0.6), SUB(bus="magic", gain=-16, len=0.2, min_s=1.2))
+ev("r.circle.fire", L("boom", "attack", gain=-10, which=(4,), hp=600, len=0.2),
+   L("magic_spell", "magic", gain=-10, which=(1,), len=0.6), L("gas_hiss", "magic", gain=-16, which=(1,), len=0.25, hp=2000),
+   L("explosion", "impact", gain=-14, which=(1,), lp=1200, len=0.6, min_s=1.4))
+ev("k.circle.appear", L("chime", "magic", gain=-10, which=(2,), len=0.8), L("glass_ding", "magic", gain=-16, which=(4,), pitch=5),
+   L("bowl", "magic", gain=-8, which=(1,), len=1.2, min_s=1.2))
+ev("k.circle.spin", L("bowl", "magic", gain=-12, which=(2,), sustain=True, release=0.3, lp=6000, offset=0.5),
+   L("chime", "magic", gain=-20, which=(2,), sustain=True, release=0.3, hp=2500),
+   L("drone_low", "magic", gain=-14, which=(1,), offset=4.0, sustain=True, release=0.3, lp=300, min_s=1.2))
+ev("k.circle.complete", L("glass_ding", "magic", gain=-9, which=(1,), len=0.8), L("metal_ring", "magic", gain=-12, which=(2,), pitch=3, len=0.8),
+   SUB(bus="magic", gain=-16, len=0.2, min_s=1.2))
+ev("k.circle.fire", L("metal_ring", "attack", gain=-8, which=(4,)), L("boom", "attack", gain=-10, which=(4,), hp=800, len=0.2),
+   L("chime", "magic", gain=-12, which=(3,), len=0.5), L("glass_shatter", "impact", gain=-14, which=(3,), len=0.6, min_s=1.4))
+
+# ================================================================== 必殺（ult バス：低音・ホールの残響・左右の広がり・持続・衝撃の重なり）
+# 通常技は impact／attack／magic バス（狭く短い残響）。必殺は同じ素材の種類でも ult バスに通し、
+# 衝撃は 2〜3 発を数十 ms ずつずらして重ね、重低音（SUB）を長く、持続音を 2 層以上にする
+ev("r.ult.charge", L("drone_low", "ult", gain=0, which=(1,), offset=12.0, sustain=True, release=0.2, fade_in=0.3),
+   L("bubbles", "ult", gain=-10, which=(1, 3), pitch=-8, len=1.3), L("slime", "ult", gain=-10, which=(2,), pitch=-8, at=0.5),
+   SUB(bus="ult", gain=-10, len=1.0, sub=(48, 40), decay=0.8))
+ev("r.ult.riser", L("riser", "ult", gain=-2, which=(2,), offset=2.2, len=1.8), L("charge", "ult", gain=-6, which=(4,), len=1.2, pitch=-5),
+   L("beam_loop", "ult", gain=-14, which=(2,), len=0.6, pitch=-5, fade_in=0.3))
+ev("r.ult.fire", L("explosion", "ult", gain=-2, which=(3,), len=2.5), L("laser_shot", "ult", gain=-3, which=(2,), pitch=-6),
+   L("boom", "ult", gain=-6, which=(2,), len=1.5, at=0.05), L("boom", "ult", gain=-8, which=(4,), hp=1200, len=0.15),
+   L("explosion", "ult", gain=-10, which=(1,), at=0.12, lp=2000),
+   L("gas_hiss", "ult", gain=-8, which=(2,), len=0.8), SUB(bus="ult", gain=-1, len=1.2, decay=0.7, sub=(80, 32)), duck=0.6, duck_len=0.4)
+ev("r.ult.loop", L("beam_loop", "ult", gain=-3, which=(1,), sustain=True, release=0.4, pitch=-3, pitch_var=0, offset=0.6),
+   L("beam_loop", "ult", gain=-12, which=(3,), sustain=True, release=0.3, pitch=-8, hp=600),
+   L("bubbles", "ult", gain=-12, which=(1,), sustain=True, release=0.4, pitch=-6),
+   L("drone_low", "ult", gain=-5, which=(2,), sustain=True, release=0.5, offset=1.0))
+ev("k.ult.fire", L("boom", "ult", gain=-3, which=(2,), len=1.4), L("glass_shatter", "ult", gain=-6, which=(1,), len=0.8),
+   L("laser_shot", "ult", gain=-6, which=(2,), pitch=-4), L("metal_ring", "ult", gain=-10, which=(2,), pitch=-5, at=0.06),
+   SUB(bus="ult", gain=-4, len=0.9, sub=(70, 35)))
+ev("k.ult.loop", L("beam_loop", "ult", gain=-5, which=(1,), sustain=True, release=0.3, pitch_var=0, offset=0.4),
+   L("chime", "ult", gain=-16, which=(2,), sustain=True, release=0.5, pitch=2, hp=2000),
+   L("bowl", "ult", gain=-14, which=(2,), sustain=True, release=0.5, pitch=-5))
+ev("x.clash.loop", L("beam_loop", "ult", gain=-5, which=(1,), sustain=True, release=0.5, offset=1.5, pitch=2),
+   L("drone_low", "ult", gain=-3, which=(1,), sustain=True, release=0.5, offset=13.0),
+   L("acid_sizzle", "ult", gain=-14, which=(2,), sustain=True, release=0.4))
+ev("x.clash.beat", L("boom", "ult", gain=-5, which=(1, 2), len=0.8), L("boom", "ult", gain=-10, which=(4,), at=0.04, hp=900, len=0.2),
+   L("glass_shatter", "ult", gain=-14, len=0.4), L("acid_sizzle", "tail", gain=-12, which=(1,), len=0.4),
+   SUB(bus="ult", gain=-6, len=0.5, decay=0.4), duck=0.3)
+ev("r.rain", L("laser_shot", "ult", gain=-5, which=(1, 4), pitch=3), L("explosion", "ult", gain=-12, which=(1,), len=0.5, at=0.03),
+   L("acid_sizzle", "tail", gain=-10, which=(1,), len=0.4), L("punch", "impact", gain=-8, which=(5,)),
+   SUB(bus="ult", gain=-12, len=0.3), duck=0.2)
+ev("r.final", L("explosion", "ult", gain=0, which=(2, 3)), L("boom", "ult", gain=-2, which=(2, 3), at=0.04),
+   L("explosion", "ult", gain=-6, which=(1,), at=0.10), L("boom", "ult", gain=-8, which=(4,), hp=1500, len=0.15),
+   L("glass_shatter", "ult", gain=-6, which=(1,)), L("acid_sizzle", "tail", gain=-4, which=(2,)),
+   L("gas_hiss", "tail", gain=-8, which=(2,), len=1.5), L("bubbles", "tail", gain=-10, which=(1,), pitch=-6),
+   L("debris", "tail", gain=-8, which=(3,)), SUB(bus="ult", gain=0, len=1.6, decay=0.8, sub=(80, 28)), duck=0.75, duck_len=1.2)
+ev("k.star.shatter", L("glass_shatter", "ult", gain=-2, which=(1, 3)), L("chime", "ult", gain=-10, which=(1, 2)),
+   L("ice_crack", "ult", gain=-6), L("glass_shatter", "ult", gain=-10, which=(2,), at=0.08))
 
 # ================================================================== 決着・対戦表示
 ev("ko", L("boom", "impact", gain=-2, which=(2,)), L("bowl", "tail", gain=-6, which=(2,), len=3.0),

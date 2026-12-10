@@ -66,12 +66,15 @@ const BFX = (() => {
 
   // ---- CSS（層の変形・発光・透明度は CSS 変数で決める）
   const STYLE = `
-.bfx-layer{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;visibility:hidden;
-  --x:0px;--y:0px;--r:0deg;--sx:1;--sy:1;--ax:0px;--ay:0px;--o:1;--glow:0px;--gc:transparent;--b:1;
-  transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--sx),var(--sy)) translate(var(--ax),var(--ay));
-  opacity:var(--o);filter:drop-shadow(0 0 var(--glow) var(--gc)) brightness(var(--b));}
+.bfx-layer{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;visibility:hidden;
+  --x:0px;--y:0px;--r:0deg;--sx:1;--sy:1;--ax:0px;--ay:0px;--o:1;--glow:0px;--gc:transparent;--b:1;opacity:var(--o);}
+.bfx-tf{position:absolute;left:0;top:0;transform-origin:0 0;
+  transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(var(--sx),var(--sy)) translate(var(--ax),var(--ay));}
+.bfx-layer.fx{filter:drop-shadow(0 0 var(--glow) var(--gc)) brightness(var(--b));}
 .bfx-layer.on{visibility:visible}
-.bfx-layer>svg{display:block;overflow:visible}`;
+.bfx-tf>svg{display:block;overflow:visible}`;
+  // 層の作り：外側 .bfx-layer（表示・透明度・発光のフィルター。画面の大きさのまま掛かる）
+  //           └ 内側 .bfx-tf（位置・回転・拡大の transform）└ SVG
   function injectStyle() {
     if (document.getElementById("bfx-style")) return;
     const s = document.createElement("style");
@@ -130,12 +133,25 @@ const BFX = (() => {
       const pal = spec.pal || "orig";
       const div = document.createElement("div");
       div.className = "bfx-layer bfx-" + spec.m;
-      div.appendChild(cloneSVG(spec.m, pal));
+      const tfd = document.createElement("div");
+      tfd.className = "bfx-tf";
+      div.appendChild(tfd);
+      let draw = null;
+      if (m.build) {                                   // 自作の部品：SVG を組み立てて、毎フレーム draw(u) で動かす
+        const z = m.size, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", `${-z / 2} ${-z / 2} ${z} ${z}`);
+        svg.setAttribute("width", z); svg.setAttribute("height", z);
+        const ramp = PALETTES[pal === "orig" ? "konsei" : pal] || PALETTES.konsei;
+        draw = m.build(svg, ramp, (spec.seed || 1) + (++serial));
+        tfd.appendChild(svg);
+      } else {
+        tfd.appendChild(cloneSVG(spec.m, pal));
+      }
       root.appendChild(div);
       div.style.setProperty("--ax", -m.anchor[0] + "px");
       div.style.setProperty("--ay", -m.anchor[1] + "px");
       const gc = mapColor("#36bfff", pal);
-      const L = { spec, div, m, t0: t0 + (spec.start || 0), life: spec.life || m.life || 1.0, gc };
+      const L = { spec, div, m, draw, t0: t0 + (spec.start || 0), life: spec.life || m.life || 1.0, gc };
       layers.push(L);
       return L;
     }
@@ -151,18 +167,24 @@ const BFX = (() => {
         start: (l.start || 0) * (opt.time || 1), life: l.life ? l.life * (opt.time || 1) : undefined,
       }), t0));
     }
-    function update(t) {
-      for (const L of layers) {
+    // 時刻を進める。終わった層は DOM から外す（autoRemove=false のときは残す：静止画の一覧など、時刻を戻す使い方用）
+    function update(t, autoRemove = true) {
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const L = layers[i];
         const { spec, div, m } = L;
         const dt = t - L.t0, u = dt / L.life;
         const on = dt >= 0 && u <= 1;
+        if (autoRemove && u > 1) { div.remove(); layers.splice(i, 1); continue; }
         div.classList.toggle("on", on);
         if (!on) continue;
-        // 素材自身の CSS アニメーション：経過時間に合わせて止めた位置に置く
-        const speed = m.life ? m.life / L.life : (spec.spin || 1);
-        for (const a of div.firstChild.getAnimations({ subtree: true })) {
-          a.pause();
-          a.currentTime = dt * 1000 * speed;
+        if (L.draw) L.draw(u, dt);
+        else {
+          // 素材自身の CSS アニメーション：経過時間に合わせて止めた位置に置く
+          const speed = m.life ? m.life / L.life : (spec.spin || 1);
+          for (const a of div.querySelector("svg").getAnimations({ subtree: true })) {
+            a.pause();
+            a.currentTime = dt * 1000 * speed;
+          }
         }
         const s = val(spec.s ?? 1, u), fl = spec.flip ? -1 : 1;
         div.style.setProperty("--x", val(spec.x ?? 0, u) + "px");
@@ -174,9 +196,15 @@ const BFX = (() => {
         if (spec.fadein) o *= Math.min(1, dt / spec.fadein);
         if (spec.fade) o *= Math.min(1, (L.life - dt) / spec.fade);
         div.style.setProperty("--o", Math.max(0, o));
-        div.style.setProperty("--glow", val(spec.glow ?? 0, u) + "px");
-        div.style.setProperty("--gc", L.gc);
-        div.style.setProperty("--b", val(spec.b ?? 1, u));
+        // 発光・明るさは使う層だけフィルターを掛ける（使わない層は transform と opacity だけ）
+        const gl = val(spec.glow ?? 0, u), br = val(spec.b ?? 1, u);
+        const need = gl > 0 || br !== 1;
+        div.classList.toggle("fx", need);
+        if (need) {
+          div.style.setProperty("--glow", gl + "px");
+          div.style.setProperty("--gc", L.gc);
+          div.style.setProperty("--b", br);
+        }
       }
     }
     // 終わった層を外す（ブラウザで繰り返し再生するとき用。書き出しでは使わなくてよい）
@@ -188,5 +216,7 @@ const BFX = (() => {
     return { spawn, preset, update, sweep, clear, layers };
   }
 
-  return { Stage, MAT, PALETTES, mapColor };
+  // 自作の部品を素材として登録する：{ life 秒, size 枠の大きさ px, build(svg, パレット, 種) → draw(u, 経過秒) }
+  function register(name, def) { MAT[name] = Object.assign({ anchor: [def.size / 2, def.size / 2] }, def); }
+  return { Stage, MAT, PALETTES, mapColor, register };
 })();

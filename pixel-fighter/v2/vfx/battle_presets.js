@@ -7,20 +7,22 @@ const BFX_PRESETS = {
   "layers": [
    {"m": "explosion", "s": 0.12, "life": 0.42, "glow": 4},
    {"m": "shockwave", "s": 0.13, "r": 90, "x": 8, "life": 0.36},
-   {"m": "particles", "s": 0.55, "x": 30, "start": 0.02, "life": 0.5, "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.55, "x": 30, "start": 0.02, "life": 0.5},
+   {"m": "particles", "s": 0.47, "x": 30, "start": 0.04, "life": 0.5, "r": 27}]},
  "hit_heavy": {"desc": "重い当たり：大きな爆ぜ＋輪 2 重＋粒 2 群", "w": 900, "h": 700, "c": [450, 350], "secs": 0.8,
   "layers": [
    {"m": "explosion", "s": 0.2, "life": 0.55, "glow": 6},
    {"m": "shockwave", "s": 0.2, "r": 90, "x": 10, "life": 0.42},
    {"m": "shockwave", "s": 0.3, "r": 90, "x": 30, "start": 0.06, "life": 0.5, "o": 0.7},
-   {"m": "particles", "s": 0.67, "x": 50, "start": 0.02, "life": 0.6, "glow": 3, "b": 1.6},
-   {"m": "particles", "s": 0.55, "x": -10, "r": 140, "start": 0.05, "life": 0.55, "pal": "white", "o": 0.8, "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.67, "x": 50, "start": 0.02, "life": 0.6},
+   {"m": "particles", "s": 0.55, "x": -10, "r": 140, "start": 0.05, "life": 0.55, "pal": "white", "o": 0.8}]},
  "kick": {"desc": "蹴り：振りの斬撃（0.08 秒前から）→ 重い当たり", "w": 1000, "h": 800, "c": [520, 400], "secs": 0.9,
   "layers": [
    {"m": "slash", "s": 0.2, "x": -70, "y": 10, "r": -12, "life": 0.22},
    {"m": "explosion", "s": 0.2, "start": 0.08, "life": 0.55, "glow": 6},
    {"m": "shockwave", "s": 0.22, "r": 90, "x": 12, "start": 0.08, "life": 0.42},
-   {"m": "particles", "s": 0.70, "x": 50, "start": 0.09, "life": 0.6, "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.7, "x": 50, "start": 0.09, "life": 0.6},
+   {"m": "particles", "s": 0.59, "x": 50, "start": 0.11, "life": 0.6, "r": 27}]},
  "trail": {"desc": "踏み込みの残像（後ろに流れる）", "w": 700, "h": 360, "c": [380, 180], "secs": 0.45,
   "layers": [
    {"m": "afterimage", "s": 0.15, "x": -50, "sy": 0.9, "life": 0.36, "o": 0.85}]},
@@ -28,7 +30,8 @@ const BFX_PRESETS = {
   "layers": [
    {"m": "ground-burst", "s": 0.15, "life": 0.6, "glow": 4},
    {"m": "shockwave", "s": 0.14, "sy": 0.32, "y": -2, "life": 0.45},
-   {"m": "particles", "s": 0.55, "y": -60, "start": 0.05, "life": 0.6, "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.55, "y": -60, "start": 0.05, "life": 0.6},
+   {"m": "particles", "s": 0.47, "y": -60, "start": 0.07, "life": 0.6, "r": 27}]},
  "ground_small": {"desc": "小さな着弾（矢・雨）", "w": 400, "h": 400, "c": [200, 300], "secs": 0.6,
   "layers": [
    {"m": "ground-burst", "s": 0.08, "life": 0.45},
@@ -36,42 +39,64 @@ const BFX_PRESETS = {
  "land": {"desc": "重い着地・叩きつけ（無属性）：地面の輪＋舞う粒", "w": 600, "h": 300, "c": [300, 200], "secs": 0.6,
   "layers": [
    {"m": "shockwave", "s": 0.13, "sy": 0.28, "life": 0.45, "pal": "white", "o": 0.8},
-   {"m": "particles", "s": 0.55, "sy": 0.5, "y": -14, "life": 0.5, "pal": "white", "o": 0.7, "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.55, "sy": 0.5, "y": -14, "life": 0.5, "pal": "white", "o": 0.7},
+   {"m": "particles", "s": 0.47, "sy": 0.5, "y": -14, "life": 0.5, "pal": "white", "o": 0.7, "r": 27, "start": 0.02}]},
  "barrier_break": {"desc": "障壁が割れる：紺星の輪と粒＋ルミナの爆ぜ", "w": 800, "h": 700, "c": [400, 350], "secs": 0.8,
   "layers": [
    {"m": "explosion", "s": 0.15, "life": 0.5, "pal": "lime", "glow": 6},
    {"m": "shockwave", "s": 0.24, "r": 90, "life": 0.45, "pal": "konsei"},
-   {"m": "particles", "s": 0.72, "x": 40, "start": 0.03, "life": 0.65, "pal": "konsei", "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.72, "x": 40, "start": 0.03, "life": 0.65, "pal": "konsei"},
+   {"m": "particles", "s": 0.61, "x": 40, "start": 0.05, "life": 0.65, "pal": "konsei", "r": 27}]},
  "ring_hit": {"desc": "全方位からの収束が当たる：爆ぜ＋丸い輪＋粒", "w": 900, "h": 800, "c": [450, 400], "secs": 0.85,
   "layers": [
    {"m": "explosion", "s": 0.24, "life": 0.6, "glow": 8},
    {"m": "shockwave", "s": 0.22, "sx": 0.75, "sy": 1.3, "life": 0.5},
-   {"m": "particles", "s": 0.80, "start": 0.03, "life": 0.65, "glow": 3, "b": 1.6},
-   {"m": "particles", "s": 0.56, "r": 180, "start": 0.06, "life": 0.6, "pal": "toxic", "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.8, "start": 0.03, "life": 0.65},
+   {"m": "particles", "s": 0.56, "r": 180, "start": 0.06, "life": 0.6, "pal": "toxic"}]},
  "clash": {"desc": "必殺の押し合いの拍：縦の輪＋粒（無属性＋両者の色）", "w": 700, "h": 600, "c": [350, 300], "secs": 0.6,
   "layers": [
    {"m": "shockwave", "s": 0.2, "r": 90, "life": 0.38, "pal": "white"},
-   {"m": "particles", "s": 0.55, "life": 0.5, "pal": "lime", "glow": 3, "b": 1.6},
-   {"m": "particles", "s": 0.55, "r": 180, "life": 0.5, "pal": "konsei", "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 0.55, "life": 0.5, "pal": "lime"},
+   {"m": "particles", "s": 0.55, "r": 180, "life": 0.5, "pal": "konsei"}]},
  "final": {"desc": "決着：大爆発＋2 重の輪＋地面の噴出＋毒の粒", "w": 1300, "h": 1000, "c": [650, 560], "secs": 1.2,
   "layers": [
-   {"m": "explosion", "s": 0.42, "life": 0.95, "glow": 10},
+   {"m": "explosion", "s": 0.42, "life": 0.95},
    {"m": "shockwave", "s": 0.34, "life": 0.6},
    {"m": "shockwave", "s": 0.5, "sy": 0.4, "y": 60, "start": 0.08, "life": 0.7, "o": 0.8},
    {"m": "ground-burst", "s": 0.24, "y": 70, "start": 0.05, "life": 0.75, "pal": "toxic"},
-   {"m": "particles", "s": 1.00, "start": 0.04, "life": 0.9, "glow": 3, "b": 1.6},
-   {"m": "particles", "s": 0.88, "r": 120, "start": 0.15, "life": 0.85, "pal": "toxic", "glow": 3, "b": 1.6}]},
+   {"m": "particles", "s": 1.0, "start": 0.04, "life": 0.9},
+   {"m": "particles", "s": 0.88, "r": 120, "start": 0.15, "life": 0.85, "pal": "toxic"}]},
  "circle_charge": {"desc": "手もとの魔法陣（横から見た縦長の陣）：溜めのあいだ回り続ける", "w": 360, "h": 360, "c": [180, 180], "secs": 1.0,
   "layers": [
    {"m": "magic-circle", "s": 0.24, "sx": 0.34, "life": 1.0, "fadein": 0.15, "fade": 0.2, "spin": 3, "glow": 4}]},
  "circle_floor": {"desc": "足もとの魔法陣（寝かせた陣）", "w": 600, "h": 300, "c": [300, 150], "secs": 1.0,
   "layers": [
    {"m": "magic-circle", "s": 0.32, "sy": 0.26, "life": 1.0, "fadein": 0.15, "fade": 0.25, "spin": 2, "glow": 4}]},
+ "anticip": {"desc": "予備動作：攻撃の直前に力が手もとへ集まる", "w": 300, "h": 300, "c": [150, 150], "secs": 0.2,
+  "layers": [
+   {"m": "glint", "s": 0.6, "life": 0.18}]},
+ "strike": {"desc": "打撃の軌跡：突き・掌打の向きへ一直線（+x）", "w": 460, "h": 200, "c": [400, 100], "secs": 0.25,
+  "layers": [
+   {"m": "thrust", "s": 0.9, "life": 0.22}]},
+ "ice_small": {"desc": "氷・結晶の属性（小）：水圧の三日月＋氷片", "w": 500, "h": 400, "c": [170, 200], "secs": 0.45,
+  "layers": [
+   {"m": "ice_burst", "s": 0.45, "life": 0.42}]},
+ "ice_heavy": {"desc": "氷・結晶の属性（大）", "w": 800, "h": 640, "c": [280, 320], "secs": 0.62,
+  "layers": [
+   {"m": "ice_burst", "s": 0.75, "life": 0.6}]},
+ "toxic_small": {"desc": "毒の属性（小）：侵食する霧＋紫と緑＋欠片", "w": 520, "h": 520, "c": [260, 290], "secs": 0.8,
+  "layers": [
+   {"m": "toxic_mist", "s": 0.5, "life": 0.78}]},
+ "toxic_heavy": {"desc": "毒の属性（大）：必殺・決着の毒霧", "w": 860, "h": 860, "c": [430, 480], "secs": 1.15,
+  "layers": [
+   {"m": "toxic_mist", "s": 0.95, "life": 1.1}]},
  "slash": {"desc": "斬撃（見本）", "w": 600, "h": 400, "c": [300, 200], "secs": 0.4,
-  "layers": [{"m": "slash", "s": 0.3, "life": 0.34}]},
+  "layers": [
+   {"m": "slash", "s": 0.3, "life": 0.34}]},
  "laser_shot": {"desc": "光線の発射→当たり（見本）：レーザー＋先端の爆ぜ＋粒", "w": 1000, "h": 400, "c": [80, 200], "secs": 0.8,
   "layers": [
    {"m": "laser", "s": 0.5, "life": 0.5, "glow": 4},
    {"m": "explosion", "s": 0.12, "x": 840, "start": 0.08, "life": 0.45},
-   {"m": "particles", "s": 0.55, "x": 840, "start": 0.1, "life": 0.5, "glow": 3, "b": 1.6}]}
+   {"m": "particles", "s": 0.55, "x": 840, "start": 0.1, "life": 0.5},
+   {"m": "particles", "s": 0.47, "x": 840, "start": 0.12, "life": 0.5, "r": 27}]}
 };

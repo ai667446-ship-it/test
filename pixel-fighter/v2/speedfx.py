@@ -137,9 +137,15 @@ class Speed:
         im, pos, spd, v, tip, stopped = self.cur
         W, H = size
         back = []
-        # ---- 多重残像
-        if max(h[2] for h in self.hist[-6:]) > self.th["ghost"] and not stopped:
-            for k, (ago, a, sh) in enumerate(((10, 0.22, -0.10), (7, 0.34, 0.08), (4, 0.48, -0.05))):
+        # ---- 多重残像：速さに応じて 2〜4 体。時間差で置き、古いものほど薄い。速い動きが終わっても数フレームかけて消える
+        recent = max(h[2] for h in self.hist[-6:])
+        self.fast_ago = 0 if recent > self.th["ghost"] else getattr(self, "fast_ago", 99) + 1
+        if self.fast_ago < 8 and not stopped:
+            n_g = 2 + (recent > self.th["ghost"] * 1.8) + (recent > self.th["ghost"] * 3.0)
+            linger = 1.0 - self.fast_ago / 8
+            sets = ((12, 0.16, 0.10), (10, 0.22, -0.10), (7, 0.34, 0.08), (4, 0.48, -0.05))[4 - n_g:]
+            for k, (ago, a, sh) in enumerate(sets):
+                a *= linger
                 if len(self.hist) <= ago:
                     continue
                 gim, gpos, _, gv = self.hist[-1 - ago]

@@ -242,6 +242,16 @@ def bfx_presets():
     return _json.loads(s)
 
 
+def bfx_version():
+    """ライブラリ・部品・組み合わせ・素材の中身が変わったら、連番を作り直すための短い印"""
+    import hashlib
+    h = hashlib.sha1()
+    for f in ("battlefx.js", "bfx_components.js", "battle_presets.js", "battle_pack/pack.js", "bfx.html"):
+        with open(os.path.join(VFX, f), "rb") as fh:
+            h.update(fh.read())
+    return h.hexdigest()[:8]
+
+
 class BattleFX:
     """add(組み合わせ, パレット, 開始（動きの時計のフレーム）, 中心（舞台座標・関数可）, 大きさ=1, flip=False, time=1)
       flip：左向きの攻撃（+x が攻撃の向き）。time：組み合わせ全体の時間の倍率（溜めの長さに合わせるなど）"""
@@ -259,7 +269,7 @@ class BattleFX:
             return self.seqs[key]
         P = self.P[name]
         secs = P["secs"] * time
-        tag = _re.sub(r"[^a-z0-9_]", "_", f"{name}_{pal}_{time:.3f}")
+        tag = _re.sub(r"[^a-z0-9_]", "_", f"{name}_{pal}_{time:.3f}") + "_" + bfx_version()
         seq = os.path.join(VFX, "out", "bfx_seq", tag)
         n = round(secs * 60)
         if not os.path.isdir(seq) or len(os.listdir(seq)) < n:

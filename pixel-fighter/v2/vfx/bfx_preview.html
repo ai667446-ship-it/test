@@ -51,6 +51,8 @@ body.sheet #sheet{display:block;padding:8px;background:#0d0b1c}
   </div>
   <h2>素材（8 枚・1920×1080 の素材を 1/5 で表示）</h2>
   <div class="grid" id="mats"></div>
+  <h2>自作の部品（コア・メイン・外周の 3 層。属性ごとの色はパレットで）</h2>
+  <div class="grid" id="comps"></div>
   <h2>攻撃ごとの組み合わせ（fight4 で使用。色は紺星／ルミナを交互に）</h2>
   <div class="grid" id="presets"></div>
 </main>
@@ -58,9 +60,11 @@ body.sheet #sheet{display:block;padding:8px;background:#0d0b1c}
 <script src="battle_pack/pack.js"></script>
 <script src="battle_presets.js"></script>
 <script src="battlefx.js"></script>
+<script src="bfx_components.js"></script>
 <script>
 const MATS = ["slash", "laser", "shockwave", "particles", "afterimage", "explosion", "magic-circle", "ground-burst"];
-const NAMES = { slash: "斬撃", laser: "レーザー", shockwave: "衝撃波", particles: "粒子", afterimage: "残像",
+const COMPS = ["glint", "thrust", "toxic_mist", "ice_burst"];
+const NAMES = { glint: "予備動作の光", thrust: "打撃の軌跡", toxic_mist: "毒霧", ice_burst: "氷と水圧の炸裂", slash: "斬撃", laser: "レーザー", shockwave: "衝撃波", particles: "粒子", afterimage: "残像",
   explosion: "爆発", "magic-circle": "魔法陣", "ground-burst": "地面の噴出" };
 const LABEL = { orig: "原本", konsei: "紺星", lime: "ルミナ", toxic: "毒", white: "無属性", ember: "炎", violet: "紫電" };
 const VIEW_W = 384, VIEW_H = 216;          // 素材の 1920×1080 を 1/5 にした枠
@@ -71,6 +75,7 @@ function matSpec(m, o) {
     x: VIEW_W / 2, y: VIEW_H / 2 };
   if (m === "laser") base.x = VIEW_W / 2 - (1800 - 120) / 2 * k;
   if (m === "ground-burst") base.y = VIEW_H * 0.84;
+  if (BFX.MAT[m].build) { base.s = 0.55 * o.scale; base.life = BFX.MAT[m].life / o.speed; }
   if (m === "magic-circle") { base.s = 0.25 * o.scale; base.fadein = 0.2; base.fade = 0.3; base.spin = 3 * o.speed; }
   return base;
 }
@@ -88,6 +93,7 @@ function makeCell(parent, title, sub, kind, key) {
   return cell;
 }
 MATS.forEach(m => makeCell(document.getElementById("mats"), NAMES[m], m + ".svg", "mat", m));
+COMPS.forEach(m => makeCell(document.getElementById("comps"), NAMES[m], "bfx_components.js", "mat", m));
 Object.entries(BFX_PRESETS).forEach(([k, p]) => makeCell(document.getElementById("presets"), k, p.desc, "preset", k));
 
 function fire(cell, now) {
@@ -152,6 +158,7 @@ function buildSheet() {
     }
   };
   MATS.forEach(m => addMat(m, "orig"));
+  addMat("glint", "lime"); addMat("thrust", "konsei"); addMat("toxic_mist", "lime"); addMat("ice_burst", "konsei");
   ["konsei", "lime", "white", "ember"].forEach(p => addMat("explosion", p));
   ["konsei", "lime"].forEach(p => addMat("slash", p));
   Object.entries(BFX_PRESETS).forEach(([k, P], i) => {
@@ -165,7 +172,7 @@ function buildSheet() {
       st.preset(k, P.c[0], P.c[1], { pal: i % 2 ? "lime" : "konsei" }, 0); stages.push([st, u * P.secs]);
     }
   });
-  window.onFrame = () => stages.forEach(([st, t]) => st.update(t));
+  window.onFrame = () => stages.forEach(([st, t]) => st.update(t, false));
   window.onFrame();
   window.VFX_READY = true;
 }
