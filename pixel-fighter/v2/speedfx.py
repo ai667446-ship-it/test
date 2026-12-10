@@ -13,8 +13,9 @@
   ② 流線：シルエットの後ろ側の端の色を、動きと逆向きに引き伸ばす（髪・袖・尻尾が筋になる）。行ごとに長さを変える
   ③ 輪郭の変形：動く向きに伸ばし、垂直方向に少し縮める
   3 フレーム続いたら必ず 1 フレーム以上は元の絵に戻す
-■ 多重残像：4・7・10 フレーム前の絵を、元の色を残したまま theme 色へ寄せて半透明に。1 枚ごとに少し傾け・伸ばす。
-  本体から 6 ドット以内の残像は出さない（本体を見やすく）
+■ 多重残像：速いほど数（2〜6 体）・尾の長さ・間隔が増える。古いほど薄く・小さく・暗く深い色、新しいものは明るく白寄り。
+  動く向きへ引き伸ばし、帯ごとにずらして欠く「形の崩れ」を混ぜる。本体から 5 ドット以内の残像は出さない
+■ 手足・髪・衣装の先の軌跡：速く動いた先だけ、速さに応じた長さの先細りの帯（芯は明るく）
 ■ ブラー：動きの向きにだけ伸びるぼかし（同じ絵を進行方向の後ろへずらして平均）。速さに合わせて強くなり、止まったら即消える
 """
 import math
@@ -105,23 +106,98 @@ def dir_blur(layer_size, im, pos, v, strength):
     return _alpha(out, 0.75 * min(1, strength))
 
 
-class Speed:
-    """1 キャラ分。theme：残像に寄せる色（キャラの代表色）"""
+def _shade(col, k):
+    """残像の色：新しい（k=0）は明るく白寄り、古い（k=1）は暗く深い色へ"""
+    c = np.array(col, np.float32)
+    light = c + (255 - c) * 0.55
+    deep = c * 0.55 + np.array((20, 14, 60), np.float32) * 0.45
+    return tuple(light * (1 - k) + deep * k)
 
-    def __init__(self, theme, seed=1, smear_speed=3.0, blur_speed=2.2, ghost_speed=2.0, tip_smear=5.0):
+
+def ghost_image(im, col, k, alpha, v, scale, breakup, seed):
+    """1 体ぶんの残像。k：0（新しい）〜1（古い）。v：速度。scale：大きさ。breakup：形の崩れ 0〜1"""
+    g = tint(im, _shade(col, k), 0.35 + 0.45 * k, alpha)
+    spd = math.hypot(*v)
+    if breakup > 0:                                    # 帯ごとに動きの逆向きへずらし、ところどころ欠く
+        a = np.array(g)
+        rng = np.random.default_rng(seed)
+        ux = -(1 if v[0] >= 0 else -1)
+        out = np.zeros_like(a)
+        for y0 in range(0, a.shape[0], 2):
+            r = rng.random()
+            if r < 0.18 * breakup:
+                continue                               # 欠け
+            sh = int(round(ux * rng.uniform(0, 1) ** 2 * (1 + spd * 0.9) * breakup))
+            band = a[y0:y0 + 2]
+            if sh > 0:
+                out[y0:y0 + 2, sh:] = band[:, :-sh]
+            elif sh < 0:
+                out[y0:y0 + 2, :sh] = band[:, -sh:]
+            else:
+                out[y0:y0 + 2] = band
+        g = Image.fromarray(out, "RGBA")
+    if k < 0.55:                                       # 新しい残像は明るい縁で背景から浮かせる
+        a = np.array(g)
+        m = a[..., 3] > 0
+        edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+        rim = np.array(col, np.float32) * 0.3 + 255 * 0.7
+        a[edge, :3] = rim.astype(np.uint8)
+        a[edge, 3] = np.minimum(255, a[edge, 3].astype(np.int32) * 2 + 40).astype(np.uint8)
+        g = Image.fromarray(a, "RGBA")
+    # 大きさ（古いほど小さい）と、動く向きへの引き伸ばし
+    sx = scale * (1 + min(0.35, spd * 0.04)) if abs(v[0]) >= abs(v[1]) else scale
+    sy = scale if abs(v[0]) >= abs(v[1]) else scale * (1 + min(0.35, spd * 0.04))
+    if abs(sx - 1) > 0.02 or abs(sy - 1) > 0.02:
+        w, h = g.size
+        g = g.transform(g.size, Image.AFFINE, (1 / sx, 0, w / 2 - w / 2 / sx, 0, 1 / sy, h - h / sy),
+                        resample=Image.NEAREST)
+    return g
+
+
+def ribbon(layer, pts, col, width, alpha):
+    """先細りの帯（古い点ほど細く薄い）。pts：古い → 新しい"""
+    d = ImageDraw.Draw(layer, "RGBA")
+    n = len(pts)
+    light = tuple(int(c + (255 - c) * 0.6) for c in col)
+    for i in range(1, n):
+        u = i / (n - 1)
+        a = int(255 * alpha * u ** 1.5)
+        w = max(1, int(round(width * u)))
+        p0, p1 = pts[i - 1], pts[i]
+        d.line([p0, p1], fill=tuple(col) + (int(a * 0.7),), width=w + 1)
+        if u > 0.5:
+            d.line([p0, p1], fill=light + (a,), width=max(1, w - 1))   # 芯は明るく
+
+
+class Speed:
+    """1 キャラ分。theme：残像に寄せる色（キャラの代表色）。opts：演出の ON/OFF（fxconf.FX）"""
+
+    def __init__(self, theme, seed=1, smear_speed=3.0, blur_speed=2.2, ghost_speed=2.0, tip_smear=5.0, opts=None):
         self.theme = theme
         self.hist = []              # (絵, 位置, 速さ, 速度ベクトル)
+        self.tips = []              # 手足・髪・衣装の先の位置の記録
         self.smear_run = 0          # 連続でスメアにしたフレーム数
         self.blur = 0.0
         self.seed = seed
+        self.n = 0
         self.th = dict(smear=smear_speed, blur=blur_speed, ghost=ghost_speed, tip=tip_smear)
+        self.opts = opts or {}
+        self.fast_ago = 99
+        self.peak = 0.0
 
-    def feed(self, im, pos, v, tip_speed=0.0, stopped=False):
-        """毎フレーム呼ぶ。v：腰の速度（舞台ドット/フレーム）。tip_speed：武器・手の先の速さ"""
+    def on(self, k):
+        return self.opts.get(k, True)
+
+    def feed(self, im, pos, v, tip_speed=0.0, stopped=False, tips=None):
+        """毎フレーム呼ぶ。v：腰の速度（舞台ドット/フレーム）。tip_speed：武器・手の先の速さ。tips：{名前: 舞台座標}"""
         spd = math.hypot(*v)
         self.cur = (im, pos, spd, v, tip_speed, stopped)
-        self.hist.append((im, pos, spd, v))
-        self.hist = self.hist[-14:]
+        self.n += 1
+        if not stopped:
+            self.hist.append((im, pos, spd, v))
+            self.hist = self.hist[-24:]
+            self.tips.append(tips or {})
+            self.tips = self.tips[-12:]
         # ブラー：速さで強くなり、止まったら即消える
         target = 0.0 if stopped else max(0.0, (spd - self.th["blur"]) / 3.0)
         self.blur = target if target > self.blur else (0.0 if target == 0 else self.blur * 0.5 + target * 0.5)
@@ -130,35 +206,80 @@ class Speed:
         """速い瞬間だけ。3 フレーム続いたら、次は必ず元の絵に戻す"""
         im, pos, spd, v, tip, stopped = self.cur
         fast = (spd > self.th["smear"] or tip > self.th["tip"]) and not stopped
-        return fast and self.smear_run < 3
+        return fast and self.smear_run < 3 and self.on("smear")
+
+    def _ghosts(self, W, H, pos, stopped):
+        """多重残像：速いほど数が多く・長く・間隔が広い。古いほど薄く・小さく・暗い色。形の崩れを混ぜる"""
+        out = []
+        recent = max(h[2] for h in self.hist[-6:]) if self.hist else 0
+        if recent > self.th["ghost"]:
+            self.fast_ago = 0
+            self.peak = max(recent, self.peak * 0.9)
+        else:
+            self.fast_ago += 0 if stopped else 1
+            if self.fast_ago > 10:
+                self.peak = 0.0
+        if self.fast_ago >= 10 or not self.hist:
+            return out
+        sp = max(recent, self.peak * (1 - self.fast_ago / 10))
+        r = sp / self.th["ghost"]                              # 1 = 出始め
+        n_g = int(max(2, min(6, 1 + r * 1.3)))                 # 2〜6 体
+        span = min(len(self.hist) - 1, int(5 + r * 3.2))       # 何フレーム前まで（速いほど長い尾）
+        if span < 2:
+            return out
+        linger = 1.0 - self.fast_ago / 10
+        for k in range(n_g):
+            u = (k + 1) / n_g                                  # 0→1：新しい→古い
+            ago = max(1, int(round(span * u ** 1.15)))
+            gim, gpos, _, gv = self.hist[-1 - ago]
+            if math.hypot(gpos[0] - pos[0], gpos[1] - pos[1]) < 5:
+                continue                                       # 本体に重なりすぎる残像は出さない
+            alpha = (0.62 * (1 - u) ** 1.2 + 0.1) * linger
+            br = 0.0
+            if self.on("ghost_break") and (k > 0 or self.n % 3 == 0):
+                br = min(1.0, 0.35 + 0.5 * u)
+            g = ghost_image(gim, self.theme, u, alpha, gv, 1 - 0.08 * u, br, self.seed + self.n * 7 + k)
+            lay = Image.new("RGBA", (W, H))
+            _place(lay, g, (gpos[0], gpos[1] + (gim.height - g.height)))
+            out.append(lay)
+        return out[::-1]                                       # 古いものから重ねる
+
+    def _trails(self, W, H):
+        """手足・髪・衣装の先の軌跡。速く動いた先だけ、速さに応じた長さで"""
+        if len(self.tips) < 3:
+            return None
+        lay = None
+        for name in self.tips[-1]:
+            pts = [t[name] for t in self.tips if name in t]
+            if len(pts) < 3:
+                continue
+            v = math.hypot(pts[-1][0] - pts[-2][0], pts[-1][1] - pts[-2][1])
+            vmax = max(math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) for i in range(len(pts) - 3, len(pts)))
+            if vmax < 2.2 or vmax > 30:
+                continue
+            L = int(min(len(pts), 3 + vmax * 0.9))
+            seg = pts[-L:]
+            if any(math.hypot(seg[i][0] - seg[i - 1][0], seg[i][1] - seg[i - 1][1]) > 30 for i in range(1, len(seg))):
+                continue
+            if lay is None:
+                lay = Image.new("RGBA", (W, H))
+            wide = 2.4 if name in ("hair", "cape") else 1.8
+            ribbon(lay, seg, self.theme, wide * min(1.6, 0.6 + vmax / 6), min(0.75, 0.25 + vmax / 10))
+        return lay
 
     def layers(self, size, subframes=None):
         """(本体の後ろに置く層のリスト, 本体の絵の層)。subframes：[(絵, 位置), ...] 直前→今の途中の姿（古い順）"""
         im, pos, spd, v, tip, stopped = self.cur
         W, H = size
         back = []
-        # ---- 多重残像：速さに応じて 2〜4 体。時間差で置き、古いものほど薄い。速い動きが終わっても数フレームかけて消える
-        recent = max(h[2] for h in self.hist[-6:])
-        self.fast_ago = 0 if recent > self.th["ghost"] else getattr(self, "fast_ago", 99) + 1
-        if self.fast_ago < 8 and not stopped:
-            n_g = 2 + (recent > self.th["ghost"] * 1.8) + (recent > self.th["ghost"] * 3.0)
-            linger = 1.0 - self.fast_ago / 8
-            sets = ((12, 0.16, 0.10), (10, 0.22, -0.10), (7, 0.34, 0.08), (4, 0.48, -0.05))[4 - n_g:]
-            for k, (ago, a, sh) in enumerate(sets):
-                a *= linger
-                if len(self.hist) <= ago:
-                    continue
-                gim, gpos, _, gv = self.hist[-1 - ago]
-                if math.hypot(gpos[0] - pos[0], gpos[1] - pos[1]) < 6:
-                    continue                                   # 本体に重なりすぎる残像は出さない
-                g = tint(gim, self.theme, 0.45 + 0.15 * k, a)
-                # 1 枚ごとに少し傾ける・伸ばす（同じ絵の複製にしない）
-                g = g.transform(g.size, Image.AFFINE, (1, sh, -sh * g.height / 2, 0, 1, 0), resample=Image.NEAREST)
-                lay = Image.new("RGBA", (W, H))
-                _place(lay, g, gpos)
-                back.append(lay)
+        if self.on("afterimage") and not stopped:
+            back += self._ghosts(W, H, pos, stopped)
+        if self.on("limb_trail") and not stopped:
+            tr = self._trails(W, H)
+            if tr is not None:
+                back.append(tr)
         # ---- ブラー
-        if self.blur > 0.05:
+        if self.on("blur") and self.blur > 0.05:
             back.append(dir_blur(size, im, pos, v if spd > 0.1 else (1, 0), self.blur))
         # ---- スメア
         body = Image.new("RGBA", (W, H))

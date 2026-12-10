@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import effects
@@ -37,6 +37,10 @@ import rumina
 import speedfx
 import stage
 import vfx_layer
+import fxconf
+import motion
+from motion import Strike
+from fxconf import FX
 import vs_intro
 from anim import (FPS, GROUND, TOP, MKey, Spring, ease, lerp, silhouette, bloom, compose_stage, shift, SHAKE,
                   OUT_W, OUT_H)
@@ -46,7 +50,7 @@ from fight3 import (STANCE, WINDUP, CAST, CAST2, STRAIN, CHARGE, CHARGE_UP, CIRC
 from poses import resolve, check
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DURATION = 29.24   # 動きの時計の長さ。ヒットストップ（計 45 フレーム）と合わせて出力がちょうど 30.00 秒
+DURATION = 29.0    # 動きの時計の長さ（HITS の下で、ヒットストップ込みで出力がちょうど 30.00 秒になるように決め直す）
 CX = stage.SW // 2
 LEGS = (rig7.THIGH, rig7.SHIN)
 NAME_L, NAME_R = "影環ルミナ", "紺星"
@@ -179,9 +183,9 @@ def konsei_keys():
     add(6.40, STANCE, (66, 0), ease="out")
     add(6.58, W(CROUCH, lean=16, hip=(0, -21)), (66, 0))               # 紺星の見せ場：踏み込む
     add(6.72, DASH, (20, 0), ease="in2")
-    add(6.88, W(PALM, f_up=150, f_low=220), (-50, 0), ease="out")
-    add(6.94, PALM, (-52, 0), ease="in")                               # 掌打
-    add(7.10, STANCE, (-50, 0), ease="out")
+    add(6.88, W(PALM, f_up=150, f_low=220), (-46, 0), ease="out")
+    add(6.94, PALM, (-48, 0), ease="in")                               # 掌打
+    add(7.10, STANCE, (-47, 0), ease="out")
     add(7.50, CIRCLE, (-50, 0))                                        # 魔法陣展開（ルミナの足もと）
     add(8.36, CHARGE_UP, (-50, 0), ease="in")
     add(8.60, STANCE, (-50, 0))
@@ -192,12 +196,12 @@ def konsei_keys():
         add(t0, AIR_THROW, (-72, -46), ease="in")
     add(9.70, JUMP, (-76, -24), ease="in2")
     add(9.92, CROUCH, (-80, 0), ease="in2")
-    add(10.00, DASH, (-82, 0), ease="in2")
-    add(10.12, PALM, (-82, 0), ease="in")                              # 掌
-    add(10.22, W(STANCE, lean=10), (-83, 0))
-    add(10.32, PALM2, (-84, 0), ease="in")                             # 掌
-    add(10.44, CHAMBER, (-86, 0))
-    add(10.52, KICK, (-86, 0), ease="in")                              # 蹴り
+    add(10.00, DASH, (-79, 0), ease="in2")
+    add(10.12, PALM, (-78, 0), ease="in")                              # 掌
+    add(10.22, W(STANCE, lean=10), (-79, 0))
+    add(10.32, PALM2, (-80, 0), ease="in")                             # 掌
+    add(10.44, CHAMBER, (-82, 0))
+    add(10.52, KICK, (-82, 0), ease="in")                              # 蹴り
     add(10.66, STANCE, (-86, 0), ease="out")
     add(10.90, BACKSTEP, (-62, 0), ease="out2")
     add(11.10, STANCE, (-52, 0))
@@ -303,6 +307,32 @@ def draw_char(mod, pose, pos, rot, sq_x, sq_y, flipped, flash=False):
     return im, (sx - piv[0], sy - piv[1]), (sx, sy), hand, chest
 
 
+def tips_of(mod, pose, pos, flipped, rot=0.0):
+    """手足・髪・衣装の先の舞台座標（軌跡用）。回転して倒れている間は出さない"""
+    if abs(rot) > 1:
+        return {}
+    r = resolve(pose, *LEGS)
+    sgn = -1 if flipped else 1
+    hx, hy = r["hip"]
+    up = math.radians(-90 - r["lean"])
+    T = lambda d, side: (hx + math.cos(up) * d + math.cos(up + math.pi / 2) * side,
+                         hy + math.sin(up) * d + math.sin(up + math.pi / 2) * side)
+    P_ = lambda a, L, ang: (a[0] + math.cos(math.radians(ang)) * L, a[1] + math.sin(math.radians(ang)) * L)
+    sh = T(13.2, -0.6)
+    out = {}
+    for k in "fb":
+        el = P_(sh, 7.2, r[k + "_up"])
+        out[k + "hand"] = P_(el, 8.5, r[k + "_low"])
+        hj = (hx - 0.8, hy + 0.5) if k == "f" else (hx + 1.2, hy + 0.5)
+        kn = P_(hj, rig7.THIGH, r[k + "_thigh"])
+        out[k + "foot"] = P_(kn, rig7.SHIN, r[k + "_shin"])
+    L = mod.LOOK
+    out["hair"] = T(L["hair_len"], L.get("hair_vol", 6) + pose.get("hair", 0) + 1.2)
+    if L["outfit"] == "coat":
+        out["cape"] = T(-14, 9 + pose.get("cape", 0) * 1.2)
+    return {n: (CX + pos[0] + sgn * x, GROUND + pos[1] + y) for n, (x, y) in out.items()}
+
+
 _NOISE = {}
 
 
@@ -338,15 +368,16 @@ def vanished_pixels(im, xy, u0, u1):
 
 # ------------------------------------------------------------------ 出来事
 # 当たり：(時刻, 誰が受けるか r/k, 種類, 光る F, 止める F, 揺れ)
-# ヒットストップは 1〜3 フレーム（受け流し 1・軽い 2・重い 3）。決着の一撃だけは「強烈な一撃の画面停止」として 8 フレーム
-HITS = [(4.46, "k", "block", 0, 1, 1), (4.86, "k", "block", 0, 1, 1), (5.56, "k", "break", 2, 3, 2),
-        (6.94, "r", "blast", 2, 3, 2), (8.40, "r", "spike", 2, 3, 2),
-        (9.42, "r", "gblock", 0, 1, 1), (9.54, "r", "gblock", 0, 1, 1), (9.66, "r", "shard", 1, 2, 1),
-        (10.12, "r", "palm", 1, 2, 1), (10.32, "r", "palm", 1, 2, 1), (10.52, "r", "kick", 2, 3, 2),
+# ヒットストップは 2〜4 フレーム（受け流し・軽い 2・中 3・重い 4）。決着の一撃だけは「強烈な一撃の画面停止」として 8 フレーム
+HITS = [(4.46, "k", "block", 0, 2, 1), (4.86, "k", "block", 0, 2, 1), (5.56, "k", "break", 2, 4, 2),
+        (6.94, "r", "blast", 2, 4, 2), (8.40, "r", "spike", 2, 3, 2),
+        (9.42, "r", "gblock", 0, 2, 1), (9.54, "r", "gblock", 0, 2, 1), (9.66, "r", "shard", 1, 2, 1),
+        (10.12, "r", "palm", 1, 3, 1), (10.32, "r", "palm", 1, 3, 1), (10.52, "r", "kick", 2, 4, 2),
         (12.66, "r", "illusion", 0, 2, 1),
-        (14.70, "k", "ring", 2, 3, 2), (15.66, "k", "laser", 1, 2, 1), (15.78, "k", "laser", 1, 2, 1),
-        (15.90, "k", "laser_big", 2, 3, 2), (17.28, "k", "laser_big", 2, 3, 2),
+        (14.70, "k", "ring", 2, 4, 2), (15.66, "k", "laser", 1, 3, 1), (15.78, "k", "laser", 1, 3, 1),
+        (15.90, "k", "laser_big", 2, 4, 2), (17.28, "k", "laser_big", 2, 4, 2),
         (22.62, "k", "final", 3, 8, 3)]
+DURATION = (30 * FPS - 1 - sum(h[4] for h in HITS)) / FPS   # ヒットストップ込みで出力がちょうど 30.00 秒
 HP_DMG = {"block": 0.02, "break": 0.18, "blast": 0.18, "spike": 0.14, "gblock": 0.01, "shard": 0.06, "palm": 0.06,
           "kick": 0.14, "illusion": 0.0, "ring": 0.16, "laser": 0.05, "laser_big": 0.11}
 ARROWS = [(3.40, 3.60), (3.62, 3.82), (3.86, 4.06)]                    # 結晶の矢（撃つ, 着く）。ルミナのいた所へ
@@ -371,6 +402,24 @@ SLAMS = [(23.22, 1.2), (23.44, 0.6)]
 GUSTS = [(3.44, "r", -1), (3.74, "r", -1), (4.06, "r", 1), (16.82, "r", -1)]   # 風の踏み込み（時刻, 誰, 向き）
 DUSTS = [(3.99, "r", 0.8), (6.72, "k", 1.1), (7.38, "r", 1.0), (8.90, "r", 1.0), (9.10, "k", 1.0), (9.92, "k", 0.9),
          (10.86, "r", 1.0), (15.20, "r", 0.8), (16.72, "k", 1.1), (17.62, "k", 1.0), (17.70, "r", 0.8), (18.22, "k", 0.9)]
+# 攻撃モーションの上乗せ（motion.py）：当たる（腕が伸び切る）時刻・種類・強さ・予備動作の長さ
+STRIKES = {
+    "k": [Strike(3.40, "cast", 0.6, 0.07), Strike(3.62, "cast", 0.6, 0.07), Strike(3.86, "cast", 0.6, 0.07),
+          Strike(6.72, "dash", 1.0, 0.13), Strike(6.94, "punch", 1.2, 0.05),
+          Strike(9.28, "throw", 0.6, 0.06), Strike(9.40, "throw", 0.6, 0.05), Strike(9.52, "throw", 0.7, 0.05),
+          Strike(10.00, "dash", 0.7, 0.07), Strike(10.12, "punch", 1.0, 0.07), Strike(10.32, "palm2", 1.0, 0.08),
+          Strike(10.52, "kick", 1.1, 0.07), Strike(12.60, "cast2", 1.0, 0.15),
+          Strike(16.72, "dash", 1.0, 0.12), Strike(16.88, "punch", 1.1, 0.06), Strike(19.90, "cast2", 1.3, 0.15)],
+    "r": [Strike(4.06, "dash", 0.6, 0.06), Strike(4.38, "cast", 0.7, 0.08), Strike(4.78, "cast", 0.7, 0.07),
+          Strike(5.24, "cast2", 0.9, 0.09), Strike(14.22, "cast", 0.6, 0.10), Strike(15.50, "cast", 0.8, 0.07),
+          Strike(17.04, "throw", 0.8, 0.07), Strike(19.90, "cast2", 1.3, 0.15)],
+}
+REACTS = {"r": [], "k": []}                 # 受けた側ののけぞり：(時刻, 強さ)
+for _t, _w, _k, _fl, _st, _amp in HITS:
+    if _k != "illusion":
+        REACTS[_w].append((_t, {"block": 0.25, "gblock": 0.25, "shard": 0.4}.get(_k, 0.45 * _amp)))
+
+
 HUD_ = hud.HUD(dict(name=NAME_L, mod=rumina, color=LIME, flip=True), dict(name=NAME_R, mod=konsei, color=INDIGO))
 
 
@@ -411,7 +460,7 @@ def dist(a, b):
 
 
 # ------------------------------------------------------------------ 組み立て
-def build(write):
+def build(write, window=None):
     """フレームを 1 枚ずつ write(RGB の bytes) へ流す（ffmpeg の標準入力）。
     戻り値：(フレーム数, 出力フレームごとの記録（音の時刻・左右の位置の換算用）, 決着表示の出力時刻)"""
     rk_ill, rk_real, kk = rumina_keys(), rumina_keys_real(), konsei_keys()
@@ -424,7 +473,9 @@ def build(write):
     slam_at = {fr(t): a for t, a in SLAMS}
     intro = vs_intro.make_intro()
 
-    springs = {c: (Spring(0.10, 0.16), Spring(0.08, 0.14)) for c in "rk"}
+    springs = {c: ((Spring(0.12, 0.10), Spring(0.09, 0.09)) if FX["secondary"] else (Spring(0.10, 0.16), Spring(0.08, 0.14)))
+               for c in "rk"}                    # 遅延運動：少し柔らかく、行き過ぎて戻る
+    prev_lean = {"r": None, "k": None}
     zoom = Spring(0.10, 0.30, 1.2)
     bg = stage.background_ruins(TOP)
     SW, SH = bg.size
@@ -439,6 +490,11 @@ def build(write):
     flash = {"r": 0, "k": 0}
     pulse = {"r": 0.0, "k": 0.0}
     shake_left = shake_amp = sh_i = 0
+    hshake = None              # 当たりの揺れ：(x の振れ, y の振れ, 経過, 長さ)
+    scr_flash = 0.0            # 画面の白いフラッシュ（その 1 フレームだけ）
+    shocks = []                # 大きな着弾の画面全体へ広がる衝撃の輪：[x, y（舞台）, 経過, 強さ]
+    lead = 0.0                 # 高速移動の向きへのカメラの先読み
+    zpunch = 0.0               # 必殺の発動の一瞬のズーム
     glow = None
     barrier = None
     circle_k = circle_r = None
@@ -448,7 +504,7 @@ def build(write):
     bursts = vfx_layer.Bursts()
     bfx = vfx_layer.BattleFX()          # Battle VFX Pack（全キャラ共通）：攻撃ごとの組み合わせ（vfx/battle_presets.js）
     PAL = {"k": "konsei", "r": "lime"}
-    speed = {"r": speedfx.Speed(LIME, seed=5), "k": speedfx.Speed(INDIGO, seed=8)}
+    speed = {"r": speedfx.Speed(LIME, seed=5, opts=FX), "k": speedfx.Speed(INDIGO, seed=8, opts=FX)}
     prev_hand = {"r": None, "k": None}
     live = {}
     impact_now = None
@@ -512,12 +568,18 @@ def build(write):
         new_hit = None
         if f_src in hits and stop_left == 0:
             new_hit = hits.pop(f_src)
-            stop_left = new_hit[3]
+            stop_left = new_hit[3] if FX["hitstop"] else 0
             kb_w, kb_amp = new_hit[0], new_hit[4]
-            recoil[kb_w] = [0.0, (1 if kb_w == "k" else -1) * (0.8 + 0.9 * kb_amp)]   # 打たれた向きへ押し戻される
-            zoom.v += 0.008 * kb_amp                                                  # 強さに比例した寄り
-            shake_left = max(stop_left + 4, 8)
-            shake_amp = new_hit[4]
+            if FX["knockback"]:                         # 攻撃の向きへ押し出され、ゆっくり滑って戻る
+                recoil[kb_w] = [recoil[kb_w][0], (1 if kb_w == "k" else -1) * (1.2 + 1.6 * kb_amp)]
+            if FX["cam_zoom"]:
+                zoom.v += 0.010 * kb_amp                                              # 強さに比例した寄り
+            if FX["shake"]:                             # 打たれた向きへ振れて減衰する揺れ（強さで振れ幅と長さ）
+                hd_ = 0.0 if kb_w == "k" else math.pi
+                A_ = 1.0 + 1.2 * kb_amp
+                hshake = [math.cos(hd_) * A_, math.sin(hd_) * A_ + 0.4 * A_, 0, int(6 + 4 * kb_amp)]
+            if FX["hit_flash"]:
+                scr_flash = 0.10 + 0.10 * new_hit[2] + (0.15 if new_hit[1] == "final" else 0.0)
         stopped = stop_left > 0
 
         # ---- 2人（と分身）
@@ -527,28 +589,32 @@ def build(write):
         for c, ks, mod, flipped in (("r", rks, rumina, True), ("k", kk, konsei, False)):
             p, pos, rot, sq = ksample(ks, t)
             p = dict(p)
+            p = motion.apply(p, motion.offsets(t, STRIKES[c], REACTS[c], FX), LEGS)     # 予備動作・フォロー・のけぞり
+            dl = p["lean"] - prev_lean[c] if prev_lean[c] is not None and not stopped else 0.0
+            prev_lean[c] = p["lean"]
             rc = recoil[c]
             if stopped and c == kb_w:                  # ヒットストップ中：受けた側が小刻みに震える
                 pos = (pos[0] + (1 if n_out % 2 else -1) * min(2, kb_amp), pos[1])
             pos = (pos[0] + rc[0], pos[1])
             if not stopped:
                 rc[0] += rc[1]
-                rc[1] *= 0.55
-                rc[0] *= 0.86
+                rc[1] *= 0.62
+                rc[0] = max(-12.0, min(12.0, rc[0] * 0.965))
             hip_w = (pos[0] + (-1 if flipped else 1) * p["hip"][0], pos[1] + p["hip"][1])
             vx = vy = 0.0
             if prev[c] is not None and not stopped:
                 vx, vy = hip_w[0] - prev[c][0], hip_w[1] - prev[c][1]
             if abs(vx) > 30 or abs(vy) > 30:           # 転移・入れ替わり（幻→本物）は速さに数えない
                 vx = vy = 0.0
-                speed[c] = speedfx.Speed(LIME if c == "r" else INDIGO, seed=5)
+                speed[c] = speedfx.Speed(LIME if c == "r" else INDIGO, seed=5, opts=FX)
                 hist[c] = []
             prev[c] = hip_w
             fwd = vx if flipped else -vx
             hsp, csp = springs[c]
             if not stopped:
-                hsp.step(max(-4, min(9, fwd * 2.6 + abs(vy) * 1.4)))
-                csp.step(max(-3, min(9, fwd * 3.0 + abs(vy) * 1.6)))
+                sec = 1.0 if FX["secondary"] else 0.0       # 体の傾きの速さ・上下の動きにも遅れてついていく
+                hsp.step(max(-4, min(9, fwd * 2.6 + abs(vy) * 1.4 + sec * (dl * 1.3 - vy * 0.8))))
+                csp.step(max(-3, min(9, fwd * 3.0 + abs(vy) * 1.6 + sec * (dl * 1.0 - vy * 0.6))))
             p["hair"] = hsp.x + 0.6 * math.sin(f * 0.05 + (0 if c == "r" else 2))
             p["cape"] = csp.x
             if c == "r" and r_mode != "show" and t > ILLUSION:          # 宙に浮くときは髪を風になびかせる
@@ -561,7 +627,8 @@ def build(write):
                 spd = hist[c][-1][2]
             hist[c].append((im, xy, spd))
             hist[c] = hist[c][-20:]
-            S[c] = dict(im=im, xy=xy, hip=hip, hand=hand, chest=chest, pose=p, ks=ks, mod=mod, flipped=flipped)
+            S[c] = dict(im=im, xy=xy, hip=hip, hand=hand, chest=chest, pose=p, ks=ks, mod=mod, flipped=flipped,
+                        tips=tips_of(mod, p, pos, flipped, rot))
             if not stopped:
                 pulse[c] *= 0.72
         clones = []
@@ -594,13 +661,19 @@ def build(write):
             hdir = 0.0 if who == "k" else math.pi
             ag = "r" if who == "k" else "k"
             laser = kind in ("break", "ring", "laser", "laser_big", "final", "block")
-            if fl > 0 and kind not in ("ring",):
+            if fl > 1 and kind not in ("ring",) and FX["hit_flash"]:
                 impact_now = ((S[ag]["im"], S[ag]["xy"]), (S[who]["im"], S[who]["xy"]), hit_pt, hdir)
-            if not laser and kind != "illusion":
-                bursts.add(f_src, hit_pt, hdir, 0.75 if fl > 1 else (0.55 if fl else 0.4))   # 新しい層と重なるので控えめに
+            if not laser and kind != "illusion" and not FX["fx_layers"]:
+                bursts.add(f_src, hit_pt, hdir, 0.75 if fl > 1 else (0.55 if fl else 0.4))   # 旧：放射の閃光（多層エフェクトを切ったとき）
+            col_ = (196, 244, 60) if ag == "r" else (140, 170, 255)
+            if FX["sparks"] and kind != "illusion":        # 火花：大きさ・速さ・寿命にばらつき。強さで数と勢い
+                n_ = {0: 10, 1: 16, 2: 24, 3: 40}[fl]
+                fx.add(effects.HitSparks(*hit_pt, hdir, n_, 3.2 + 1.0 * amp, 50 if kind != "ring" else 180, rng, col_))
+            if FX["shockwave"] and kind in ("block", "gblock", "palm", "shard", "spike", "laser"):
+                fx.add(effects.Shockwave(*hit_pt, hdir, 0.45 + 0.15 * fl, rng, span=140, thick=0.7))
             atk_flip = who == "r"                    # 紺星（右）の攻撃は左向き
             if kind == "block":
-                bfx.add("hit_small", "lime", f_src, hit_pt, 0.7)
+                bfx.add("impact_light" if FX["fx_layers"] else "hit_small", "lime", f_src, hit_pt, 0.7)
                 bfx.add("toxic_small", "lime", f_src, hit_pt, 0.55)
                 fx.add(effects.Sparks(*hit_pt, math.pi, 10, 3.5, 70, rng))
                 clips.add("ru_hit", f_src, hit_pt, KH * 0.7)
@@ -612,7 +685,7 @@ def build(write):
                     barrier = None
                 flash["k"], pulse["k"] = fl + 1, 0.22
                 fx.add(effects.Explosion(*hit_pt, 0.8, rng, color="lime"))
-                fx.add(effects.Shockwave(*hit_pt, 0.0, 1.0, rng))
+                FX["shockwave"] and fx.add(effects.Shockwave(*hit_pt, 0.0, 1.0, rng))
                 bfx.add("barrier_break", "orig", f_src, hit_pt, 1.0)
                 bfx.add("toxic_small", "lime", f_src, hit_pt, 0.9)
                 clips.add("ru_hit", f_src, hit_pt, KH * 1.2)
@@ -625,22 +698,28 @@ def build(write):
                     bfx.add("ground", "konsei", f_src, (at[0], GROUND), 1.3)
                     bfx.add("ice_heavy", "konsei", f_src, (at[0], GROUND - 10), 0.9)
                 else:
-                    bfx.add({"palm": "hit_small", "shard": "hit_small"}.get(kind, "hit_heavy"), "konsei", f_src, pt,
-                            {"palm": 0.8, "shard": 0.6, "blast": 0.9, "kick": 0.95}[kind], flip=atk_flip)
+                    if FX["fx_layers"]:                 # 中心光・割れ形 3 枚・暈・ばらつく火花の多層の閃光
+                        bfx.add("impact_light" if kind in ("palm", "shard") else "impact_heavy", "konsei", f_src, pt,
+                                {"palm": 0.85, "shard": 0.7, "blast": 0.9, "kick": 1.0}[kind], flip=atk_flip)
+                    else:
+                        bfx.add({"palm": "hit_small", "shard": "hit_small"}.get(kind, "hit_heavy"), "konsei", f_src, pt,
+                                {"palm": 0.8, "shard": 0.6, "blast": 0.9, "kick": 0.95}[kind], flip=atk_flip)
                 # 属性（氷・結晶）：水圧の三日月と氷片が打った向きへ
                 bfx.add("ice_small" if kind in ("palm", "shard") else "ice_heavy", "konsei", f_src, pt,
-                        {"palm": 1.0, "shard": 0.8, "blast": 1.0, "kick": 1.1, "spike": 1.0}[kind], flip=atk_flip)
-                fx.add(effects.Explosion(*pt, {"blast": 1.0, "kick": 0.9, "spike": 0.8}.get(kind, 0.5), rng, color="ice"))
+                        {"palm": 1.0, "shard": 0.8, "blast": 1.0, "kick": 1.1, "spike": 1.0}[kind] * (0.8 if FX["fx_layers"] else 1.0),
+                        flip=atk_flip)
+                fx.add(effects.Explosion(*pt, {"blast": 1.0, "kick": 0.9, "spike": 0.8}.get(kind, 0.5) * (0.6 if FX["fx_layers"] else 1.0),
+                                         rng, color="ice"))
                 fx.add(effects.Shards(*pt, 10 if kind != "palm" else 6, 4.0, rng, dir=d_, spread=0.8))
                 if kind in ("blast", "kick"):
-                    fx.add(effects.Shockwave(*pt, math.pi, 1.2, rng))
+                    FX["shockwave"] and fx.add(effects.Shockwave(*pt, math.pi, 1.2, rng))
                 flash["r"], pulse["r"] = fl + 1, 0.25 if fl > 1 else 0.15
                 glow = (pt[0], pt[1], 8, 8, 40 if fl > 1 else 24)
                 pass
                 if kind in ("blast", "spike", "shard"):
                     pass
             if kind == "gblock":
-                bfx.add("hit_small", "lime", f_src, hit_pt, 0.55, flip=True)
+                bfx.add("impact_light" if FX["fx_layers"] else "hit_small", "lime", f_src, hit_pt, 0.55, flip=True)
                 fx.add(effects.Shards(*hit_pt, 5, 3.0, rng))
                 scatter_motes([(hit_pt[0] + rng.uniform(-2, 2), hit_pt[1] + rng.uniform(-6, 6)) for _ in range(8)])
                 pass
@@ -654,8 +733,10 @@ def build(write):
                 c_ = S["k"]["chest"]
                 fx.add(effects.Explosion(*c_, 1.2, rng, color="lime"))
                 bfx.add("ring_hit", "lime", f_src, c_, 1.0)
+                if FX["cam_impact"]:
+                    shocks.append([c_[0], c_[1], 0, 0.6])
                 bfx.add("toxic_heavy", "lime", f_src, c_, 0.75)
-                fx.add(effects.Shockwave(*c_, 0.0, 1.2, rng, span=360, flat=0.8))
+                FX["shockwave"] and fx.add(effects.Shockwave(*c_, 0.0, 1.2, rng, span=360, flat=0.8))
                 glow = (c_[0], c_[1], 10, 10, 60)
                 pass
             if kind in ("laser", "laser_big"):
@@ -664,21 +745,29 @@ def build(write):
                 c_ = live.get("shot_at", S["k"]["chest"])
                 fx.add(effects.Explosion(*c_, 0.9 if big else 0.4, rng, color="lime"))
                 bfx.add("hit_heavy" if big else "hit_small", "lime", f_src, c_, 0.9 if big else 0.7)
+                if FX["fx_layers"]:
+                    bfx.add("impact_heavy" if big else "impact_light", "lime", f_src, c_, 0.7 if big else 0.55)
                 bfx.add("toxic_heavy" if big else "toxic_small", "lime", f_src, c_, 0.6 if big else 0.7)
                 if big:
-                    fx.add(effects.Shockwave(*c_, 0.0, 1.0, rng))
+                    FX["shockwave"] and fx.add(effects.Shockwave(*c_, 0.0, 1.0, rng))
                 glow = (c_[0], c_[1], 6, 6, 40 if big else 22)
                 pass
             if kind == "final":
                 fx.add(effects.Explosion(at[0], at[1] - 6, 2.6, rng, GROUND, color="lime"))
                 fx.add(effects.Explosion(at[0] + 10, at[1] + 4, 1.2, rng, GROUND, color="ice"))
                 bfx.add("final", "lime", f_src, (at[0], at[1] - 6), 1.0)
+                if FX["cam_impact"]:
+                    shocks.append([at[0], at[1] - 6, 0, 1.0])
+                if FX["ult_stages"]:                    # 余韻：爆発のあとに、地面の光の溜まり・崩れる煙・冷える残り火
+                    bfx.add("ult_afterglow", "lime", f_src + 14, (at[0] + 14, GROUND), 1.1)
                 bfx.add("toxic_heavy", "lime", f_src, (at[0], at[1] - 6), 1.3)
                 fx.add(effects.Shards(at[0], at[1] - 6, 30, 6.0, rng))
                 flash["k"], pulse["k"] = fl + 1, 0.3
                 glow = (at[0], at[1], 12, 12, 80)
                 pass
                 t_final_out = n_out / FPS
+            # 白いフラッシュ：受けた側は 1 フレーム（重い当たりは 2）だけ白く
+            flash[who] = (2 if fl > 1 else 1) if (FX["hit_flash"] and kind not in ("block", "gblock", "illusion")) else 0
 
         if not stopped:
             # ---- 結晶の矢 → ルミナのいた所に刺さる
@@ -754,8 +843,19 @@ def build(write):
             if f_src == fr(ULT[0] - 0.22):
                 bfx.add("anticip", "lime", f_src, lambda fs: live["rhand"], 2.4)
                 bfx.add("anticip", "konsei", f_src, lambda fs: live["khand"], 2.0)
-            if f_src == fr(ULT[0]):            # 必殺の発動：一気に寄る
-                zoom.v += 0.05
+            if f_src == fr(ULT[0]):            # 必殺の発動：一瞬のズーム
+                if FX["cam_zoom"]:
+                    zoom.v += 0.05
+                    zpunch = 0.16
+                if FX["ult_stages"]:            # 発動：白い閃光＋光柱＋六角の輪＋揺らぐ光芒（両者）
+                    bfx.add("ult_ignite", "lime", f_src, lambda fs: live["rhand"], 0.9)
+                    bfx.add("ult_ignite", "konsei", f_src, lambda fs: live["khand"], 0.8)
+                    scr_flash = max(scr_flash, 0.35) if FX["hit_flash"] else scr_flash
+                if FX["cam_impact"]:
+                    shocks.append([live["cxp"], live["cy"], 0, 0.7])
+            if FX["ult_stages"] and f_src == fr(ULT[0] - 0.95):   # エネルギー収束：らせんで吸い込む粒・縮む輪・脈打つ球
+                bfx.add("ult_converge", "lime", f_src, lambda fs: live["rhand"], 1.0, time=1.0)
+                bfx.add("ult_converge", "konsei", f_src + 6, lambda fs: live["khand"], 0.85, time=0.95)
             for tt_ in (6.89, 10.08, 10.28, 16.84):  # 掌打の軌跡（腕の向き＝左へ）
                 if f_src == fr(tt_):
                     h_ = S["k"]["hand"]
@@ -882,57 +982,60 @@ def build(write):
         if not stopped:
             fx.update()
         fx.events.clear()
-        fx_back, fx_front = fx.render()
+        comp = window is None or window[0] - 20 <= f_src <= window[1]
+        if comp:
+            fx_back, fx_front = fx.render()
 
-        # ---- 重ねる
-        st = Image.new("RGBA", bg.size)
-        st.alpha_composite(fx_back)
-        if ghost_r is not None:                       # 消えていく幻
-            gim, gxy, g0, glen = ghost_r
-            u = (f_src - g0) / glen
-            st.alpha_composite(phase_mask(gim, u, "out"), (int(round(gxy[0])), int(round(gxy[1]))))
-        for cl in clones:                             # 分身：ライムに寄せた半透明・走査線のちらつき
-            im_ = speedfx.tint(cl["im"], LIME, 0.42, 0.82)
-            a = np.array(im_)
-            a[(np.arange(a.shape[0]) + f) % 3 == 0, :, 3] //= 2
-            im_ = Image.fromarray(a, "RGBA")
-            if c_mode in ("in", "out"):
-                im_ = phase_mask(im_, c_u, c_mode)
-            st.alpha_composite(im_, (int(round(cl["xy"][0])), int(round(cl["xy"][1]))))
-        for c in ("k", "r"):
-            if c == "r" and r_mode == "hide":
-                continue
-            hd = S[c]["hand"]
-            tip = 0.0 if (prev_hand[c] is None or stopped) else math.hypot(hd[0] - prev_hand[c][0], hd[1] - prev_hand[c][1])
-            prev_hand[c] = hd
-            H_ = hist[c]
-            v = (0.0, 0.0) if (len(H_) < 2 or stopped) else (H_[-1][1][0] - H_[-2][1][0], H_[-1][1][1] - H_[-2][1][1])
-            if abs(v[0]) > 30 or abs(v[1]) > 30:
-                v = (0.0, 0.0)
-            sp = speed[c]
-            im_ = S[c]["im"]
-            if c == "r" and r_mode in ("in", "out"):
-                im_ = phase_mask(im_, r_u, r_mode)
-            sp.feed(im_, S[c]["xy"], v, min(tip, 12.0), stopped)
-            subs = None
-            if sp.wants_smear():
-                subs = []
-                for j in (3, 2, 1):
-                    q, qpos, qrot, qsq = ksample(S[c]["ks"], max(0.0, t - j / (4 * FPS)))
-                    q = dict(q)
-                    q["hair"], q["cape"] = S[c]["pose"]["hair"], S[c]["pose"]["cape"]
-                    qim, qxy, _, _, _ = draw_char(S[c]["mod"], q, qpos, qrot, 1, 1, S[c]["flipped"])
-                    if abs(qxy[0] - S[c]["xy"][0]) > 30:
-                        continue
-                    subs.append((qim, qxy))
-            back_, body_ = sp.layers(st.size, subs)
-            for L_ in back_:
-                st.alpha_composite(L_)
-            st.alpha_composite(body_)
-        st.alpha_composite(fx_front)
-        st = compose_stage(bg, st)
-        if impact_now is not None:
-            st = speedfx.impact_frame(st.size, impact_now[0], impact_now[1], impact_now[2], impact_now[3])
+            # ---- 重ねる
+            st = Image.new("RGBA", bg.size)
+            st.alpha_composite(fx_back)
+            if ghost_r is not None:                       # 消えていく幻
+                gim, gxy, g0, glen = ghost_r
+                u = (f_src - g0) / glen
+                st.alpha_composite(phase_mask(gim, u, "out"), (int(round(gxy[0])), int(round(gxy[1]))))
+            for cl in clones:                             # 分身：ライムに寄せた半透明・走査線のちらつき
+                im_ = speedfx.tint(cl["im"], LIME, 0.42, 0.82)
+                a = np.array(im_)
+                a[(np.arange(a.shape[0]) + f) % 3 == 0, :, 3] //= 2
+                im_ = Image.fromarray(a, "RGBA")
+                if c_mode in ("in", "out"):
+                    im_ = phase_mask(im_, c_u, c_mode)
+                st.alpha_composite(im_, (int(round(cl["xy"][0])), int(round(cl["xy"][1]))))
+            for c in ("k", "r"):
+                if c == "r" and r_mode == "hide":
+                    continue
+                hd = S[c]["hand"]
+                tip = 0.0 if (prev_hand[c] is None or stopped) else math.hypot(hd[0] - prev_hand[c][0], hd[1] - prev_hand[c][1])
+                prev_hand[c] = hd
+                H_ = hist[c]
+                v = (0.0, 0.0) if (len(H_) < 2 or stopped) else (H_[-1][1][0] - H_[-2][1][0], H_[-1][1][1] - H_[-2][1][1])
+                if abs(v[0]) > 30 or abs(v[1]) > 30:
+                    v = (0.0, 0.0)
+                sp = speed[c]
+                im_ = S[c]["im"]
+                if c == "r" and r_mode in ("in", "out"):
+                    im_ = phase_mask(im_, r_u, r_mode)
+                sp.feed(im_, S[c]["xy"], v, min(tip, 12.0), stopped,
+                        tips=S[c]["tips"] if not (c == "r" and r_mode != "show") else {})
+                subs = None
+                if sp.wants_smear():
+                    subs = []
+                    for j in (3, 2, 1):
+                        q, qpos, qrot, qsq = ksample(S[c]["ks"], max(0.0, t - j / (4 * FPS)))
+                        q = dict(q)
+                        q["hair"], q["cape"] = S[c]["pose"]["hair"], S[c]["pose"]["cape"]
+                        qim, qxy, _, _, _ = draw_char(S[c]["mod"], q, qpos, qrot, 1, 1, S[c]["flipped"])
+                        if abs(qxy[0] - S[c]["xy"][0]) > 30:
+                            continue
+                        subs.append((qim, qxy))
+                back_, body_ = sp.layers(st.size, subs)
+                for L_ in back_:
+                    st.alpha_composite(L_)
+                st.alpha_composite(body_)
+            st.alpha_composite(fx_front)
+            st = compose_stage(bg, st)
+            if impact_now is not None:
+                st = speedfx.impact_frame(st.size, impact_now[0], impact_now[1], impact_now[2], impact_now[3])
 
         # ---- カメラ
         vis_r = r_mode != "hide" or t < ILLUSION
@@ -941,7 +1044,14 @@ def build(write):
         tx_ = (rh[0] + kh[0]) / 2
         ty_ = GROUND - 50 - lift * 0.55
         fast_ = max(speed["r"].cur[2] if hasattr(speed["r"], "cur") else 0, speed["k"].cur[2] if hasattr(speed["k"], "cur") else 0)
-        camx += (tx_ - camx) * min(0.28, 0.10 + 0.04 * fast_)       # 高速移動ではカメラの追従を速める
+        if FX["cam_follow"]:                     # 高速移動：動く向きへ先回りし、追従も速める
+            vxs = [speed[c].cur[3][0] for c in "rk" if hasattr(speed[c], "cur") and speed[c].cur[2] > 1.6]
+            tl = max(-14.0, min(14.0, (max(vxs, key=abs) if vxs else 0.0) * 4.0))
+            lead += (tl - lead) * (0.25 if abs(tl) > abs(lead) else 0.08)
+            tx_ += lead
+            camx += (tx_ - camx) * min(0.30, 0.10 + 0.05 * fast_)
+        else:
+            camx += (tx_ - camx) * 0.10
         camy += (ty_ - camy) * 0.15
         dd = abs(kh[0] - rh[0])
         zt = max(1.0, min(1.5, 300 / (dd + 130)))
@@ -951,10 +1061,20 @@ def build(write):
         # 大規模攻撃（降り注ぐ光線）：寄りをいったん引いて全体を見せる → 決着で戻す
         wide = ease("io", min(1.0, max(0.0, (t - RAIN_CLIP - 0.1) / 0.35))) * (1.0 if t < ULT[1] else 0.0)
         z = zoom.step(zt - 0.1 * intro_z - lift * 0.006 + (0.07 if stopped else 0.0) - 0.06 * ult + 0.16 * push * (1 - 0.8 * wide))
-        z = max(1.0, z)
+        z = max(1.0, z + zpunch)
+        zpunch *= 0.84
         vw, vh = stage.SW / z, stage.SH / z
         cx_, cy_ = camx, camy
-        if shake_left > 0:
+        if hshake is not None:                    # 当たりの揺れ：打たれた向きへ大きく振れ、逆へ戻りながら減衰
+            hx_, hy_, age_, len_ = hshake
+            dec = math.exp(-age_ / (len_ / 2.6))
+            ph = math.cos(age_ * math.pi * 0.85)
+            cx_ += hx_ * dec * ph + hy_ * 0.0
+            cy_ += hy_ * dec * ph * 0.6 + abs(hx_) * 0.25 * dec * math.sin(age_ * 2.2)
+            hshake[2] += 1
+            if hshake[2] >= len_:
+                hshake = None
+        if shake_left > 0 and FX["shake"]:
             dx, dy = SHAKE[sh_i % len(SHAKE)]
             sh_i += 1
             k = shake_left / 10
@@ -965,35 +1085,54 @@ def build(write):
         cy_ = min(max(cy_, vh / 2), SH - vh / 2)
         x0, y0 = max(0.0, cx_ - vw / 2), max(0.0, cy_ - vh / 2)
         box = (x0, y0, min(SW, x0 + vw), min(SH, y0 + vh))
-        frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
-        to_scr = lambda q: ((q[0] - box[0]) * (OUT_W / vw), (q[1] - box[1]) * (OUT_W / vw))
-        if impact_now is None:
-            clips.draw(frame, f_src, to_scr, OUT_W / vw)
-            bfx.draw(frame, f_src, to_scr, OUT_W / vw)
-        bursts.draw(frame, f_src, to_scr, OUT_W / vw)
-        impact_now = None
-        sc = OUT_W / vw
-        for gx, gy, rad, strength in fx.glows:
-            frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc, min(0.9, strength)))
-        if glow:
-            gx, gy, left, total, rad = glow
-            frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc,
-                                        0.95 * (left / total) ** 0.7))
-            glow = (gx, gy, left - 1, total, rad) if left > 1 else None
-        t_ko = (t_final_out + 1.2) if t_final_out is not None else 99
-        t_out = n_out / FPS
         for c in "rk":
             if lag_wait[c] > 0:
                 lag_wait[c] -= 1
             else:
                 lag[c] += (hp[c] - lag[c]) * 0.12
-        hud_t0 = INTRO_END + 0.4
-        HUD_.draw(frame, hp["r"], hp["k"], lag["r"], lag["k"], 99 - max(0.0, t_out - hud_t0),
-                  alpha=max(0.0, min(1.0, (t_out - hud_t0) / 0.2)))
-        if n_out < vs_intro.N:
-            frame.alpha_composite(intro.frame(n_out))
-        overlay(frame, t_out, t_ko)
-        write(frame.convert("RGB").tobytes())
+        if comp:
+            frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
+            to_scr = lambda q: ((q[0] - box[0]) * (OUT_W / vw), (q[1] - box[1]) * (OUT_W / vw))
+            if impact_now is None:
+                clips.draw(frame, f_src, to_scr, OUT_W / vw)
+                bfx.draw(frame, f_src, to_scr, OUT_W / vw)
+            bursts.draw(frame, f_src, to_scr, OUT_W / vw)
+            for sk in shocks:                     # 大きな着弾：画面全体へ広がる衝撃の輪（白い芯＋外の淡い帯）
+                ux = sk[2] / 14
+                sx_, sy_ = to_scr((sk[0], sk[1]))
+                rad = 60 + OUT_W * 1.1 * (1 - (1 - ux) ** 2.2)
+                a_ = int(255 * sk[3] * (1 - ux) ** 1.4)
+                lay = Image.new("RGBA", frame.size)
+                dr = ImageDraw.Draw(lay)
+                w_ = int(10 + 40 * sk[3] * (1 - ux))
+                dr.ellipse([sx_ - rad, sy_ - rad * 0.62, sx_ + rad, sy_ + rad * 0.62], outline=(200, 230, 255, a_ // 3), width=w_ * 2)
+                dr.ellipse([sx_ - rad, sy_ - rad * 0.62, sx_ + rad, sy_ + rad * 0.62], outline=(255, 255, 245, a_), width=max(2, w_ // 3))
+                frame.alpha_composite(lay)
+            if scr_flash > 0 and impact_now is None:   # 画面の瞬間的な白いフラッシュ（1 フレーム。インパクトフレームとは重ねない）
+                frame.alpha_composite(Image.new("RGBA", frame.size, (255, 252, 240, int(255 * min(0.6, scr_flash)))))
+            sc = OUT_W / vw
+            for gx, gy, rad, strength in fx.glows:
+                frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc, min(0.9, strength)))
+            if glow:
+                gx, gy, left, total, rad = glow
+                frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc,
+                                            0.95 * (left / total) ** 0.7))
+                glow = (gx, gy, left - 1, total, rad) if left > 1 else None
+            t_ko = (t_final_out + 1.2) if t_final_out is not None else 99
+            t_out = n_out / FPS
+            hud_t0 = INTRO_END + 0.4
+            HUD_.draw(frame, hp["r"], hp["k"], lag["r"], lag["k"], 99 - max(0.0, t_out - hud_t0),
+                      alpha=max(0.0, min(1.0, (t_out - hud_t0) / 0.2)))
+            if n_out < vs_intro.N:
+                frame.alpha_composite(intro.frame(n_out))
+            overlay(frame, t_out, t_ko)
+            if window is None or window[0] <= f_src <= window[1]:
+                write(frame.convert("RGB").tobytes())
+        impact_now = None
+        scr_flash = 0.0
+        for sk in shocks:
+            sk[2] += 1
+        shocks = [sk for sk in shocks if sk[2] < 14]
         track.append((f_src, rh[0], kh[0], cx_, vw))
         for c in "rk":
             flash[c] = max(0, flash[c] - 1)
@@ -1201,6 +1340,20 @@ def main():
     out = os.path.join(HERE, "out")
     os.makedirs(out, exist_ok=True)
     wav = os.path.join(out, "fight4_sfx.wav")
+    rng_, prev_ = fxconf.parse()
+    if rng_ is not None:                                  # 比較用：動きの時計の一部だけを書き出す（音なし）
+        prev_ = prev_ or os.path.join(out, "_preview.mp4")
+        ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                               "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                               "-crf", "18", prev_], stdin=subprocess.PIPE)
+        n, track, _ = build(ff.stdin.write, window=(fr(rng_[0]), fr(rng_[1])))
+        ff.stdin.close()
+        ff.wait()
+        import json
+        w0, w1 = fr(rng_[0]), fr(rng_[1])
+        json.dump([x[0] for x in track if w0 <= x[0] <= w1], open(prev_ + ".json", "w"))   # 書いたフレームの動きの時計
+        print("preview:", prev_, "OFF:", [k for k, v in FX.items() if not v])
+        return
     if "--audio-only" in sys.argv:                        # 映像はそのまま、音だけ作り直す（記録が必要）
         import pickle
         n, track, t_ko = pickle.load(open(os.path.join(out, "_fight4_track.pkl"), "rb"))

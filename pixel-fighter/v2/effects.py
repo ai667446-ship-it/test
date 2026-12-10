@@ -163,6 +163,46 @@ class Sparks(Effect):
             fx.lines.append(((x - vx * 1.6, y - vy * 1.6), (x, y), c + (255,)))
 
 
+class HitSparks(Effect):
+    """当たりの火花（全キャラ共通）。速さ・大きさ・寿命にばらつきを付ける：
+    速く短い細い火花、遅く長く残る太い火花、ごく一部の大きな火花（明るい芯つき）。白 → キャラの色 → 暗い色へ冷え、ちらつく"""
+
+    def __init__(self, x, y, dir, n=16, speed=4.5, spread=55, rng=None, col=(255, 220, 140)):
+        rng = rng or np.random.default_rng(2)
+        self.p = []
+        c = np.array(col, np.float32)
+        self.ramp = [(255, 255, 250), tuple(int(v) for v in c + (255 - c) * 0.5), tuple(int(v) for v in c),
+                     tuple(int(v) for v in c * 0.55)]
+        for _ in range(n):
+            a = dir + math.radians(rng.normal(0, spread * 0.55))
+            big = rng.random() < 0.15
+            s = speed * (rng.uniform(0.25, 0.7) if big else rng.uniform(0.5, 1.7))
+            life = int(rng.uniform(16, 30) if big else rng.uniform(6, 18))
+            self.p.append([x, y, math.cos(a) * s, math.sin(a) * s - 0.5, 0, life, 2 if big else 1,
+                           rng.uniform(0.80, 0.92), rng.random()])
+
+    def update(self):
+        for q in self.p:
+            q[0] += q[2]
+            q[1] += q[3]
+            q[2] *= q[7]
+            q[3] = q[3] * q[7] + 0.12
+            q[4] += 1
+        self.p = [q for q in self.p if q[4] < q[5]]
+        self.dead = not self.p
+
+    def draw(self, fx):
+        for x, y, vx, vy, age, life, w, drag, ph in self.p:
+            u = age / life
+            if u > 0.5 and math.sin(age * 2.3 + ph * 6) < -0.4:
+                continue                                           # 消えぎわのちらつき
+            c = self.ramp[min(3, int(u * 4))]
+            L = 1.2 + 1.4 * (1 - u)
+            fx.lines.append(((x - vx * L, y - vy * L), (x, y), c + (255,), w))
+            if w > 1 and u < 0.4:
+                fx.lines.append(((x - vx * 0.6, y - vy * 0.6), (x, y), (255, 255, 255, 255), 1))
+
+
 class Ember(Effect):
     """狐火の火の粉：ゆらめいて昇り、小さくなって消える"""
 
@@ -980,8 +1020,8 @@ class FX:
             front.alpha_composite(lay)
         if self.lines:
             d = ImageDraw.Draw(front)
-            for a, b, c in self.lines:
-                d.line([a, b], fill=c, width=1)
+            for ln in self.lines:
+                d.line([ln[0], ln[1]], fill=ln[2], width=ln[3] if len(ln) > 3 else 1)
         return back, front
 
 

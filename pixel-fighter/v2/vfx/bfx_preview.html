@@ -63,8 +63,8 @@ body.sheet #sheet{display:block;padding:8px;background:#0d0b1c}
 <script src="bfx_components.js"></script>
 <script>
 const MATS = ["slash", "laser", "shockwave", "particles", "afterimage", "explosion", "magic-circle", "ground-burst"];
-const COMPS = ["glint", "thrust", "toxic_mist", "ice_burst"];
-const NAMES = { glint: "予備動作の光", thrust: "打撃の軌跡", toxic_mist: "毒霧", ice_burst: "氷と水圧の炸裂", slash: "斬撃", laser: "レーザー", shockwave: "衝撃波", particles: "粒子", afterimage: "残像",
+const COMPS = ["glint", "thrust", "toxic_mist", "ice_burst", "impact", "converge", "ignite", "afterglow"];
+const NAMES = { glint: "予備動作の光", thrust: "打撃の軌跡", toxic_mist: "毒霧", ice_burst: "氷と水圧の炸裂", impact: "当たりの閃光", converge: "必殺：収束", ignite: "必殺：発動", afterglow: "必殺：余韻", slash: "斬撃", laser: "レーザー", shockwave: "衝撃波", particles: "粒子", afterimage: "残像",
   explosion: "爆発", "magic-circle": "魔法陣", "ground-burst": "地面の噴出" };
 const LABEL = { orig: "原本", konsei: "紺星", lime: "ルミナ", toxic: "毒", white: "無属性", ember: "炎", violet: "紫電" };
 const VIEW_W = 384, VIEW_H = 216;          // 素材の 1920×1080 を 1/5 にした枠
@@ -158,7 +158,7 @@ function buildSheet() {
     }
   };
   MATS.forEach(m => addMat(m, "orig"));
-  addMat("glint", "lime"); addMat("thrust", "konsei"); addMat("toxic_mist", "lime"); addMat("ice_burst", "konsei");
+  addMat("glint", "lime"); addMat("thrust", "konsei"); addMat("toxic_mist", "lime"); addMat("ice_burst", "konsei"); addMat("impact", "konsei"); addMat("converge", "lime"); addMat("ignite", "lime"); addMat("afterglow", "lime");
   ["konsei", "lime", "white", "ember"].forEach(p => addMat("explosion", p));
   ["konsei", "lime"].forEach(p => addMat("slash", p));
   Object.entries(BFX_PRESETS).forEach(([k, P], i) => {
