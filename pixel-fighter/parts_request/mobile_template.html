@@ -1,0 +1,159 @@
+<title>素材プロンプト帳</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A phone-friendly list of image-generation prompts for two anime fighting-game characters and a night shrine background. Each card shows what to attach, the file name to save as, and a large copy button; cards can be ticked off when done and filtered by character. Works like a production order sheet or checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, used one-handed on a phone
+   IDEA an animation studio's material order sheet: one slip per drawing, stamped when delivered
+   PICTURE the slips themselves; a progress strip of the three groups at the top
+   COLOUR night-shrine navy ground, pale ink; keys: green (紺星), magenta (ルミナ), moon yellow (背景)
+   TYPE Noto Sans JP 700 + 400
+   LAYOUT one column up to 720px; sticky filter bar; full-width copy button on every slip */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5fa,#0c1230);--card:light-dark(#ffffff,#141c40);--ink:light-dark(#121833,#e8ebf7);--mute:light-dark(#545b78,#a3aacb);--line:light-dark(#d9dcea,#2a3463);--code:light-dark(#f0f2f9,#0a0f28);--k:light-dark(#0a8f52,#2fd98a);--r:light-dark(#c2187a,#ff5cb8);--b:light-dark(#9a7400,#f2d675);--btn:light-dark(#121833,#e8ebf7);--btnink:light-dark(#ffffff,#0c1230)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{padding-block:28px 8px}
+h1{font-size:clamp(28px,7vw,38px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 16px;font-size:15px}
+.prog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pg b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.pg span{font-size:13px;color:var(--mute)}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .3s}
+.pg.k i{background:var(--k)}.pg.r i{background:var(--r)}.pg.b i{background:var(--b)}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.hide{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.hide input{width:20px;height:20px}
+main{padding-block:14px 60px;display:grid;gap:14px}
+.slip{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;border-left:6px solid var(--c)}
+.slip.k{--c:var(--k)}.slip.r{--c:var(--r)}.slip.b{--c:var(--b)}
+.slip.done{opacity:.55}
+.top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.who{font-size:13px;font-weight:700;color:var(--c)}
+h2{font-size:19px;line-height:1.3;margin:2px 0 0}
+.done-t{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;color:var(--mute);cursor:pointer}
+.done-t input{width:22px;height:22px;accent-color:var(--c)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:12px 0;font-size:14px}
+dt{color:var(--mute)}
+dd{margin:0;overflow-wrap:anywhere}
+dd code{font:inherit;font-weight:700}
+pre{margin:0;background:var(--code);border-radius:10px;padding:12px;font:14px/1.65 "Noto Sans JP",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;max-height:8.6em;overflow:hidden;position:relative;cursor:pointer}
+pre.open{max-height:none}
+pre:not(.open)::after{content:"";position:absolute;inset:auto 0 0 0;height:3em;background:linear-gradient(transparent,var(--code))}
+.more{font-size:13px;color:var(--mute);margin:6px 0 0;text-align:right}
+.copy{margin-top:12px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--btn);color:var(--btnink);font:700 17px "Noto Sans JP",system-ui,sans-serif;cursor:pointer}
+.copy:active{transform:scale(.99)}
+.copy.ok{background:var(--c);color:#fff}
+.refs{padding-block:8px 24px;border-top:1px solid var(--line)}
+.refs h2{font-size:22px;margin:16px 0 4px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figcaption{font-size:13px;padding:8px 10px;overflow-wrap:anywhere}
+.empty{text-align:center;color:var(--mute);padding:40px 0}
+footer{color:var(--mute);font-size:13px;padding-bottom:40px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+<header>
+<h1>素材プロンプト帳</h1>
+<p class="lead">「コピー」を押して ChatGPT に貼るだけです。添付する画像と保存名は各カードに書いてあります。スマホに無い参考画像は<a href="#refs">いちばん下</a>にあります。作り終えたら「済」にチェックしてください。</p>
+<div class="prog" id="prog"></div>
+</header>
+</div>
+<nav><div class="wrap tabs" id="tabs">
+<button data-f="all" aria-pressed="true">全部</button>
+<button data-f="k">紺星</button>
+<button data-f="r">ルミナ</button>
+<button data-f="b">背景</button>
+<label class="hide"><input type="checkbox" id="hideDone">済を隠す</label>
+</div></nav>
+<div class="wrap">
+<main id="list"></main>
+<section class="refs" id="refs"><h2>添付用の画像</h2><p class="lead">スマホに無い参考画像です。画像を長押しして保存し、ChatGPT に添付してください。紺星のパーツ表はお手元のものを使います。</p><div class="figs"><!--REFS--></div></section>
+<footer>紺星は緑（#00FF00）、ルミナはマゼンタ（#FF00FF）の背景で作ります。1キャラの素材は同じチャットで続けて作ってください。</footer>
+</div>
+
+<script>
+{
+const CARDS = /*DATA*/[];
+const NAME = {k:"紺星", r:"影環ルミナ", b:"背景"};
+const FOLDER = {k:"紺星", r:"ルミナ", b:"背景"};
+let done = {};
+try { done = JSON.parse(localStorage.getItem("pf-done") || "{}"); } catch (e) {}
+let filter = "all";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list = document.getElementById("list");
+const hideDone = document.getElementById("hideDone");
+
+function save(){ try { localStorage.setItem("pf-done", JSON.stringify(done)); } catch (e) {} }
+
+function progress(){
+  document.getElementById("prog").innerHTML = ["k","r","b"].map(g => {
+    const all = CARDS.filter(c => c.g === g), n = all.filter(c => done[c.g + c.id]).length;
+    return `<div class="pg ${g}"><b>${n}/${all.length}</b><span>${NAME[g]}</span><div class="bar"><i style="width:${all.length ? n / all.length * 100 : 0}%"></i></div></div>`;
+  }).join("");
+}
+
+function render(){
+  const shown = CARDS.filter(c => (filter === "all" || c.g === filter) && !(hideDone.checked && done[c.g + c.id]));
+  list.innerHTML = shown.length ? shown.map(c => {
+    const key = c.g + c.id, i = CARDS.indexOf(c);
+    return `<article class="slip ${c.g}${done[key] ? " done" : ""}">
+      <div class="top"><div><div class="who">${NAME[c.g]}</div><h2>${esc(c.title)}</h2></div>
+      <label class="done-t"><input type="checkbox" data-k="${esc(key)}"${done[key] ? " checked" : ""}>済</label></div>
+      <dl><dt>添付</dt><dd>${c.attach ? esc(c.attach) : "なし"}</dd>
+      <dt>保存名</dt><dd><code>${esc(FOLDER[c.g])}/${esc(c.save)}</code></dd></dl>
+      <pre data-i="${i}">${esc(c.text)}</pre><p class="more">タップで全文</p>
+      <button class="copy" data-i="${i}">コピー</button></article>`;
+  }).join("") : `<p class="empty">ここに出すカードはありません。</p>`;
+}
+
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand("copy"); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+
+list.addEventListener("click", async e => {
+  const b = e.target.closest(".copy");
+  if (b) {
+    const ok = await copyText(CARDS[+b.dataset.i].text);
+    b.textContent = ok ? "コピーしました" : "長押しで全文を選んでコピーしてください";
+    b.classList.toggle("ok", ok);
+    if (!ok) b.previousElementSibling.previousElementSibling.classList.add("open");
+    setTimeout(() => { b.textContent = "コピー"; b.classList.remove("ok"); }, 2200);
+    return;
+  }
+  const p = e.target.closest("pre");
+  if (p) { p.classList.toggle("open"); p.nextElementSibling.textContent = p.classList.contains("open") ? "" : "タップで全文"; }
+});
+list.addEventListener("change", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  done[k] = e.target.checked; if (!done[k]) delete done[k];
+  save(); progress(); render();
+});
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  render();
+});
+hideDone.addEventListener("change", render);
+progress(); render();
+}
+</script>
