@@ -917,8 +917,8 @@ def build(write, window=None):
                 if f_src == fr(th_) - 4:
                     h_ = S["k"]["hand"]
                     if FX["k_slashes"]:
-                        dy_ = -4 if pre_ == "k_upslash" else 0
-                        bfx.add(pre_, "konsei", f_src, (h_[0] - 10, h_[1] + dy_), s_, flip=True)
+                        dx_, dy_ = (-26, -6) if pre_ == "k_upslash" else (-10, 0)
+                        bfx.add(pre_, "konsei", f_src, (h_[0] + dx_, h_[1] + dy_), s_, flip=True)
                     else:
                         bfx.add("strike", "konsei", f_src, (h_[0] - 2, h_[1]), 0.8, flip=True)
             if FX["k_slashes"] and f_src == fr(K_WAVE[0]):   # 魔力の斬撃：刃が飛んで奥の壁に当たる
