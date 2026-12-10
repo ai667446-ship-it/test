@@ -1,0 +1,50 @@
+パーツのフォルダ：/home/user/test/pixel-fighter/konsei_rig/parts_placeholder
+
+aura_blue.png         なし    
+hair_back.png         OK    
+coat_back.png         OK    
+coat_tail_L.png       OK    
+coat_tail_R.png       OK    
+thigh_L.png           OK    
+lower_leg_L.png       OK    
+foot_L.png            OK    
+thigh_R.png           OK    
+lower_leg_R.png       OK    
+foot_R.png            OK    
+torso_base.png        OK    
+outfit_front.png      OK    
+waist_parts.png       OK    
+ornaments.png         OK    
+upper_arm_L.png       OK    
+coat_sleeve_L.png     なし    
+forearm_L.png         OK    
+upper_arm_R.png       OK    
+coat_sleeve_R.png     なし    
+forearm_R.png         OK    
+head_base.png         OK    
+eyes_open.png         OK    
+eyes_blink.png        OK    
+mouth_neutral.png     OK    
+mouth_attack.png      OK    
+hair_side_L.png       OK    
+hair_side_R.png       OK    
+hair_front.png        OK    
+hand_L.png            OK    
+hand_R.png            OK    
+katana_body.png       OK    
+katana_guard.png      OK    
+katana_hilt.png       OK    
+slash_blue_01.png     OK    
+slash_blue_heavy.png  なし    
+slash_combo_01.png    なし    
+slash_combo_02.png    なし    
+slash_combo_03.png    なし    
+impact_spark.png      なし    
+shockwave_ring.png    なし    
+speed_streaks.png     なし    
+afterimage_blue.png   なし    
+hair_strands_01.png   OK    
+hair_strands_02.png   OK    
+
+OK 34 枚 / 要修正 0 枚 / 無い 11 枚
+本体で無いもの：coat_sleeve_L.png、coat_sleeve_R.png

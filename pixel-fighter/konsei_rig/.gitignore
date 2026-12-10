@@ -1,0 +1,4 @@
+out/*.mp4
+out/run_all.log
+parts_placeholder/
+__pycache__/
