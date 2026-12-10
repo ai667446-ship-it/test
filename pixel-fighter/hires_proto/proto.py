@@ -111,6 +111,7 @@ class Pose:
         bb = im.getchannel("A").getbbox()
         self.ox, self.oy = bb[0], bb[1]
         im = im.crop(bb)
+        self.cw, self.ch = im.size
         self.scale = scale
         m = scale * MASTER
         self.master = im.resize((round(im.width * m), round(im.height * m)), Image.LANCZOS)
@@ -122,6 +123,37 @@ class Pose:
         first = cols[: gaps[0] + 1] if len(gaps) else cols
         self.anchor = (first.mean() + self.ox, yb + self.oy)     # 前の足（いちばん左の足）の裏
         self.pts = pts or {}
+        self.name = name
+        self.hair = None
+
+    def setup_hair(self, head, reach):
+        """髪の揺れ用：原画の頭の位置から、髪だけの重み（頭から遠いほど大きい）を作る"""
+        from hairmask import hair_mask
+        full = np.array(grade(key_green(os.path.join(SRC, "紺星", self.name + ".png"))))
+        m = hair_mask(full, head, reach)[self.oy:self.oy + self.ch, self.ox:self.ox + self.cw]
+        mi = Image.fromarray((m * 255).astype(np.uint8)).resize(self.master.size, Image.BILINEAR)
+        mm = np.array(mi).astype(np.float32) / 255
+        mm = nd.gaussian_filter(nd.grey_dilation(mm, size=9), 6)
+        f = self.scale * MASTER
+        hy, hx = (head[1] - self.oy) * f, (head[0] - self.ox) * f
+        yy, xx = np.mgrid[:mm.shape[0], :mm.shape[1]].astype(np.float32)
+        d = np.hypot(yy - hy, xx - hx)
+        R = reach * f
+        self.hair = (mm * np.clip(d / R, 0, 1) ** 1.3, d / R, yy, xx)
+
+    def hair_sway(self, img, amp, t, freq, dirx=1.0):
+        """髪だけを波打たせる（頭の根元は止めて、毛先ほど大きく）"""
+        if self.hair is None or amp < 0.2 or img.size != self.master.size:
+            return img
+        W, dn, yy, xx = self.hair
+        ph = t * freq * 2 * math.pi - dn * 7.0
+        dx = W * amp * np.sin(ph) * dirx
+        dy = W * amp * 0.45 * np.cos(ph * 0.9 + 0.7)
+        a = np.array(img).astype(np.float32)
+        out = np.empty_like(a)
+        for c in range(4):
+            out[..., c] = nd.map_coordinates(a[..., c], [yy - dy, xx - dx], order=1, mode="constant", cval=0)
+        return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
 
     def world(self, p, foot):
         """原画の点 p → 世界座標（前の足を foot に置いたとき）"""
@@ -139,10 +171,14 @@ def load_konsei():
     pts = dict(A=dict(hilt=(450, 790), tip=(10, 445)),
                K1=dict(hilt=(560, 775), tip=(1115, 560)),
                K2=dict(hilt=(1000, 335), tip=(1640, 175)),
-               K3=dict(hilt=(500, 245), tip=(15, 230), chest=(700, 330)),
-               K4=dict(hilt=(500, 285), tip=(25, 255)))
+               K3=dict(hilt=(487, 267), tip=(15, 230), chest=(700, 330)),
+               K4=dict(hilt=(497, 298), tip=(25, 255)))
     for k, f in FLOWER.items():
         P[k] = Pose(k, BASE * FLOWER["A"] / f, pts[k])
+    head = {'A': (576, 222), 'K1': (398, 142), 'K2': (337, 154), 'K3': (910, 75), 'K4': (950, 60)}
+    reach = {'A': 900, 'K1': 900, 'K2': 1400, 'K3': 800, 'K4': 800}
+    for k in P:
+        P[k].setup_hair(head[k], reach[k])
     return P
 
 
@@ -483,11 +519,21 @@ class Scene:
         frame.alpha_composite(band)
 
     # ---------------------------------------------------------- キャラ
-    def draw_konsei(self, frame, st, cam, t, flat=None):
-        key, foot, sq, v = konsei_at(st)
+    def _konsei_img(self, key, foot, sq, st, cam):
+        """原画 1 枚を、髪とコートを揺らして画面の大きさにする → (画像, 画面の左上)"""
         p = self.P[key]
-        cx, cy, z = cam
+        z = cam[2]
         img = p.master
+        # 髪：待機はゆったり、溜めは少し、踏み込みは速くはためき、斬った後は大きく揺れて収まる
+        if key == "A":
+            img = p.hair_sway(img, 4.0 * MASTER, st, 0.55)
+        elif key == "K1":
+            img = p.hair_sway(img, (5 + 4 * clamp01((st - 0.8) / 0.3)) * MASTER, st, 0.9)
+        elif key == "K2":
+            img = p.hair_sway(img, 9.0 * MASTER, st, 3.2)
+        else:
+            k = max(0.0, st - T_IMP)
+            img = p.hair_sway(img, (3 + 13 * math.exp(-k * 2.6)) * MASTER, st, 1.6)
         if key in ("K3", "K4"):                                             # コートの揺れ戻り
             k = st - T_IMP
             amp = 26 * math.exp(-k * 3.2) * MASTER
@@ -496,13 +542,37 @@ class Scene:
             img = cloth_warp(img, 3.0 * MASTER, st * 3.4, top=0.6)
         if sq != 1:
             img = img.resize((img.width, round(img.height * sq)), Image.BICUBIC)
-        # 世界での左上
         ax = (p.anchor[0] - p.ox) * p.scale
         ay = (p.anchor[1] - p.oy) * p.scale * sq
         tl = (foot[0] - ax, foot[1] - ay)
         s = z / MASTER
         im = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
-        x, y = to_screen(tl, cam)
+        sx, sy = to_screen(tl, cam)
+        return im, (int(round(sx)), int(round(sy))), tl
+
+    # 原画の切り替えを短く重ねる（切り替わる時刻, 重ねる長さ）
+    BLENDS = [(0.80, 0.07), (1.85, 0.06)]
+
+    def draw_konsei(self, frame, st, cam, t, flat=None):
+        key, foot, sq, v = konsei_at(st)
+        z = cam[2]
+        im, (x, y), tl = self._konsei_img(key, foot, sq, st, cam)
+        for t0, d in self.BLENDS:
+            if t0 <= st < t0 + d:
+                pk, pf, psq, _ = konsei_at(t0 - 1e-4)
+                pim, (px, py), _ = self._konsei_img(pk, pf, psq, st, cam)
+                w = 1 - ease_io((st - t0) / d)
+                x0, y0 = min(x, px), min(y, py)
+                cw = max(x + im.width, px + pim.width) - x0
+                ch = max(y + im.height, py + pim.height) - y0
+                a = Image.new("RGBA", (cw, ch)); a.paste(im, (x - x0, y - y0))
+                b = Image.new("RGBA", (cw, ch)); b.paste(pim, (px - x0, py - y0))
+                A_, B_ = np.array(a).astype(np.float32), np.array(b).astype(np.float32)
+                al = A_[..., 3:] * (1 - w) + B_[..., 3:] * w                      # 色はアルファで重みづけ（縁が黒ずまない）
+                rgb = (A_[..., :3] * A_[..., 3:] * (1 - w) + B_[..., :3] * B_[..., 3:] * w) / np.maximum(al, 1e-3)
+                im = Image.fromarray(np.clip(np.dstack([rgb, al]), 0, 255).astype(np.uint8), "RGBA")
+                x, y = x0, y0
+                break
         if flat is not None:
             return im, (x, y)
         # 足もとの影と濡れた床の映り込み
