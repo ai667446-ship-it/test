@@ -1,0 +1,784 @@
+# -*- coding: utf-8 -*-
+"""高精細アニメーションの試作：紺星の高速接近斬り → ルミナ被弾（1920×1080・60fps・音付き）。
+
+素材：parts_request/届いた画像/紺星/（A・K1〜K4 のキーポーズ原画）と …/背景/（BG1〜BG6 のレイヤー）。
+ルミナの素材はまだ無いので、今の動画のルミナ（ドット絵）の形をなめらかな影絵にした仮の姿を使う。
+
+作り：
+- 決めのポーズは原画をそのまま使い（パーツ人形にしない）、ポーズの間は体の移動・沈み込み・ブレ・残像でつなぐ
+- 溜め（スロー）→ 踏み込み（加速・残像・速度線・ブレ）→ 斬撃（インパクトフレーム・ヒットストップ・揺れ）
+  → 吹き飛び → 残心（コートの揺れ戻り）→ 余韻（煙・粒・地面のひび）
+- エフェクトは v2/vfx の SVG（BattleFX）を、キャラの大きさに合わせて拡大して重ねる
+- 背景は 5 枚のレイヤーを奥行きごとに違う速さで動かす（パララックス）
+
+  python3 proto.py            → out/proto.mp4（音付き）と out/proto_sheet.png
+  python3 proto.py --frames 0,100,110   → 指定フレームだけ out/f_XXXX.png
+"""
+import math
+import os
+import subprocess
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage as nd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+V2 = os.path.join(HERE, "..", "v2")
+SRC = os.path.join(HERE, "..", "parts_request", "届いた画像")
+OUT = os.path.join(HERE, "out")
+sys.path.insert(0, V2)
+
+FPS, W, H = 60, 1920, 1080
+WORLD_W = 3240                     # 背景レイヤーを高さ 1080 にしたときの横幅
+GROUND_Y = 1000                    # 足もとの高さ（世界座標）
+MASTER = 1.40                      # 拡大しても粗くならないよう、絵はこの倍率の大きさで持っておく
+rng = np.random.default_rng(5)
+
+
+# ------------------------------------------------------------------ 時間
+def piecewise(pts, x):
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1:
+            u = 0 if x1 == x0 else (x - x0) / (x1 - x0)
+            return y0 + (y1 - y0) * max(0.0, u)
+    return pts[-1][1] + (x - pts[-1][0])
+
+
+# 出力の時刻 → 動きの時刻（st）。溜めの終わりはスロー、命中でヒットストップ、命中直後もややスロー
+T_IMP = 1.46                       # 命中（動きの時刻）
+TIME = [(0.00, 0.00), (1.05, 1.05), (1.45, 1.25), (1.50, 1.30), (1.66, 1.46),
+        (1.80, 1.46), (2.20, 1.66), (3.00, 2.46)]
+OUT_IMP = 1.66                     # 命中（出力の時刻）
+HITSTOP = 0.14
+DUR = 4.2
+
+
+def st_of(t):
+    return piecewise(TIME, t)
+
+
+def ease_in(u):
+    return u * u * u
+
+
+def ease_out(u):
+    return 1 - (1 - u) ** 3
+
+
+def ease_io(u):
+    return u * u * (3 - 2 * u)
+
+
+def clamp01(u):
+    return max(0.0, min(1.0, u))
+
+
+# ------------------------------------------------------------------ 素材
+def key_green(path):
+    """緑の背景を抜く。縁は緑と混ざった色を戻し、緑かぶりを取る"""
+    a = np.array(Image.open(path).convert("RGB")).astype(np.float32)
+    key = np.array([2, 250, 2], np.float32)
+    d = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+    al = np.clip(1 - (d - 12) / 210, 0, 1)
+    al[al < 0.04] = 0
+    safe = np.maximum(al, 0.05)[..., None]
+    fg = np.where(al[..., None] < 0.999, (a - (1 - al[..., None]) * key) / safe, a)
+    fg = np.clip(fg, 0, 255)
+    fg[..., 1] = np.minimum(fg[..., 1], np.maximum(fg[..., 0], fg[..., 2]) + 4)      # 緑かぶりを消す
+    lab, n = nd.label(al > 0.5)                                                     # 小さなゴミを消す
+    if n > 1:
+        sizes = nd.sum(np.ones_like(al), lab, range(1, n + 1))
+        keep = np.isin(lab, 1 + np.nonzero(sizes >= 60)[0])
+        al = np.where(nd.binary_dilation(keep, iterations=2), al, 0)
+    return Image.fromarray(np.dstack([fg, al * 255]).astype(np.uint8), "RGBA")
+
+
+def grade(im):
+    """夜の光に合わせる：少し暗く青く"""
+    a = np.array(im).astype(np.float32)
+    a[..., 0] *= 0.84
+    a[..., 1] *= 0.89
+    a[..., 2] = a[..., 2] * 0.97 + 8
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+
+class Pose:
+    """原画 1 枚。scale：画面等倍での倍率。anchor：前の足の裏（原画の座標）"""
+
+    def __init__(self, name, scale, pts=None):
+        im = grade(key_green(os.path.join(SRC, "紺星", name + ".png")))
+        bb = im.getchannel("A").getbbox()
+        self.ox, self.oy = bb[0], bb[1]
+        im = im.crop(bb)
+        self.scale = scale
+        m = scale * MASTER
+        self.master = im.resize((round(im.width * m), round(im.height * m)), Image.LANCZOS)
+        al = np.array(im.getchannel("A")) > 128
+        rows = np.nonzero(al.sum(1) > 3)[0]
+        yb = rows.max()
+        cols = np.nonzero(al[yb - 25:yb + 1].any(0))[0]
+        gaps = np.nonzero(np.diff(cols) > 30)[0]
+        first = cols[: gaps[0] + 1] if len(gaps) else cols
+        self.anchor = (first.mean() + self.ox, yb + self.oy)     # 前の足（いちばん左の足）の裏
+        self.pts = pts or {}
+
+    def world(self, p, foot):
+        """原画の点 p → 世界座標（前の足を foot に置いたとき）"""
+        return (foot[0] + (p[0] - self.anchor[0]) * self.scale, foot[1] + (p[1] - self.anchor[1]) * self.scale)
+
+
+# 花飾りの大きさ（原画で測った √面積）から、全部の原画で紺星が同じ大きさに見える倍率を決める
+FLOWER = dict(A=64.4, K1=61.9, K2=68.5, K3=49.6, K4=48.2)
+BASE = 0.50                                         # A を画面で身長約 740px にする
+
+
+def load_konsei():
+    P = {}
+    # pts：刀の柄と先（原画の座標）。光が刀身を走る・斬撃の向きに使う
+    pts = dict(A=dict(hilt=(450, 790), tip=(10, 445)),
+               K1=dict(hilt=(560, 775), tip=(1115, 560)),
+               K2=dict(hilt=(1000, 335), tip=(1640, 175)),
+               K3=dict(hilt=(500, 245), tip=(15, 230), chest=(700, 330)),
+               K4=dict(hilt=(500, 285), tip=(25, 255)))
+    for k, f in FLOWER.items():
+        P[k] = Pose(k, BASE * FLOWER["A"] / f, pts[k])
+    return P
+
+
+def rumina_shapes():
+    """今の動画のルミナ（ドット絵）→ なめらかな影絵＋黄緑の縁と光る部分（仮の姿）"""
+    import fight4
+    import rumina
+    from fight3 import STANCE, HIT, CROUCH
+    out = {}
+    for name, pose in (("stance", STANCE), ("hit", HIT), ("crouch", CROUCH)):
+        im = fight4.draw_char(rumina, pose, (0, 0), 0, 1, 1, True)[0]
+        bb = im.getchannel("A").getbbox()
+        im = im.crop(bb)
+        if name == "stance":
+            F0 = 600 / im.height                                              # 立ち姿で身長 600px
+        F = F0 * MASTER
+        a = np.array(im).astype(np.float32)
+        pad = 3
+        a = np.pad(a, ((pad, pad), (pad, pad), (0, 0)))
+        al = Image.fromarray(a[..., 3].astype(np.uint8)).resize((round(a.shape[1] * F), round(a.shape[0] * F)), Image.BICUBIC)
+        al = al.filter(ImageFilter.GaussianBlur(F * 0.55))
+        al = np.array(al).astype(np.float32)
+        al = np.clip((al - 118) * 3, 0, 255)                                   # なめらかな輪郭
+        sh = np.array(Image.fromarray(al.astype(np.uint8)).filter(ImageFilter.GaussianBlur(F * 0.5))).astype(np.float32)
+        sh = np.roll(np.roll(sh, int(F * 0.5), axis=0), -int(F * 0.5), axis=1)   # 月明かりの縁（右上）
+        rim = np.clip(al - sh, 0, 255) * 0.8
+        lime = np.zeros_like(al)
+        rgb = np.zeros(al.shape + (3,), np.float32)
+        rgb[:] = (18, 16, 30)
+        for c, v in enumerate((170, 240, 70)):
+            rgb[..., c] = rgb[..., c] * (1 - rim / 255) + v * rim / 255
+        img = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), "RGBA")
+        bb2 = img.getchannel("A").getbbox()
+        img = img.crop(bb2)
+        out[name] = img
+    return out
+
+
+def load_bg():
+    s = 1080 / 724
+    L = {}
+    for i in range(1, 7):
+        p = os.path.join(SRC, "背景", f"BG{i}.png")
+        im = Image.open(p).convert("RGBA") if i == 1 else key_green(p)
+        L[i] = im.resize((WORLD_W, 1080), Image.LANCZOS)
+    hz = 478 * s
+    off = {1: -120, 2: int(hz - 642 * s) + 8, 3: int(hz - 653 * s) + 14, 4: 0, 5: 0, 6: 0}
+    return L, off
+
+
+# ------------------------------------------------------------------ 振り付け（動きの時刻 st）
+K_START = 2400.0
+R_X = 1450.0
+K3_FOOT = 1790.0                   # 命中の足の位置（刀の先が R_X を越えるように Scene で決め直す）
+
+
+def konsei_at(st):
+    """(原画, 前の足の世界座標, 縦の伸び縮み, 速さ px/s)"""
+    if st < 0.80:
+        br = math.sin(st * 2 * math.pi / 1.6) * 0.006                 # 呼吸
+        return "A", (K_START, GROUND_Y), 1 + br, 0.0
+    if st < 1.30:
+        u = clamp01((st - 0.80) / 0.14)
+        x = K_START + 30 * ease_out(u)                                 # 沈み込みながら後ろへ
+        sq = 1 - 0.018 * math.sin(math.pi * u) - 0.006 * clamp01((st - 1.0) / 0.3)
+        return "K1", (x, GROUND_Y), sq, 0.0
+    if st < T_IMP:
+        u = (st - 1.30) / (T_IMP - 1.30)
+        x0, x1 = K_START + 30, K3_FOOT + 40
+        e = 0.35 * u + 0.65 * u * u                                    # 一歩目から速く、最後にさらに伸びる
+        x = x0 + (x1 - x0) * e
+        v = (x1 - x0) / (T_IMP - 1.30) * (0.35 + 1.3 * u)
+        return "K2", (x, GROUND_Y), 1.0, abs(v)
+    if st < 1.85:
+        u = clamp01((st - T_IMP) / 0.35)
+        x = K3_FOOT - 34 * ease_out(u)                                 # 勢いで滑る
+        return "K3", (x, GROUND_Y), 1.0, 0.0
+    u = clamp01((st - 1.85) / 0.25)
+    return "K4", (K3_FOOT - 34 - 10 * ease_out(u), GROUND_Y), 1.0, 0.0
+
+
+def rumina_at(st):
+    """(形, 足もとの世界座標, 回転, 白く光る強さ)"""
+    if st < T_IMP:
+        br = math.sin(st * 2 * math.pi / 1.4 + 1) * 4
+        return "stance", (R_X, GROUND_Y + br * 0), 0.0, 0.0
+    u = (st - T_IMP) / 0.46
+    if u < 1:
+        x = R_X - 470 * ease_out(u)
+        y = GROUND_Y - 150 * math.sin(math.pi * u) ** 0.9
+        rot = 26 * math.sin(math.pi * min(1, u * 1.2)) ** 0.7
+        flash = max(0.0, 1 - (st - T_IMP) / 0.10)
+        return "hit", (x, y), rot, flash
+    u2 = clamp01((st - T_IMP - 0.46) / 0.35)
+    return "crouch", (R_X - 470 - 70 * ease_out(u2), GROUND_Y), 0.0, 0.0
+
+
+# ------------------------------------------------------------------ カメラ（出力の時刻）
+CAM = [(0.00, 1930, 540, 1.00), (1.05, 2060, 580, 1.07), (1.45, 2260, 620, 1.20), (1.50, 2260, 620, 1.20),
+       (1.66, 1960, 600, 1.10), (1.80, 1760, 610, 1.15), (2.30, 1640, 600, 1.08), (3.30, 1600, 580, 1.03),
+       (DUR, 1590, 570, 1.02)]
+
+
+def camera(t):
+    for a, b in zip(CAM, CAM[1:]):
+        if t <= b[0]:
+            u = ease_io(clamp01((t - a[0]) / (b[0] - a[0])))
+            cx, cy, z = (a[i] + (b[i] - a[i]) * u for i in (1, 2, 3))
+            break
+    else:
+        cx, cy, z = CAM[-1][1:]
+    if t >= OUT_IMP:                                                  # 命中の揺れ
+        k = (t - OUT_IMP)
+        amp = 22 * math.exp(-k * 7) if k < 0.6 else 0
+        ph = int(t * FPS)
+        r = np.random.default_rng(ph)
+        cx += amp * (r.random() * 2 - 1)
+        cy += amp * 0.7 * (r.random() * 2 - 1)
+        z += 0.05 * math.exp(-k * 10)                                 # ズームの突き
+    hw, hh = 960 / z, 540 / z
+    cx = min(max(cx, hw), WORLD_W - hw)
+    cy = min(max(cy, hh), 1080 - hh)
+    return cx, cy, z
+
+
+def to_screen(p, cam):
+    cx, cy, z = cam
+    return ((p[0] - cx) * z + 960, (p[1] - cy) * z + 540)
+
+
+# ------------------------------------------------------------------ 描画の部品
+def paste_scaled(frame, img, master_scale, z, at_world_tl, cam):
+    """img（倍率 master_scale で持っている絵）を、ズーム z で世界座標 at_world_tl（左上）に重ねる"""
+    s = z / master_scale
+    im = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS if s < 1 else Image.BICUBIC)
+    x, y = to_screen(at_world_tl, cam)
+    frame.alpha_composite(im, (round(x), round(y))) if (0 <= round(x) and 0 <= round(y)) else _paste_clip(frame, im, x, y)
+    return im, (x, y)
+
+
+def _paste_clip(frame, im, x, y):
+    x, y = round(x), round(y)
+    x0, y0 = max(0, -x), max(0, -y)
+    x1, y1 = min(im.width, frame.width - x), min(im.height, frame.height - y)
+    if x1 > x0 and y1 > y0:
+        frame.alpha_composite(im.crop((x0, y0, x1, y1)), (x + x0, y + y0))
+
+
+def place(frame, im, x, y):
+    _paste_clip(frame, im, x, y)
+
+
+def motion_blur(im, length):
+    """横方向のブレ（後ろへ流れる）"""
+    if length < 2:
+        return im
+    a = np.array(im).astype(np.float32)
+    al = a[..., 3:4] / 255
+    pre = a[..., :3] * al
+    L = int(length)
+    pad = np.pad(np.concatenate([pre, al], 2), ((0, 0), (0, L), (0, 0)))
+    out = nd.uniform_filter1d(pad, L, axis=1, origin=-(L // 2))
+    out = np.maximum(out, np.pad(np.concatenate([pre, al], 2), ((0, 0), (0, L), (0, 0))) * 0.55)
+    al2 = np.clip(out[..., 3:4], 1e-4, 1)
+    rgb = out[..., :3] / al2
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), al2 * 255]).astype(np.uint8), "RGBA")
+
+
+def tint(im, rgb, k):
+    a = np.array(im).astype(np.float32)
+    for c in range(3):
+        a[..., c] = a[..., c] * (1 - k) + rgb[c] * k
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def cloth_warp(im, amp, phase, top=0.52):
+    """コートの裾（絵の下の方）だけを横に揺らす。下ほど大きく"""
+    if abs(amp) < 0.3:
+        return im
+    a = np.array(im)
+    h, w = a.shape[:2]
+    y0 = int(h * top)
+    yy = np.arange(h)
+    k = np.clip((yy - y0) / max(1, h - y0), 0, 1) ** 2
+    shift = amp * k * np.sin(phase + yy / h * 5.0)
+    out = a.copy()
+    for y in range(y0, h):
+        s = shift[y]
+        i = int(math.floor(s))
+        f = s - i
+        row = a[y].astype(np.float32)
+        r1 = np.roll(row, i, axis=0)
+        r2 = np.roll(row, i + 1, axis=0)
+        out[y] = (r1 * (1 - f) + r2 * f).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+def reflection(im, alpha=0.22, squash=0.55):
+    r = im.transpose(Image.FLIP_TOP_BOTTOM)
+    r = r.resize((r.width, max(1, int(r.height * squash))), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3))
+    a = np.array(r).astype(np.float32)
+    g = np.linspace(1, 0, a.shape[0])[:, None] ** 1.6
+    a[..., 3] *= alpha * g
+    a[..., :3] = a[..., :3] * 0.6 + np.array([10, 20, 50]) * 0.4
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def glow_layer(size, pts, color):
+    """点ごとの光（加算）。pts=[(x,y,r,強さ)]"""
+    lay = np.zeros((size[1], size[0], 3), np.float32)
+    yy, xx = np.mgrid[0:size[1], 0:size[0]]
+    for x, y, r, s in pts:
+        x0, x1 = int(max(0, x - 3 * r)), int(min(size[0], x + 3 * r))
+        y0, y1 = int(max(0, y - 3 * r)), int(min(size[1], y + 3 * r))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        d2 = ((xx[y0:y1, x0:x1] - x) ** 2 + (yy[y0:y1, x0:x1] - y) ** 2) / (r * r)
+        g = np.exp(-d2) * s
+        for c in range(3):
+            lay[y0:y1, x0:x1, c] += g * color[c]
+    return lay
+
+
+def add(frame, lay):
+    a = np.array(frame).astype(np.float32)
+    a[..., :3] = np.minimum(255, a[..., :3] + lay)
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+# ------------------------------------------------------------------ 組み立て
+class Scene:
+    def __init__(self):
+        import vfx_layer
+        global K3_FOOT
+        self.P = load_konsei()
+        p3 = self.P["K3"]
+        K3_FOOT = R_X - 110 - (p3.pts["tip"][0] - p3.anchor[0]) * p3.scale   # 刀の先がルミナの体の向こうまで届く
+        self.R = rumina_shapes()
+        self.BG, self.OFF = load_bg()
+        self.fx_sim = vfx_layer.BattleFX()       # 動きの時計で進む（ヒットストップで止まる）
+        self.fx_out = vfx_layer.BattleFX()       # 出力の時計で進む（命中の閃光・衝撃波）
+        self.crater = self._crater_mask()
+        self.trail = []                          # 残像（K2 の過去の位置）
+        self.parts = self._particles()
+        self._plan_fx()
+
+    def _crater_mask(self):
+        yy, xx = np.mgrid[0:1080, 0:WORLD_W]
+        d = np.hypot((xx - 1492) / 560, (yy - 805) / 170)
+        return d
+
+    def _particles(self):
+        """余韻の粒（舞う光）。命中点から散って、ゆっくり落ちて消える"""
+        n = 90
+        ang = rng.uniform(-math.pi * 0.95, -math.pi * 0.05, n) + math.pi * (rng.random(n) < 0.2)
+        sp = rng.uniform(150, 900, n)
+        return dict(vx=np.cos(ang) * sp - 250, vy=np.sin(ang) * sp, life=rng.uniform(0.6, 1.8, n),
+                    r=rng.uniform(2.0, 5.5, n))
+
+    def _plan_fx(self):
+        f = lambda st: round(st * FPS)
+        imp = self.impact_point()
+        self.fx_sim.add("anticip", "konsei", f(1.12), self._blade_mid, scale=2.2)
+        self.fx_sim.add("trail", "konsei", f(1.33), lambda fs: (konsei_at(fs / FPS)[1][0] + 260, GROUND_Y - 330),
+                        scale=1.7, flip=True)
+        self.fx_sim.add("land", "white", f(1.31), (K_START - 40, GROUND_Y), scale=1.4)
+        self.fx_sim.add("k_mslash", "konsei", f(T_IMP) - 1, (imp[0] + 40, imp[1] + 10), scale=1.15, flip=True)
+        self.fx_sim.add("ult_afterglow", "konsei", f(T_IMP + 0.12), (imp[0], GROUND_Y - 40), scale=1.0)
+        self.fx_sim.add("land", "white", f(T_IMP + 0.46), (R_X - 470, GROUND_Y), scale=1.5)
+        g = lambda t: round(t * FPS)
+        self.fx_out.add("impact_heavy", "konsei", g(OUT_IMP), imp, scale=1.5, flip=True)
+        self.fx_out.add("hit_heavy", "konsei", g(OUT_IMP) + 2, imp, scale=1.3, flip=True)
+
+    def impact_point(self):
+        return (R_X + 20, GROUND_Y - 390)
+
+    def _blade_mid(self, fs):
+        key, foot, sq, v = konsei_at(fs / FPS)
+        p = self.P[key]
+        if "hilt" not in p.pts:
+            return foot
+        h = p.world(p.pts["hilt"], foot)
+        tp = p.world(p.pts["tip"], foot)
+        return ((h[0] + tp[0]) / 2, (h[1] + tp[1]) / 2)
+
+    # ---------------------------------------------------------- 背景
+    def draw_bg(self, frame, cam, st):
+        cx, cy, z = cam
+        par = {1: 0.15, 2: 0.45, 3: 0.75, 4: 1.0, 5: 1.25}
+        for i in (1, 2, 3, "fog", 4, 5):
+            if i == "fog":
+                self._fog(frame, cam)
+                continue
+            if i == 5:
+                continue                                                     # 手前の枝はキャラの後で
+            self._layer(frame, i, par[i], cam, st)
+
+    def _layer(self, frame, i, p, cam, st):
+        cx, cy, z = cam
+        zp = 1 + (z - 1) * p
+        cxp = WORLD_W / 2 + (cx - WORLD_W / 2) * p
+        cyp = 540 + (cy - 540) * p
+        im = self.BG[i]
+        if i == 4 and st >= T_IMP:                                             # 地面のひび（命中で広がる）
+            im = self._cracked(st)
+        x0 = (0 - cxp) * zp + 960
+        y0 = (self.OFF[i] - cyp) * zp + 540
+        # 画面に入る範囲だけ切り出して拡大
+        sx0 = max(0, int((0 - x0) / zp) - 2)
+        sx1 = min(im.width, int((W - x0) / zp) + 3)
+        sy0 = max(0, int((0 - y0) / zp) - 2)
+        sy1 = min(im.height, int((H - y0) / zp) + 3)
+        if sx1 <= sx0 or sy1 <= sy0:
+            return
+        crop = im.crop((sx0, sy0, sx1, sy1))
+        crop = crop.resize((max(1, round(crop.width * zp)), max(1, round(crop.height * zp))), Image.BICUBIC)
+        place(frame, crop, x0 + sx0 * zp, y0 + sy0 * zp)
+
+    def _cracked(self, st):
+        u = clamp01((st - T_IMP) / 0.22)
+        if not hasattr(self, "_crk") or self._crk[0] != round(u, 2):
+            m = np.clip((u * 1.25 - self.crater) / 0.25, 0, 1)
+            a = np.array(self.BG[4]).astype(np.float32)
+            b = np.array(self.BG[6]).astype(np.float32)
+            mix = a * (1 - m[..., None]) + b * m[..., None]
+            self._crk = (round(u, 2), Image.fromarray(mix.astype(np.uint8), "RGBA"))
+        return self._crk[1]
+
+    def _fog(self, frame, cam):
+        cx, cy, z = cam
+        y = (713 - cy) * z + 540
+        lay = np.zeros((H, 1, 4), np.float32)
+        yy = np.arange(H)
+        g = np.exp(-((yy - y + 10) / (60 * z)) ** 2) * 0.42
+        lay[:, 0, :3] = (125, 155, 215)
+        lay[:, 0, 3] = g * 255
+        band = Image.fromarray(np.repeat(lay, W, 1).astype(np.uint8), "RGBA")
+        frame.alpha_composite(band)
+
+    # ---------------------------------------------------------- キャラ
+    def draw_konsei(self, frame, st, cam, t, flat=None):
+        key, foot, sq, v = konsei_at(st)
+        p = self.P[key]
+        cx, cy, z = cam
+        img = p.master
+        if key in ("K3", "K4"):                                             # コートの揺れ戻り
+            k = st - T_IMP
+            amp = 26 * math.exp(-k * 3.2) * MASTER
+            img = cloth_warp(img, amp, k * 14)
+        elif key == "A":
+            img = cloth_warp(img, 3.0 * MASTER, st * 3.4, top=0.6)
+        if sq != 1:
+            img = img.resize((img.width, round(img.height * sq)), Image.BICUBIC)
+        # 世界での左上
+        ax = (p.anchor[0] - p.ox) * p.scale
+        ay = (p.anchor[1] - p.oy) * p.scale * sq
+        tl = (foot[0] - ax, foot[1] - ay)
+        s = z / MASTER
+        im = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
+        x, y = to_screen(tl, cam)
+        if flat is not None:
+            return im, (x, y)
+        # 足もとの影と濡れた床の映り込み
+        fx_, fy_ = to_screen(foot, cam)
+        self._shadow(frame, (x + im.width * 0.5, fy_), im.width * 0.55)
+        place(frame, reflection(im), x, fy_ + 2)
+        # 残像（踏み込み）
+        if key == "K2":
+            for j, (gx, gim) in enumerate(reversed(self.trail[-5:])):
+                gx_s, _ = to_screen((gx, 0), cam)
+                k = (j + 1) / 6
+                gh = tint(gim, (80, 150, 255), 0.75)
+                a = np.array(gh)
+                a[..., 3] = (a[..., 3] * 0.45 * (1 - k)).astype(np.uint8)
+                place(frame, Image.fromarray(a, "RGBA"), gx_s - (gim.width - im.width) * 0, y)
+            blur = min(50, v / FPS * 0.6 * z)
+            imb = motion_blur(im, blur)
+            # 世界の x で覚えておく
+            self.trail.append((tl[0], im))
+            place(frame, imb, x, y)
+        else:
+            self.trail.clear()
+            place(frame, im, x, y)
+        return im, (x, y)
+
+    def draw_rumina(self, frame, st, cam, flat=None):
+        key, foot, rot, flash = rumina_at(st)
+        img = self.R[key]
+        cx, cy, z = cam
+        s = z / MASTER
+        im = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
+        if key == "stance":
+            k = 1 + 0.008 * math.sin(st * 2 * math.pi / 1.4)
+            im = im.resize((im.width, round(im.height * k)), Image.BICUBIC)
+        if flash > 0:
+            im = tint(im, (255, 255, 255), min(1, flash * 1.2))
+        if rot:
+            im = im.rotate(rot, resample=Image.BICUBIC, expand=True)
+        fx_, fy_ = to_screen(foot, cam)
+        x, y = fx_ - im.width / 2, fy_ - im.height
+        if flat is not None:
+            return im, (x, y)
+        air = GROUND_Y - foot[1]
+        gy = to_screen((0, GROUND_Y), cam)[1]
+        self._shadow(frame, (fx_, gy), im.width * 0.6 * (1 - min(0.5, air / 300)))
+        place(frame, reflection(im, alpha=0.18 * (1 - min(1, air / 200))), x, gy + 2 + air * z)
+        place(frame, im, x, y)
+        return im, (x, y)
+
+    def _shadow(self, frame, c, w):
+        lay = Image.new("RGBA", (int(w * 1.4) + 4, int(w * 0.22) + 4))
+        d = ImageDraw.Draw(lay)
+        d.ellipse((2, 2, lay.width - 2, lay.height - 2), fill=(2, 4, 14, 120))
+        lay = lay.filter(ImageFilter.GaussianBlur(w * 0.04 + 2))
+        place(frame, lay, c[0] - lay.width / 2, c[1] - lay.height / 2)
+
+    # ---------------------------------------------------------- 演出
+    def speed_lines(self, frame, t):
+        u = (t - 1.50) / 0.20
+        if not 0 <= u <= 1.2:
+            return
+        lay = Image.new("RGBA", (W, H))
+        d = ImageDraw.Draw(lay)
+        r = np.random.default_rng(int(t * FPS))
+        a = math.sin(math.pi * clamp01(u)) * 0.9
+        for _ in range(46):
+            y = r.uniform(80, 1000)
+            x = r.uniform(-200, W)
+            ln = r.uniform(250, 900)
+            w = r.choice([1, 2, 2, 3])
+            c = (210, 230, 255, int(150 * a * r.uniform(0.4, 1)))
+            d.line((x, y, x + ln, y), fill=c, width=int(w))
+        frame.alpha_composite(lay.filter(ImageFilter.GaussianBlur(0.6)))
+
+    def blade_glint(self, frame, st, cam):
+        """溜めの終わりに、刀身を光が根元から先へ走る"""
+        u = (st - 1.10) / 0.18
+        if not 0 <= u <= 1:
+            return frame
+        key, foot, sq, v = konsei_at(st)
+        p = self.P[key]
+        h = to_screen(p.world(p.pts["hilt"], foot), cam)
+        tp = to_screen(p.world(p.pts["tip"], foot), cam)
+        e = ease_io(u)
+        x, y = h[0] + (tp[0] - h[0]) * e, h[1] + (tp[1] - h[1]) * e
+        s = math.sin(math.pi * u)
+        lay = glow_layer((W, H), [(x, y, 26 * cam[2], 1.6 * s), (x, y, 7 * cam[2], 2.5 * s)], (200, 225, 255))
+        frame = add(frame, lay)
+        # 十字のきらめき
+        d = ImageDraw.Draw(frame)
+        L = 70 * s * cam[2]
+        d.line((x - L, y, x + L, y), fill=(240, 248, 255, int(230 * s)), width=3)
+        d.line((x, y - L * 0.6, x, y + L * 0.6), fill=(240, 248, 255, int(230 * s)), width=3)
+        return frame
+
+    def aura(self, frame, st, cam):
+        """溜め：足もとから青い光の粒が立ちのぼり、体へ集まる"""
+        if not 0.85 <= st < T_IMP:
+            return frame
+        key, foot, sq, v = konsei_at(st)
+        u = clamp01((st - 0.85) / 0.4)
+        r = np.random.default_rng(11)
+        pts = []
+        for i in range(40):
+            ph = (st * r.uniform(0.6, 1.4) + r.random()) % 1
+            x = foot[0] + r.uniform(-60, 420) + math.sin(ph * 6 + i) * 20
+            y = GROUND_Y - ph * r.uniform(250, 700)
+            sx, sy = to_screen((x, y), cam)
+            pts.append((sx, sy, r.uniform(2.5, 6) * cam[2], 1.2 * u * math.sin(math.pi * ph)))
+        return add(frame, glow_layer((W, H), pts, (90, 150, 255)))
+
+    def embers(self, frame, t, cam):
+        k = t - OUT_IMP - HITSTOP
+        if k <= 0:
+            return frame
+        P = self.parts
+        imp = self.impact_point()
+        pts = []
+        for i in range(len(P["vx"])):
+            if k > P["life"][i]:
+                continue
+            drag = (1 - math.exp(-k * 3.0)) / 3.0
+            x = imp[0] + P["vx"][i] * drag
+            y = imp[1] + P["vy"][i] * drag + 60 * k * k
+            fade = 1 - k / P["life"][i]
+            sx, sy = to_screen((x, y), cam)
+            pts.append((sx, sy, P["r"][i] * cam[2], 1.3 * fade))
+        return add(frame, glow_layer((W, H), pts, (120, 175, 255)))
+
+    # ---------------------------------------------------------- 1 フレーム
+    def frame(self, n):
+        t = n / FPS
+        st = st_of(t)
+        fs = round(st * FPS)
+        cam = camera(t)
+        if 1.50 <= t < OUT_IMP:                                              # 踏み込みはカメラが追う
+            u = (t - 1.50) / (OUT_IMP - 1.50)
+            w = 0.0
+            fx_ = konsei_at(st)[1][0] - 120
+            cam = (cam[0] * (1 - w) + fx_ * w, cam[1], cam[2])
+        frame = Image.new("RGBA", (W, H), (8, 12, 30, 255))
+        self.draw_bg(frame, cam, st)
+        frame = self.aura(frame, st, cam)
+        self.draw_rumina(frame, st, cam)
+        self.fx_sim.draw(frame, fs, lambda p: to_screen(p, cam), 6.0 * cam[2])
+        self.draw_konsei(frame, st, cam, t)
+        frame = self.blade_glint(frame, st, cam)
+        self.fx_out.draw(frame, n, lambda p: to_screen(p, cam), 6.0 * cam[2])
+        frame = self.embers(frame, t, cam)
+        self._layer(frame, 5, 1.25, cam, st)                                 # 手前の枝
+        self.speed_lines(frame, t)
+        frame = self.post(frame, t, st, cam)
+        return frame.convert("RGB")
+
+    def post(self, frame, t, st, cam):
+        k = t - OUT_IMP
+        if 0 <= k < 2 / FPS:                                                  # インパクトフレーム（2 枚）
+            return self.impact_frame(frame, st, cam, invert=k >= 1 / FPS)
+        if 0 <= k < 0.12:                                                     # 白い閃光
+            a = np.array(frame).astype(np.float32)
+            w = 0.55 * (1 - k / 0.12)
+            a[..., :3] = a[..., :3] * (1 - w) + np.array([235, 242, 255]) * w
+            frame = Image.fromarray(a.astype(np.uint8), "RGBA")
+        # 周辺減光（ずっと少し）＋溜めのスロー中は強める
+        vig = 0.32 + (0.25 if 1.05 <= t < 1.50 else 0)
+        frame = self._vignette(frame, vig)
+        return frame
+
+    def _vignette(self, frame, s):
+        if not hasattr(self, "_vg"):
+            yy, xx = np.mgrid[0:H, 0:W]
+            self._vg = np.clip(np.hypot((xx - 960) / 1100, (yy - 540) / 720) - 0.45, 0, 1) ** 1.5
+        a = np.array(frame).astype(np.float32)
+        a[..., :3] *= (1 - self._vg * s)[..., None]
+        return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+    def impact_frame(self, frame, st, cam, invert):
+        """白黒反転の決めの 1 枚：キャラは塗りつぶし、斬撃の光は線で残す"""
+        bg = (236, 242, 255) if not invert else (6, 8, 20)
+        ink = (8, 10, 28) if not invert else (236, 242, 255)
+        out = Image.new("RGBA", (W, H), bg + (255,))
+        lay = Image.new("RGBA", (W, H))
+        im, (x, y) = self.draw_rumina(lay, st, cam, flat=True)
+        place(lay, im, x, y)
+        im, (x, y) = self.draw_konsei(lay, st, cam, 0, flat=True)
+        place(lay, im, x, y)
+        fx = Image.new("RGBA", (W, H))
+        self.fx_sim.draw(fx, round(st * FPS), lambda p: to_screen(p, cam), 6.0 * cam[2])
+        a = np.maximum(np.array(lay)[..., 3], (np.array(fx)[..., 3] > 60) * 255)
+        sil = Image.new("RGBA", (W, H), ink + (255,))
+        sil.putalpha(Image.fromarray(a.astype(np.uint8)))
+        out.alpha_composite(sil)
+        # 集中線
+        d = ImageDraw.Draw(out)
+        imp = to_screen(self.impact_point(), cam)
+        r = np.random.default_rng(3 + invert)
+        for _ in range(70):
+            ang = r.uniform(0, 2 * math.pi)
+            r0 = r.uniform(260, 520)
+            x0, y0 = imp[0] + math.cos(ang) * r0, imp[1] + math.sin(ang) * r0
+            x1, y1 = imp[0] + math.cos(ang) * 2200, imp[1] + math.sin(ang) * 2200
+            d.line((x0, y0, x1, y1), fill=ink + (255,), width=int(r.integers(2, 7)))
+        return out
+
+
+# ------------------------------------------------------------------ 音
+def make_audio(wav):
+    import importlib.util
+    sys.path.insert(0, os.path.join(V2, "sfx"))
+    spec = importlib.util.spec_from_file_location("sfx_engine", os.path.join(V2, "sfx", "engine.py"))
+    engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(engine)
+    out_of = lambda st: next(t / 1000 for t in range(0, int(DUR * 1000)) if st_of(t / 1000) >= st - 1e-6)
+    pan = lambda x: max(-1, min(1, (x - 1700) / 900))
+    mix = engine.Mixer()
+    mix.play("c.step", out_of(0.82), pan(K_START), 0.8)                 # 沈み込み
+    mix.play("k.circle.appear", out_of(0.95), pan(K_START), 0.6)          # 溜めの気配
+    mix.play("k.beam.charge", out_of(1.00), pan(K_START), 0.5, 0.45)
+    mix.play("k.dash", out_of(1.30), pan(K_START), 1.2)                  # 踏み込み
+    mix.play("k.slash.heavy", out_of(1.40), pan(1800), 1.2)              # 振り
+    mix.play("k.slash.hit", OUT_IMP, pan(R_X), 1.4)                      # 命中
+    mix.play("k.wave.hit", OUT_IMP + 0.01, pan(R_X), 1.0)
+    mix.play("c.bodyfall", out_of(T_IMP + 0.46), pan(R_X - 470), 1.0)   # 着地
+    mix.play("c.step", out_of(1.86), pan(1756), 0.5)                     # 残心
+    return mix.render(wav, DUR)
+
+
+# ------------------------------------------------------------------ 書き出し
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    sc = Scene()
+    n_all = round(DUR * FPS)
+    if "--frames" in sys.argv:
+        want = [int(x) for x in sys.argv[sys.argv.index("--frames") + 1].split(",")]
+        for n in range(max(want) + 1):          # 残像・エフェクトの状態をそろえるため先頭から進める
+            if n in want:
+                sc.frame(n).save(os.path.join(OUT, f"f_{n:04d}.png"))
+            else:
+                t = n / FPS
+                st = st_of(t)
+                cam = camera(t)
+                tmp = Image.new("RGBA", (W, H))
+                sc.fx_sim.draw(tmp, round(st * FPS), lambda p: to_screen(p, cam), 6.0)
+                sc.fx_out.draw(tmp, n, lambda p: to_screen(p, cam), 6.0)
+                if konsei_at(st)[0] == "K2":
+                    sc.draw_konsei(tmp, st, cam, t)
+        return
+    silent = os.path.join(OUT, "proto_silent.mp4")
+    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                           "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-crf", "16", "-preset", "medium",
+                           "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
+    sheet = []
+    for n in range(n_all):
+        fr = sc.frame(n)
+        ff.stdin.write(fr.tobytes())
+        if n % 12 == 0:
+            sheet.append((n, fr.resize((384, 216), Image.LANCZOS)))
+        if n % 30 == 0:
+            print(f"{n}/{n_all}", flush=True)
+    ff.stdin.close()
+    ff.wait()
+    wav = os.path.join(OUT, "proto.wav")
+    make_audio(wav)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-i", wav, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                    "-shortest", os.path.join(OUT, "proto.mp4")], check=True)
+    cols = 6
+    rows = math.ceil(len(sheet) / cols)
+    sh = Image.new("RGB", (cols * 384, rows * 236), (20, 20, 28))
+    d = ImageDraw.Draw(sh)
+    for i, (n, im) in enumerate(sheet):
+        x, y = (i % cols) * 384, (i // cols) * 236
+        sh.paste(im, (x, y))
+        d.text((x + 4, y + 218), f"{n / FPS:.2f}s", fill=(220, 220, 220))
+    sh.save(os.path.join(OUT, "proto_sheet.png"))
+    print("done")
+
+
+if __name__ == "__main__":
+    main()
