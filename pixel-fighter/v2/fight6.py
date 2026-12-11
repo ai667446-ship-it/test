@@ -419,9 +419,9 @@ class InkSpikes(fx5.Spikes):
 
 def make_intro():
     ref = os.path.join(HERE, "ref")
-    yu = Image.open(os.path.join(ref, "yui_vs.png")).convert("RGB")
-    sh = Image.open(os.path.join(ref, "shion_vs.png")).convert("RGB")
-    return vs_intro.VSIntro(yu, NAME_L, TEALC, sh, NAME_R, PURPLE, left_focus=(0.55, 0.35), right_focus=(0.45, 0.22))
+    yu = Image.open(os.path.join(ref, "yui_vs_art.png")).convert("RGB")       # VS 用の立ち絵（正方形）
+    sh = Image.open(os.path.join(ref, "shion_vs_art.png")).convert("RGB")
+    return vs_intro.VSIntro(yu, NAME_L, TEALC, sh, NAME_R, PURPLE, left_focus=(0.55, 0.42), right_focus=(0.42, 0.42))
 
 
 def overlay(frame, t, t_ko):
