@@ -41,6 +41,7 @@ import vfx_layer
 import vs_intro
 import yui
 from legs import LegSolver
+from cutin import CutIn, N as CUT_N
 from motion import Strike
 from fxconf import FX
 from anim import FPS, GROUND, TOP, MKey, Spring, ease, bloom, compose_stage, SHAKE, OUT_W, OUT_H
@@ -306,8 +307,9 @@ SLASHES = [(3.62, "y", "flat"), (3.62, "s", "thrust"), (4.28, "s", "thrust"), (4
            (7.22, "y", "up"), (7.66, "y", "kesa"), (10.42, "s", "spin"), (10.56, "s", "up"), (10.70, "s", "thrust")] + \
     [(th, "s", kind) for th, _, _, _, kind in ULT_S] + [(YU["final"], "y", "giant")]
 CALLOUTS = [(6.08, "墨の操作", "墨化・潜行", -1, TEALC, False), (8.80, "毒術", "毒蝕の印", 1, PURPLE, False),
-            (10.10, "幻術", "墨の分身", -1, TEALC, False), (11.30, "墨の操作", "墨爆", -1, TEALC, False),
-            (13.98, "必殺", "百花毒ノ舞", 1, PURPLE, True), (18.00, "必殺", "墨華繚乱", -1, TEALC, True)]
+            (10.10, "幻術", "墨の分身", -1, TEALC, False), (11.30, "墨の操作", "墨爆", -1, TEALC, False)]
+# 必殺の直前で時間を止めて高解像度のカットイン（技名もここで出す）：(時刻, 素材名, 技名, 色, 側, 墨の地)
+CUTS = [(13.98, "shion", "百花毒ノ舞", PURPLE, 1, False), (YU["spread"] - 1 / FPS, "yui", "墨華繚乱", TEALC, -1, True)]
 HUD_ = hud.HUD(dict(name=NAME_L, mod=yui, color=TEALC, flip=True), dict(name=NAME_R, mod=shion, color=PURPLE))
 
 
@@ -475,6 +477,8 @@ def build(write, only=None):
     track = []
     events = []
     f_src, stop_left, n_out = 0, 0, 0
+    cut_ims = {fr(tc): CutIn(nm, "必殺", ti, col, side=sd, ink=ink) for tc, nm, ti, col, sd, ink in CUTS}
+    cut, cut_left = None, 0
     total_src = fr(END_CLOCK)
 
     def slash_fx(who, kind, f):
@@ -528,7 +532,9 @@ def build(write, only=None):
             A_ = 1.0 + 1.2 * kb_amp
             hshake = [math.cos(hd_) * A_, 0.4 * A_, 0, int(6 + 4 * kb_amp)]
             invert = new_hit[2] >= 3
-        stopped = stop_left > 0
+        if f_src in cut_ims and cut_left == 0 and stop_left == 0:
+            cut, cut_left = cut_ims.pop(f_src), CUT_N
+        stopped = stop_left > 0 or cut_left > 0
         ys_ = yui_state(t)
 
         # ---- 2人
@@ -550,7 +556,7 @@ def build(write, only=None):
             solvers[c].events.clear()
             dl = p["lean"] - prev_lean[c] if prev_lean[c] is not None and not stopped else 0.0
             prev_lean[c] = p["lean"]
-            if stopped and c == kb_w:
+            if stop_left > 0 and c == kb_w:
                 pos = (pos[0] + (1 if n_out % 2 else -1) * min(2, kb_amp), pos[1])
             hip_w = (pos[0] + (-1 if flipped else 1) * p["hip"][0], pos[1] + p["hip"][1])
             vx = vy = 0.0
@@ -866,13 +872,16 @@ def build(write, only=None):
             hud_t0 = INTRO_END + 0.4
             HUD_.draw(frame, hp["y"], hp["s"], lag["y"], lag["s"], 99 - max(0.0, t_out - hud_t0),
                       alpha=max(0.0, min(1.0, (t_out - hud_t0) / 0.2)))
+            if cut_left > 0:
+                frame.alpha_composite(cut.frame(CUT_N - cut_left))
             if n_out < vs_intro.N:
                 frame.alpha_composite(intro.frame(n_out))
             overlay(frame, t_out, t_ko)
             fade = max(0.0, min(1.0, (f_src - (total_src - 36)) / 36))
             if fade > 0:
                 frame.alpha_composite(Image.new("RGBA", frame.size, (0, 0, 0, int(255 * fade))))
-            write(frame.convert("RGB").tobytes() if only is None else (f_src, frame))
+            write(frame.convert("RGB").tobytes() if only is None else
+                  (f_src + (CUT_N - cut_left) / 100 if cut_left > 0 else f_src, frame))
         elif new_hit is not None or not stopped:
             bfx.items = [it for it in bfx.items if f_src - it["start"] < 200]
         impact_now = None
@@ -884,7 +893,9 @@ def build(write, only=None):
         for c in "ys":
             flash[c] = max(0, flash[c] - 1)
         n_out += 1
-        if stopped:
+        if cut_left > 0:
+            cut_left -= 1
+        elif stopped:
             stop_left -= 1
         else:
             f_src += 1
@@ -1009,6 +1020,12 @@ def make_audio(track, t_ko, n, events, wav):
     mix.play("ui.vs", vf(vs_intro.F_VS), 0.0, 1.2)
     mix.play("ui.whoosh", vf(vs_intro.F_OUT), 0.0, 1.0)
     mix.play("ui.fight", INTRO_END - 0.05, 0.0, 1.0)
+    for tc, _, _, _, sd, _ in CUTS:                          # 必殺カットイン
+        ic = out_frame(tc)
+        mix.play("ui.seam", vf(ic), 0.3 * sd, 1.0)
+        mix.play("ui.whoosh", vf(ic + 2), 0.3 * sd, 0.9)
+        mix.play("ui.name", vf(ic + 12), -0.3 * sd, 1.1)
+        mix.play("ui.whoosh", vf(ic + CUT_N - 8), 0.0, 0.7)
     if t_ko is not None:
         mix.play("ko", t_ko, 0.0, 1.0)
     return mix.render(wav, n / FPS)
