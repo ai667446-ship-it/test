@@ -17,6 +17,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 import titletext
+import ui_kit
+from poison_title import PoisonTitle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
@@ -56,6 +58,7 @@ class CutIn:
         self.char = chroma(os.path.join(d, f"cutin_{name}.png"))
         self.bg = Image.open(os.path.join(d, f"cutin_{name}_bg.png")).convert("RGBA")
         self.attr, self.title, self.col, self.side, self.ink = attr, title, color, side, ink
+        self.name = name
         # 帯の大きさに合わせて拡大
         bw = int(W * 1.25)
         self.bg = self.bg.resize((bw, int(self.bg.height * bw / self.bg.width)), Image.LANCZOS)
@@ -64,35 +67,16 @@ class CutIn:
         ch = int(H * 0.98)
         self.char = self.char.resize((int(self.char.width * ch / self.char.height), ch), Image.LANCZOS)
         self.text = self._title_image()
+        self.ptitle = PoisonTitle(title, attr, q=6, size=30) if name == "shion" else None
         rng = np.random.default_rng(7)
         self.lines = [(rng.uniform(0, 1), rng.uniform(0.05, 0.95), rng.uniform(140, 420), rng.uniform(2, 7),
                        rng.uniform(0.6, 1.4)) for _ in range(34)]
 
     def _title_image(self):
-        """「必殺」の札＋技名（太い明朝・グラデーション・色の縁と光）。後ろに筆で払った帯"""
-        t = titletext.skill(self.title, 210, self.col)
-        if t.width > 1080:
-            t = t.resize((1080, int(t.height * 1080 / t.width)), Image.LANCZOS)
-        g = titletext.tag(self.attr, 66, self.col)
-        im = Image.new("RGBA", (t.width + 80, t.height + g.height))
-        # 筆の帯：技名の後ろに、黒い太い払い（端はかすれ）＋色の細い払い
-        rng = np.random.default_rng(3)
-        br = Image.new("RGBA", im.size)
-        d = ImageDraw.Draw(br)
-        y0, hh = g.height + t.height * 0.22, t.height * 0.62
-        for k in range(90):
-            yy = y0 + rng.uniform(0, hh)
-            x0 = rng.uniform(0, 50) + (0 if rng.random() < 0.7 else rng.uniform(0, 160))
-            x1 = im.width - rng.uniform(0, 60) - (0 if rng.random() < 0.7 else rng.uniform(0, 220))
-            d.line([(x0, yy + 18), (x1, yy - 18)], fill=(10, 8, 14, int(rng.uniform(150, 230))),
-                   width=int(rng.uniform(10, 26)))
-        for k in range(10):
-            yy = y0 + hh + rng.uniform(-6, 10)
-            d.line([(rng.uniform(20, 120), yy + 18), (im.width - rng.uniform(40, 260), yy - 18)],
-                   fill=self.col + (int(rng.uniform(140, 230)),), width=int(rng.uniform(3, 8)))
-        im.alpha_composite(br.filter(ImageFilter.GaussianBlur(1.2)))
-        im.alpha_composite(t, (40, g.height - 10))
-        im.alpha_composite(g, (60, 0))
+        """技名プレート（ui_kit：結は筆文字と墨の払い、紫苑は刃の板）。対戦中の技名と同じ見た目"""
+        im = ui_kit.skill_image(self.name, self.title, self.attr, 150)
+        if im.width > 1150:
+            im = im.resize((1150, int(im.height * 1150 / im.width)), Image.LANCZOS)
         return im
 
     def _band(self, open_):
@@ -145,8 +129,13 @@ class CutIn:
         else:
             tx = int(-tw - 40 + (tw + 120) * ts)
         ty = int(H / 2 - th / 2 + 80)
-        txt = titletext.sheen(self.text, (i - 18) / 20) if 18 <= i <= 38 else self.text
-        lay.alpha_composite(txt, (tx, ty))
+        if self.ptitle is not None:                     # 紫苑：毒の滴る技名（ドット絵で動く）
+            i0 = 6
+            hold = N - 12 - i0 - self.ptitle.PUNCH
+            ph = self.ptitle.H * self.ptitle.q
+            self.ptitle.draw(lay, i - i0, hold, side=-s, y=int(H / 2 - ph / 2 + 70), margin=70)
+        else:
+            lay.alpha_composite(self.text, (tx, ty))
         out.paste(lay, (0, 0), mask)
         # 帯の縁：黒い太線＋色の細線
         d = ImageDraw.Draw(out)

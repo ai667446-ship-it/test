@@ -42,6 +42,8 @@ import vs_intro
 import yui
 from legs import LegSolver
 from cutin import CutIn, N as CUT_N
+import ui_kit
+from poison_title import PoisonTitle
 from motion import Strike
 from fxconf import FX
 from anim import FPS, GROUND, TOP, MKey, Spring, ease, bloom, compose_stage, SHAKE, OUT_W, OUT_H
@@ -421,19 +423,23 @@ def make_intro():
     ref = os.path.join(HERE, "ref")
     yu = Image.open(os.path.join(ref, "yui_vs_art.png")).convert("RGB")       # VS 用の立ち絵（正方形）
     sh = Image.open(os.path.join(ref, "shion_vs_art.png")).convert("RGB")
-    return vs_intro.VSIntro(yu, NAME_L, TEALC, sh, NAME_R, PURPLE, left_focus=(0.55, 0.42), right_focus=(0.42, 0.42))
+    return vs_intro.VSIntro(yu, NAME_L, TEALC, sh, NAME_R, PURPLE, left_focus=(0.55, 0.42), right_focus=(0.42, 0.42),
+                            plates=(ui_kit.name_plate("yui", "墨崎 結", -1), ui_kit.name_plate("shion", "紫苑", 1)),
+                            vs_img=ui_kit.vs_text())
+
+
+FINISH = None
 
 
 def overlay(frame, t, t_ko):
+    """FIGHT と決着（ui_kit で統一した見た目）"""
+    global FINISH
     if INTRO_END - 0.05 <= t < INTRO_END + 0.55:
-        hud.fight_card(frame, t - (INTRO_END - 0.05))
+        ui_kit.fight_card(frame, t - (INTRO_END - 0.05))
     if t >= t_ko:
-        u = min(1, (t - t_ko) / 0.12)
-        s = 1 + (1 - u) * 1.2
-        text_c(frame, "決着", OUT_W / 2, 230, int(190 * s), (40, 40, 48), int(255 * u), 10)
-        if t >= t_ko + 0.6:
-            v = min(1, (t - t_ko - 0.6) / 0.25)
-            text_c(frame, f"勝者　{WINNER}", OUT_W / 2, 400, 96, TEALC, int(255 * v), 7)
+        if FINISH is None:
+            FINISH = ui_kit.Finish("yui", "墨崎 結")
+        FINISH.draw(frame, t - t_ko)
 
 
 def mirror_arc(cx, cy, r, a0, sweep, th, cols, **kw):
@@ -479,6 +485,7 @@ def build(write, only=None):
     f_src, stop_left, n_out = 0, 0, 0
     cut_ims = {fr(tc): CutIn(nm, "必殺", ti, col, side=sd, ink=ink) for tc, nm, ti, col, sd, ink in CUTS}
     cut, cut_left = None, 0
+    plates_ = {}
     total_src = fr(END_CLOCK)
 
     def slash_fx(who, kind, f):
@@ -865,8 +872,16 @@ def build(write, only=None):
                 a = np.array(frame)
                 a[..., :3] = 255 - a[..., :3]
                 frame = Image.fromarray(a, "RGBA")
-            for t0, attr, name, side, col, big in CALLOUTS:
-                hud.callout(frame, t, t0, attr, name, side, col, big)
+            for t0, attr, name, side, col, big in CALLOUTS:       # 技名プレート
+                key = (t0, name)
+                if key not in plates_:
+                    plates_[key] = (ui_kit.SkillCallout("yui", name, attr, side) if side < 0 else
+                                    PoisonTitle(name, attr, q=4))     # 紫苑：毒の滴る技名
+                pl_ = plates_[key]
+                if side < 0:
+                    pl_.draw(frame, int(round((t - t0) * FPS)), 48)
+                else:
+                    pl_.draw(frame, int(round((t - t0) * FPS)), 48, side=1, y=150)
             t_ko = (t_final_out + 1.2) if t_final_out is not None else 99
             t_out = n_out / FPS
             hud_t0 = INTRO_END + 0.4

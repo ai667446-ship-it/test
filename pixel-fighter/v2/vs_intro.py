@@ -79,7 +79,8 @@ def jag(rng, p0, p1, n=14, amp=26):
 
 class VSIntro:
     def __init__(self, left_im, left_name, left_col, right_im, right_name, right_col,
-                 left_focus=(0.5, 0.4), right_focus=(0.5, 0.4)):
+                 left_focus=(0.5, 0.4), right_focus=(0.5, 0.4), plates=None, vs_img=None):
+        """plates：(左の名前の板, 右の名前の板) を渡すとそれを使う（ui_kit.name_plate）。vs_img も同様"""
         self.cols = (left_col, right_col)
         # パネルの中身（少し大きめに作って、ゆっくり寄る）
         pw = 1200
@@ -102,7 +103,9 @@ class VSIntro:
                     break
                 size -= 10
             self.names.append(im)
-        self.vs = titletext.gold(300)
+        if plates:
+            self.names = list(plates)
+        self.vs = vs_img if vs_img is not None else titletext.gold(300)
         # 境目のマスク
         self.mask = []
         for side in (0, 1):
@@ -184,8 +187,8 @@ class VSIntro:
                 continue
             u = (i - f0) / 8
             nm = self.names[side]
-            tx = (120 if side == 0 else W - 120 - nm.width)
-            ty = (H - nm.height - 70) if side == 0 else 60
+            tx = (60 if side == 0 else W - 60 - nm.width)
+            ty = (H - nm.height - 60) if side == 0 else 50
             slide = (1 - ease_out(u, 4)) * 900 * (-1 if side == 0 else 1)
             over = math.sin(min(1, max(0, u - 1) * 2) * math.pi) * 12 * (1 if side == 0 else -1)
             ox = tx + slide + over - leave * 1500 * (1 if side == 0 else -1) * 1

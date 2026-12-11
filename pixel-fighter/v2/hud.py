@@ -11,6 +11,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 FONT_B = "/usr/share/fonts/truetype/fonts-japanese-gothic.ttf"
 FONT_P = "/usr/share/fonts/opentype/unifont/unifont_jp.otf"
+_FD = __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "fonts")
+MINCHO = _FD + "/ShipporiMinchoB1-ExtraBold.ttf"
+HEAVY = _FD + "/DelaGothicOne-Regular.ttf"
 
 
 def font(path, size):
@@ -74,7 +77,7 @@ class HUD:
             d.polygon(hexagon(ix, y + 30, 76), fill=(20, 22, 50, a), outline=(220, 196, 130, a))
             d.polygon(hexagon(ix, y + 30, 70), outline=side["color"] + (a,))
             # 名前
-            f = font(FONT_B, 40)
+            f = font(MINCHO, 44)
             tw = d.textlength(side["name"], font=f)
             nx = x_out + sgn * (-40) - (tw if sgn > 0 else 0)
             d.text((nx, y - 56), side["name"], font=f, fill=(240, 240, 250, a), stroke_width=4, stroke_fill=(10, 10, 30, a))
@@ -85,10 +88,11 @@ class HUD:
                           outline=(220, 230, 255, a), fill=(60, 200, 230, int(a * 0.5)))
         # 残り時間
         d.polygon(hexagon(W / 2, y + 17, 84), fill=(16, 18, 44, a), outline=(220, 196, 130, a))
-        f = font(FONT_B, 92)
+        f = font(HEAVY, 78)
         txt = f"{max(0, int(timer)):02d}"
         tw = d.textlength(txt, font=f)
-        d.text((W / 2 - tw / 2, y + 17 - 54), txt, font=f, fill=(250, 250, 255, a), stroke_width=4, stroke_fill=(10, 10, 30, a))
+        d.text((W / 2, y + 17), txt, font=f, fill=(250, 250, 255, a), stroke_width=4, stroke_fill=(10, 10, 30, a),
+               anchor="mm")
         frame.alpha_composite(lay)
         for side, sgn in ((self.L, -1), (self.R, 1)):
             ic = side["icon"]
