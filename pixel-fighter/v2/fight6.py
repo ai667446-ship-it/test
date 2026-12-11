@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""第6戦：墨崎 結（すみさき ゆい）vs 紫苑（しおん）— 約28秒・60fps・横 1920×1080・効果音つき。
+"""第6戦：墨崎 結（すみさき ゆい）vs 紫苑（しおん）— 約26秒・60fps・横 1920×1080・効果音つき。
 
   python3 fight6.py                 → out/fight6.mp4
   python3 fight6.py --sheet [時刻…] → out/fight6_sheet.png（確認用のコマ一覧）
@@ -841,7 +841,7 @@ def build(write, only=None):
             if impact_now is None:
                 bfx.draw(frame, f_src, to_scr, sc)
                 for gx, gy, rad, strength in L.glows:
-                    if strength > 0.04:
+                    if strength > 0.04 and rad > 0:
                         frame.alpha_composite(bloom((OUT_W, OUT_H), (gx - box[0]) * sc, (gy - box[1]) * sc, rad * sc,
                                                     min(0.5, strength * 0.5)))
             for sk_ in shocks:
