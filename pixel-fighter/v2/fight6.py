@@ -44,6 +44,7 @@ from legs import LegSolver
 from cutin import CutIn, N as CUT_N
 import ui_kit
 from poison_title import PoisonTitle
+from ink_title import InkTitle
 from motion import Strike
 from fxconf import FX
 from anim import FPS, GROUND, TOP, MKey, Spring, ease, bloom, compose_stage, SHAKE, OUT_W, OUT_H
@@ -875,13 +876,9 @@ def build(write, only=None):
             for t0, attr, name, side, col, big in CALLOUTS:       # 技名プレート
                 key = (t0, name)
                 if key not in plates_:
-                    plates_[key] = (ui_kit.SkillCallout("yui", name, attr, side) if side < 0 else
-                                    PoisonTitle(name, attr, q=4))     # 紫苑：毒の滴る技名
-                pl_ = plates_[key]
-                if side < 0:
-                    pl_.draw(frame, int(round((t - t0) * FPS)), 48)
-                else:
-                    pl_.draw(frame, int(round((t - t0) * FPS)), 48, side=1, y=150)
+                    plates_[key] = (InkTitle(name, attr, q=4) if side < 0 else    # 結：墨で書く技名
+                                    PoisonTitle(name, attr, q=4))                  # 紫苑：毒の滴る技名
+                plates_[key].draw(frame, int(round((t - t0) * FPS)), 48, side=side, y=178, margin=40)
             t_ko = (t_final_out + 1.2) if t_final_out is not None else 99
             t_out = n_out / FPS
             hud_t0 = INTRO_END + 0.4

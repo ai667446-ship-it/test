@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import titletext
 import ui_kit
 from poison_title import PoisonTitle
+from ink_title import InkTitle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
@@ -67,7 +68,8 @@ class CutIn:
         ch = int(H * 0.98)
         self.char = self.char.resize((int(self.char.width * ch / self.char.height), ch), Image.LANCZOS)
         self.text = self._title_image()
-        self.ptitle = PoisonTitle(title, attr, q=6, size=30) if name == "shion" else None
+        self.ptitle = (PoisonTitle(title, attr, q=6, size=30) if name == "shion" else
+                       InkTitle(title, attr, q=6, size=30) if name == "yui" else None)   # 属性ごとの動く技名
         rng = np.random.default_rng(7)
         self.lines = [(rng.uniform(0, 1), rng.uniform(0.05, 0.95), rng.uniform(140, 420), rng.uniform(2, 7),
                        rng.uniform(0.6, 1.4)) for _ in range(34)]
@@ -129,7 +131,7 @@ class CutIn:
         else:
             tx = int(-tw - 40 + (tw + 120) * ts)
         ty = int(H / 2 - th / 2 + 80)
-        if self.ptitle is not None:                     # 紫苑：毒の滴る技名（ドット絵で動く）
+        if self.ptitle is not None:                     # 紫苑＝毒の滴る技名、結＝墨で書く技名（ドット絵で動く）
             i0 = 6
             hold = N - 12 - i0 - self.ptitle.PUNCH
             ph = self.ptitle.H * self.ptitle.q
