@@ -18,6 +18,8 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+import titletext
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = "/usr/share/fonts/truetype/fonts-japanese-gothic.ttf"
 W, H, FPS = 1920, 1080, 60
@@ -95,12 +97,12 @@ class VSIntro:
         for nm, col in ((left_name, left_col), (right_name, right_col)):
             size = 190
             while True:                                     # 長い名前は、画面の半分に収まる大きさまで縮める
-                im = text_layer(nm, size, (255, 255, 255), glow=col + (255,))
+                im = titletext.name(nm, size, tuple(col[:3]))
                 if im.width <= 840 or size <= 90:
                     break
                 size -= 10
             self.names.append(im)
-        self.vs = text_layer("VS", 300, (255, 236, 140), stroke=14, glow=(255, 160, 40, 255))
+        self.vs = titletext.gold(300)
         # 境目のマスク
         self.mask = []
         for side in (0, 1):
@@ -200,7 +202,8 @@ class VSIntro:
         if i >= F_VS and leave < 0.6:
             u = (i - F_VS) / 6
             s = 1 + 2.2 * (1 - ease_out(u, 3))
-            vs = self.vs.resize((int(self.vs.width * s), int(self.vs.height * s)), Image.BILINEAR)
+            vs = titletext.sheen(self.vs, (i - F_VS - 8) / 26) if 0 <= i - F_VS - 8 <= 26 else self.vs
+            vs = vs.resize((int(vs.width * s), int(vs.height * s)), Image.BILINEAR)
             cx, cy = seam_x(H / 2), H / 2
             if (1 - leave) < 1:
                 vs.putalpha(vs.getchannel("A").point(lambda v: int(v * (1 - leave / 0.6))))

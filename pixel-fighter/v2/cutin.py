@@ -16,6 +16,8 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+import titletext
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
 N = 54
@@ -67,15 +69,31 @@ class CutIn:
                        rng.uniform(0.6, 1.4)) for _ in range(34)]
 
     def _title_image(self):
-        fa = ImageFont.truetype(GOTHIC, 54)
-        fb = ImageFont.truetype(MINCHO, 190)
-        im = Image.new("RGBA", (1100, 330))
-        d = ImageDraw.Draw(im)
-        dark = (10, 10, 16, 255)
-        d.text((14, 0), self.attr, font=fa, fill=self.col + (255,), stroke_width=8, stroke_fill=dark)
-        d.text((0, 76), self.title, font=fb, fill=(255, 255, 255, 255), stroke_width=16, stroke_fill=self.col + (255,))
-        d.text((0, 76), self.title, font=fb, fill=(255, 255, 255, 255), stroke_width=7, stroke_fill=dark)
-        return im.crop(im.getbbox())
+        """「必殺」の札＋技名（太い明朝・グラデーション・色の縁と光）。後ろに筆で払った帯"""
+        t = titletext.skill(self.title, 210, self.col)
+        if t.width > 1080:
+            t = t.resize((1080, int(t.height * 1080 / t.width)), Image.LANCZOS)
+        g = titletext.tag(self.attr, 66, self.col)
+        im = Image.new("RGBA", (t.width + 80, t.height + g.height))
+        # 筆の帯：技名の後ろに、黒い太い払い（端はかすれ）＋色の細い払い
+        rng = np.random.default_rng(3)
+        br = Image.new("RGBA", im.size)
+        d = ImageDraw.Draw(br)
+        y0, hh = g.height + t.height * 0.22, t.height * 0.62
+        for k in range(90):
+            yy = y0 + rng.uniform(0, hh)
+            x0 = rng.uniform(0, 50) + (0 if rng.random() < 0.7 else rng.uniform(0, 160))
+            x1 = im.width - rng.uniform(0, 60) - (0 if rng.random() < 0.7 else rng.uniform(0, 220))
+            d.line([(x0, yy + 18), (x1, yy - 18)], fill=(10, 8, 14, int(rng.uniform(150, 230))),
+                   width=int(rng.uniform(10, 26)))
+        for k in range(10):
+            yy = y0 + hh + rng.uniform(-6, 10)
+            d.line([(rng.uniform(20, 120), yy + 18), (im.width - rng.uniform(40, 260), yy - 18)],
+                   fill=self.col + (int(rng.uniform(140, 230)),), width=int(rng.uniform(3, 8)))
+        im.alpha_composite(br.filter(ImageFilter.GaussianBlur(1.2)))
+        im.alpha_composite(t, (40, g.height - 10))
+        im.alpha_composite(g, (60, 0))
+        return im
 
     def _band(self, open_):
         """帯の四隅（右上がり）。open_：0=線, 1=全開"""
@@ -126,8 +144,9 @@ class CutIn:
             tx = int(W + 40 - (tw + 120) * ts)
         else:
             tx = int(-tw - 40 + (tw + 120) * ts)
-        ty = int(H / 2 - th / 2 + 120)
-        lay.alpha_composite(self.text, (tx, ty))
+        ty = int(H / 2 - th / 2 + 80)
+        txt = titletext.sheen(self.text, (i - 18) / 20) if 18 <= i <= 38 else self.text
+        lay.alpha_composite(txt, (tx, ty))
         out.paste(lay, (0, 0), mask)
         # 帯の縁：黒い太線＋色の細線
         d = ImageDraw.Draw(out)
