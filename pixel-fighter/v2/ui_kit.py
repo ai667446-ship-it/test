@@ -41,6 +41,8 @@ STYLE = {
                   font=MINCHO, attr="毒", title="毒蓮ノ舞姫"),
     "nagi": dict(col=(80, 160, 250), metal=SILVER_SOFT, accent=(214, 232, 250), dark=(6, 16, 34), plate="blade",
                  font=MINCHO, attr="水", title="蒼渦ノ狐"),
+    "yuto": dict(col=(84, 140, 255), metal=GOLD_SOFT, accent=(232, 190, 90), dark=(6, 10, 30), plate="blade",
+                 font=MINCHO, attr="雷", title="雷刃ノ剣士"),
 }
 
 
@@ -141,6 +143,10 @@ def emblem(kind, k=P):
         pal = {"#": (214, 224, 230), "c": INK, "s": (64, 200, 172)}
         if kind == "nagi":
             pal = {"#": (214, 232, 250), "c": (30, 90, 190), "s": (190, 230, 255)}
+    elif kind == "yuto":                     # 雷の紋（稲妻）
+        g = ["....#####", "...#wbb#.", "...#bb#..", "..#bb#...", "..#bbb###", ".#wbbbbb#",
+             ".####bb#.", "....#b#..", "...#b#...", "...#b#...", "..##....."]
+        pal = {"#": (232, 190, 90), "b": (84, 140, 255), "w": (255, 255, 255)}
     else:
         g = ["......#......", ".....#p#.....", "..#..#p#..#..", ".#p#.#q#.#p#.", ".#pp#pqp#pp#.",
              "#ppp#pqp#ppp#", "#pppppqppppp#", ".#ppppqpppp#.", "..#########..", ".#ggggggggg#.",
