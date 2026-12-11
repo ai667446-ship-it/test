@@ -171,6 +171,78 @@ def drops(rng, x, y, n, speed, dir=None, spread=math.pi, life=(16, 34), up=0.0, 
                                    spread=spread, size=size, up=up), grav=0.14, drag=0.97)
 
 
+class Flung(fx5.Effect):
+    """勢いよく振り飛ばされた墨：進む向きに伸びた筋で描き、床に落ちるとしみになる"""
+
+    def __init__(self, rng, x, y, n, speed, dir=None, spread=math.pi, up=0.0, wmax=3):
+        self.rng = rng
+        self.p = []
+        for _ in range(n):
+            a = (dir if dir is not None else rng.uniform(0, math.tau)) + rng.uniform(-spread, spread)
+            v = speed * rng.uniform(0.35, 1.25)
+            self.p.append([x + rng.uniform(-3, 3), y + rng.uniform(-3, 3), math.cos(a) * v, math.sin(a) * v - up,
+                           int(rng.uniform(22, 50)), INK[int(rng.integers(0, 2))] if rng.random() > 0.05 else TEAL,
+                           int(rng.integers(1, wmax + 1))])
+        self.spawn = []
+
+    def update(self):
+        self.t += 1
+        keep = []
+        for q in self.p:
+            q[0] += q[2]
+            q[1] += q[3]
+            q[2] *= 0.965
+            q[3] = q[3] * 0.965 + 0.24
+            q[4] -= 1
+            if q[1] >= GROUND + 1 and q[3] > 0:
+                if q[6] >= 2 or self.rng.random() < 0.4:
+                    self.spawn.append(Splat(q[0], GROUND + self.rng.uniform(1, 6), q[6] * self.rng.uniform(1.2, 2.4), life=200))
+                continue
+            if q[4] > 0:
+                keep.append(q)
+        self.p = keep
+        self.dead = not self.p
+
+    def draw(self, L):
+        for x, y, vx, vy, life, col, w in self.p:
+            k = 1.5 + 0.1 * w
+            L.front.line([(x - vx * k, y - vy * k), (x, y)], fill=fx5.rgba(col, 245), width=w)
+            if w >= 2:
+                L.front.ellipse([x - w * 0.6, y - w * 0.6, x + w * 0.6, y + w * 0.6], fill=fx5.rgba(col, 255))
+
+
+class Spatter(fx5.Effect):
+    """背景の和紙に飛び散って残る墨の跡（筆を振った飛沫）。ang の向きに尾を引く"""
+
+    def __init__(self, rng, x, y, ang, size=1.0, life=240):
+        self.life = life
+        a = math.radians(ang)
+        self.blobs = []
+        for i in range(int(16 * size)):
+            d = abs(rng.normal(0, 14 * size)) * (1 if rng.random() > 0.15 else -0.4)
+            off = rng.normal(0, 4 * size)
+            r = max(0.6, rng.uniform(0.6, 3.2) * size * (1 - min(0.8, abs(d) / (40 * size))))
+            bx = x + math.cos(a) * d - math.sin(a) * off
+            by = y + math.sin(a) * d + math.cos(a) * off
+            tail = rng.uniform(1.5, 4.5) * r
+            self.blobs.append((bx, by, r, tail, d))
+        self.a = a
+
+    def update(self):
+        self.t += 1
+        self.dead = self.t >= self.life
+
+    def draw(self, L):
+        f = min(1.0, (self.life - self.t) / 60)
+        ux, uy = math.cos(self.a), math.sin(self.a)
+        for bx, by, r, tail, d in self.blobs:
+            if self.t < abs(d) / 10:                                   # 中心から外へ順に付く
+                continue
+            col = fx5.rgba(INK[0] if r > 1.4 else INK[1], 225 * f)
+            L.back.ellipse([bx - r, by - r, bx + r, by + r], fill=col)
+            L.back.line([(bx, by), (bx + ux * tail, by + uy * tail)], fill=col, width=max(1, int(r)))
+
+
 class Splat(fx5.Effect):
     """床に落ちた墨のしみ（にじんで広がり、ゆっくり薄れる）"""
 
@@ -551,10 +623,30 @@ def build(write, only=None):
                 fx.add(fx5.Particles([(hip[0] + rng.uniform(-16, 16), GROUND - 1, rng.uniform(-0.1, 0.1),
                                        -rng.uniform(0.3, 0.7), int(rng.uniform(30, 60)), INK[int(rng.integers(3))],
                                        rng.uniform(1, 2))], drag=0.99))
-            if f_src == fr(1.25):
+            if f_src == fr(1.25):                               # 目を開いた瞬間、足もとの墨が弾け飛ぶ
+                fx.add(Flung(rng, hip[0], GROUND - 2, 40, 4.2, dir=-math.pi / 2, spread=1.3, wmax=2))
+                fx.add(fx5.Ring(hip[0], GROUND, 30, INK[1], 14, sq=0.25))
+                for j in range(4):
+                    fx.add(Splat(hip[0] + rng.uniform(-28, 28), GROUND + rng.uniform(2, 9), rng.uniform(3, 7), life=200))
+                shake_left, shake_amp = 8, 1.2
+            if f_src == fr(1.25) + 1:
                 fx.add(fx5.Ring(hand[0] + 10, hand[1] + 6, 10, TEAL, 12, sq=0.9))
                 fx.add(drops(rng, hand[0] + 8, hand[1] + 6, 10, 1.6, dir=0.3, spread=0.6))
             # ---- 斬撃：墨の筆の弧
+            for th, kind in SLASH_T:                            # 当たりの瞬間：刃から墨が激しく振り飛ぶ
+                if f_src == fr(th):
+                    c_ = chest
+                    big = kind == "kesa"
+                    dir_, ang_ = {"flat": (0.05, 8), "up": (-1.15, -62), "kesa": (0.75, 38)}[kind]
+                    fx.add(Flung(rng, c_[0] + 22, c_[1] + (10 if big else 0), 110 if big else 70, 7.5 if big else 6.2,
+                                 dir=dir_, spread=0.75, wmax=3))
+                    fx.add(Flung(rng, c_[0] + 10, c_[1], 30, 3.0, spread=math.pi, wmax=2))
+                    fx.add(drops(rng, c_[0] + 26, c_[1], 50 if big else 30, 5.0, dir=dir_, spread=0.9, size=(1, 3.4)))
+                    for j in range(3 if big else 2):                 # 背景の紙に飛沫の跡
+                        fx.add(Spatter(rng, c_[0] + 40 + 28 * j + rng.uniform(-8, 8),
+                                       c_[1] + math.tan(dir_) * (40 + 28 * j) * 0.5 + rng.uniform(-14, 14),
+                                       ang_ + rng.uniform(-15, 15), size=1.3 if big else 1.0))
+                    shake_left, shake_amp = (14, 2.4) if big else (9, 1.5)
             for th, kind in SLASH_T:
                 if f_src == fr(th) - 3:
                     c_ = chest
@@ -830,7 +922,7 @@ def main():
         sprites(os.path.join(out, "yui_sprites.png"))
         return
     if "--sheet" in sys.argv:
-        ts = [9.76, 10.20, 10.32, 10.50, 10.75, 11.30, 11.90, 12.40, 12.56, 12.62, 12.72, 12.86, 13.00, 13.10, 13.30, 13.80]
+        ts = [1.10, 1.30, 1.40, 1.60, 1.95, 2.03, 2.12, 2.30, 2.52, 2.60, 2.75, 2.97, 3.05, 3.15, 3.35, 3.70]
         got = {}
         build(lambda f_, k: got.setdefault(k, f_), only={fr(t) for t in ts})
         keys_ = sorted(got)
