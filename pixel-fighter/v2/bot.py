@@ -194,9 +194,11 @@ def sprite(P, scale=1):
     arr[e & ~a] = OUT + (255,)
     arr[a, 3] = 255
     if P["flash"]:                               # 当たった瞬間は白く光る（縁は残す）
-        arr[a, :3] = (255, 252, 244)
+        arr[a, :3] = (arr[a, :3] * 0.35 + np.array([255, 252, 244]) * 0.65).astype(np.uint8)
     im = Image.fromarray(arr, "RGBA")
     ax, ay = AX, AY
+    if P.get("flip"):                            # 左右反転（足もとは中央なのでそのまま）
+        im = im.transpose(Image.FLIP_LEFT_RIGHT)
     if P["rot"]:
         cx, cy = AX, AY - 22
         im = im.rotate(P["rot"], resample=Image.NEAREST, center=(cx, cy))

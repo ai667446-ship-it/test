@@ -159,6 +159,12 @@ def draw(look, pose=None):
 
     # ---------------------------------------------------------------- 後ろから順に
     back_hair()
+    if look.get("haori"):                      # 羽織の後ろ身頃（白・紺の柄、太ももの中ほどまで、なびく）
+        hb = c.poly([T(15, 3.6), T(9, 5.6 + cf * 0.3), T(-2, 6.8 + cf * 0.6), T(-9, 7.6 + cf * 1.0),
+                     T(-10, 3.0 + cf * 0.9), T(-6, 1.0 + cf * 0.5), T(2, 2.0)])
+        hid = c.add(hb, "J", "j", shade=None)
+        for k_ in range(5):
+            c.paint(c.ellipse(*T(-6 + k_ * 3.4, 4.6 + (k_ % 2) * 1.6 + cf * 0.4), 0.8, 0.8) & hb, "n", on=hid)
     if look["outfit"] == "coat":               # コートの後ろ身頃（ふくらはぎまで、なびく）
         coat_b = c.poly([T(15, 3.5), T(9, 6.0 + cf * 0.3), T(-2, 7.5 + cf * 0.7), T(-14, 9.0 + cf * 1.2),
                          T(-21, 10.5 + cf * 1.6), T(-22, 5.0 + cf * 1.4), T(-17, 2.0 + cf), T(2, 2.0)])
@@ -213,6 +219,13 @@ def draw(look, pose=None):
         c.paint(c.line([T(4.2, -4.4), T(4.2, 3.6)], 1) & obi, "L", on=oid)
         c.add(c.line([T(4.2, -4.2), T(1.0, -4.8), T(-4.0, -4.6 + cf * 0.2)], 1), "L", "L", shade=None, sep=False)
         c.add(c.limb(T(-4.0, -4.6 + cf * 0.2), T(-7.0, -4.8 + cf * 0.3), 0.8, 1.3), "L", "l", shade=(1, 0))
+        if look.get("haori"):                  # 羽織の前身頃：胸の前の白い縁が腿まで垂れる＋金の飾り鎖
+            hf = c.poly([T(15.4, -3.0), T(15.4, -1.6), T(6, -3.2), T(-4, -3.6 + cf * 0.2), T(-8, -3.4 + cf * 0.4),
+                         T(-8.4, -5.0 + cf * 0.4), T(-2, -5.4), T(6, -5.2), T(11, -4.6)])
+            fid = c.add(hf, "J", "j", shade=(1, 0))
+            c.paint(c.line([T(-6, -4.4 + cf * 0.3), T(2, -4.6)], 1) & hf, "n", on=fid)
+            c.add(c.line([T(13.0, -3.6), T(10.0, -1.0), T(8.0, -3.8)], 1), "Y", "Y", shade=None, sep=False)
+            c.dot(*T(9.6, -1.2), "L")
     elif look["outfit"] == "vest":
         # 白いシャツの上に黒いベスト（胸元は V 字にシャツが見える）・裾はとがって腰の下へ
         c.paint(torso, "D", on=tid)

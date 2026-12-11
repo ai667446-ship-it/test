@@ -20,6 +20,7 @@ import titletext
 import ui_kit
 from poison_title import PoisonTitle
 from ink_title import InkTitle
+from thunder_title import ThunderTitle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
@@ -69,7 +70,8 @@ class CutIn:
         self.char = self.char.resize((int(self.char.width * ch / self.char.height), ch), Image.LANCZOS)
         self.text = self._title_image()
         self.ptitle = (PoisonTitle(title, attr, q=6, size=30) if name == "shion" else
-                       InkTitle(title, attr, q=6, size=30) if name == "yui" else None)   # 属性ごとの動く技名
+                       InkTitle(title, attr, q=6, size=30) if name == "yui" else
+                       ThunderTitle(title, attr, q=6, size=32) if name == "yuto" else None)   # 属性ごとの動く技名
         rng = np.random.default_rng(7)
         self.lines = [(rng.uniform(0, 1), rng.uniform(0.05, 0.95), rng.uniform(140, 420), rng.uniform(2, 7),
                        rng.uniform(0.6, 1.4)) for _ in range(34)]
@@ -154,7 +156,8 @@ if __name__ == "__main__":
     import sys
     SETS = {"yui": ("必殺", "墨華繚乱", (80, 222, 192), -1, True),
             "shion": ("必殺", "百花毒ノ舞", (178, 92, 230), 1, False),
-            "nagi": ("必殺", "蒼渦の奔流", (90, 170, 255), 1, False)}
+            "nagi": ("必殺", "蒼渦の奔流", (90, 170, 255), 1, False),
+            "yuto": ("必殺", "天雷一閃", (84, 140, 255), -1, False)}
     for name in sys.argv[1:] or ["yui"]:
         attr, title, col, side, ink = SETS[name]
         c = CutIn(name, attr, title, col, side=side, ink=ink)

@@ -86,6 +86,8 @@ python3 motion_sheet.py shirahi_motion_v3.png # 動きの設定シート
 | `mannequin.py` | 的のデッサン人形（柔らかめ・顔なし・丸い関節球）。白緋と同じ骨格と可動域（腰は 85° まで折れる） |
 | `effects.py` | エフェクト：白い煙の衝撃波・火花・火の粉・床の土煙・舞の狐火の渦・決めの九尾焔（炎の三日月＋九本の炎の尾）・爆発（白熱の芯→火の玉→黒煙）・火球の爆撃 |
 | `sound.py` | 効果音を一から合成し、アニメの出来事（振り・当たり・足音・爆発など）に合わせて並べる。左右の位置にも合わせる |
+| `yuto.py` | 天ヶ瀬 夕斗（雷）。紺に白銀の毛先の髪・金の瞳・黒い着物と袴・白地に紺の柄の羽織（`rig7` の `haori=True`）。設定資料は `ref/yuto_design.png` |
+| `yuto_showcase.py` | 夕斗の技紹介（やられ役 bot君）。雷閃 → 瞬雷 → 雷連斬（雷光の刻印が溜まって炸裂）→ 雷鳴の陣 → 必殺 天雷一閃（端まで吹っ飛ばし、納刀で天雷）→ bot君再起動のオチ。`ref/cutin/cutin_yuto.png` と `_bg.png` があれば必殺の前にカットインが自動で入る。`python3 yuto_showcase.py` → `out/yuto_showcase.mp4` |
 | `bot.py` | bot君（ボットくん）：技紹介動画のやられ役。白い箱頭のロボットで、顔は画面のドット表情（通常・まばたき・挑発・痛い・目を回す・×_×・再起動中・電源オフ）、胸に的。ポーズは idle / taunt / guard / hit / hit2 / launch / tumble / down / reboot / getup / off。`bot.sprite(bot.pose(名前, 秒))` で使う。`python3 bot.py --demo` → `out/bot_demo.mp4`（吹っ飛び→再起動の見本） |
 | `hana.py` / `hana_sheet.py` | 宵蓮（よいはす）。設定資料は `ref/hana_design_5754.png`。黒髪ボブ・白いケープ・黒タイツ。魔術師（浮いたまま花の魔法で戦う）。脚は 13・13（約7頭身） |
 | `fight2.py` | 第2戦「白緋 vs 宵蓮」（約10秒）。宵蓮は距離を取る魔術師：花弁の刃の連射（白緋が扇で弾く）→ 花環の罠で打ち上げ → 天華の開花。白緋が縮地の一閃で蓮ごと斬り、第1話の技の流れで決着。`python3 fight2.py` → `out/fight2.mp4` |
