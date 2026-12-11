@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""墨崎 結（すみさき ゆい）の動作見本 — 文字なし・約13.5秒・60fps・1920×1080・効果音つき。
+"""墨崎 結（すみさき ゆい）の動作見本 — 文字なし・約15秒・60fps・1920×1080・効果音つき。
 
   python3 yui_showcase.py           → out/yui_showcase.mp4
   python3 yui_showcase.py --sheet   → out/yui_showcase_sheet.png
@@ -12,7 +12,8 @@
   6.2–7.7   墨化・潜行：体が墨になって床へ沈み、墨だまりのまま床を滑って移動 → 別の場所で墨から体が立ち上がる
   7.7–8.9   墨の分身（幻術）：墨だまりから墨の分身が三体湧き、順に斬りかかっては墨に弾ける
   8.9–10.4  高速移動（墨化）：体が墨に溶け、墨の筋になって舞台を駆け抜け → 現れた後ろで十字の墨の斬線
-  11.1–     決め：刀を払って納め、寄りで暗転
+  10.1–10.6 墨の置き土産：刀を後ろへ払い、墨の塊を舞台のあちこち（床と宙）へ飛ばして貼りつける
+  11.3–     決め：背を向けたまま刀を払って納める → 墨の塊が脈打ちながら数秒待ち、順に連鎖して爆発 → 暗転
 """
 import math
 import os
@@ -38,7 +39,7 @@ from fight5 import LEGS, CX, ksample, draw_char, fr
 HERE = os.path.dirname(os.path.abspath(__file__))
 INK = [(8, 8, 12), (34, 34, 42), (78, 78, 90), (150, 150, 160)]
 TEAL = (64, 196, 172)
-END = 12.95
+END = 14.60
 
 # 構え・技の構え（sw：刃の向き。0＝後ろ 90＝下 180＝前 270＝上）
 Y_CALM = W(STANCE, f_up=100, f_low=120, sw=110, face="closed")
@@ -54,6 +55,7 @@ Y_SPREAD2 = W(Y_SPREAD, f_up=170, f_low=190, b_up=40, b_low=60, face="shout")
 Y_LOW = W(CROUCH, lean=26, hip=(-1, -19), f_up=60, f_low=80, sw=20)
 Y_RUN = W(DASH, lean=32, f_up=50, f_low=60, sw=10)
 Y_FIN = W(STANCE, f_up=100, f_low=130, sw=100, face="closed")
+Y_FLICK = W(STANCE, lean=2, f_up=40, f_low=55, b_up=120, b_low=140, sw=15, face="shout")
 
 SLASH_T = [(2.00, "flat"), (2.50, "up"), (2.95, "kesa")]
 SPREAD = (3.80, 5.30)         # 墨が湧く → 弾ける
@@ -62,7 +64,9 @@ X_SINK, X_RISE = -12, -84
 CLONES = [(7.80, -50, 8.25), (7.95, -4, 8.45), (8.10, 42, 8.65)]   # (湧く, 位置, 斬る → 弾ける)
 MELT = (9.05, 9.17, 9.47)     # 溶け始め → 消える（墨の筋で走る）→ 現れる
 CROSS = 9.75                  # 十字の墨の斬線
-FIN = 11.15                   # 決め
+FIN = 11.30                   # 決め
+THROW = 10.28                 # 墨の塊を飛ばす
+BOMBS = [(-72, 0, 12.55), (-44, -46, 12.70), (-18, 0, 12.82), (8, -64, 12.94), (34, 0, 13.08)]  # (x, 高さ, 爆発)
 
 
 def keys():
@@ -98,14 +102,18 @@ def keys():
     add(MELT[1], Y_RUN, (X_RISE + 10, 0), ease="in")
     add(MELT[2], Y_RUN, (64, 0), ease="lin")
     add(MELT[2] + 0.10, W(Y_SLASH, lean=14), (72, 0), ease="out2")   # 駆け抜けた先で刀を振り抜いている
-    add(10.35, W(Y_SLASH, lean=14), (72, 0))
-    add(10.75, Y_KAMAE, (70, 0), ease="out")
+    add(9.95, W(Y_SLASH, lean=14), (72, 0))
+    add(10.15, W(Y_KAMAE, f_up=140, f_low=170, sw=170), (70, 0), ease="out")   # 墨の塊を後ろへ払い飛ばす
+    add(THROW + 0.03, Y_FLICK, (70, 0), ease="in")
+    add(10.55, W(Y_FLICK, face="normal"), (70, 0))
+    add(10.90, Y_KAMAE, (70, 0), ease="out")
     add(FIN, Y_FIN, (70, 0), ease="out")                     # 刀を払って決め
     add(END + 1, Y_FIN, (70, 0))
     return k
 
 
-HITS = [(2.00, 1, 3), (2.50, 1, 3), (2.95, 2, 5), (5.30, 2, 6)] + [(ts, 0, 2) for _, _, ts in CLONES] + [(CROSS, 3, 9)]     # (時刻, 強さ, 止める)
+HITS = [(2.00, 1, 3), (2.50, 1, 3), (2.95, 2, 5), (5.30, 2, 6)] + [(ts, 0, 2) for _, _, ts in CLONES] + [(CROSS, 3, 9)] + \
+    [(BOMBS[-1][2], 2, 4)]     # (時刻, 強さ, 止める)
 STRIKES = [Strike(2.00, "punch", 1.1, 0.08), Strike(2.50, "upslash", 1.0, 0.07), Strike(2.95, "punch", 1.2, 0.08),
            Strike(5.30, "cast2", 1.0, 0.10), Strike(MELT[1], "dash", 1.0, 0.10)]
 
@@ -313,6 +321,112 @@ class InkSlash(fx5.Effect):
         L.front.line(top[6:19], fill=fx5.rgba(INK[2], 220 * f), width=1)
 
 
+class InkBomb(fx5.Effect):
+    """飛ばした墨の塊：弧を描いて飛び、床か宙に貼りつく → 青緑の芯が速まりながら脈打つ → boom で爆発"""
+
+    def __init__(self, p0, p1, flight, boom, rng):
+        self.p0, self.p1, self.n, self.boom, self.rng = p0, p1, flight, boom, rng
+        self.spawn = []
+        self.life = boom + 1
+        self.air = p1[1] < GROUND - 4
+
+    def pos(self):
+        u = min(1.0, self.t / self.n)
+        x = self.p0[0] + (self.p1[0] - self.p0[0]) * u
+        y = self.p0[1] + (self.p1[1] - self.p0[1]) * u - 34 * math.sin(math.pi * u)
+        return x, y
+
+    def update(self):
+        self.t += 1
+        x, y = self.pos()
+        if self.t < self.n and self.t % 2 == 0:
+            self.spawn.append(drops(self.rng, x, y, 1, 0.5, life=(8, 14)))
+        if self.t == self.n:
+            self.spawn.append(drops(self.rng, x, y, 10, 1.8, life=(10, 20)))
+            if not self.air:
+                self.spawn.append(Splat(x, GROUND + 2, 7, life=self.boom - self.n + 60))
+        if self.air and self.t > self.n and self.t % 14 == 0:          # 宙の塊から墨が垂れる
+            self.spawn.append(fx5.Particles([(x + self.rng.uniform(-2, 2), y + 3, 0, 0.3, 30, INK[1], 1.2)], grav=0.1, drag=1.0))
+        if self.t >= self.boom:
+            self.spawn.append(InkBlast(x, y, self.rng, big=self.air))
+            self.dead = True
+
+    def draw(self, L):
+        x, y = self.pos()
+        k = self.t - self.n
+        if k < 0:
+            L.front.ellipse([x - 3, y - 3, x + 3, y + 3], fill=fx5.rgba(INK[0], 255))
+            return
+        left = self.boom - self.t
+        rate = 0.12 + 0.9 * max(0.0, 1 - left / 110)                    # 爆発が近いほど速く脈打つ
+        pul = 0.5 + 0.5 * math.sin(self.t * rate)
+        sw = 1 + 0.08 * pul + (0.25 * (1 - left / 12) if left < 12 else 0)
+        rx, ry = 5.5 * sw, (5.0 if self.air else 3.6) * sw
+        cy = y - (0 if self.air else 2.5)
+        pts = []
+        for i in range(18):
+            an = i * math.tau / 18
+            r = 1 + 0.12 * math.sin(an * 3 + self.t * 0.15)
+            pts.append((x + math.cos(an) * rx * r, cy + math.sin(an) * ry * r))
+        L.front.polygon(pts, fill=fx5.rgba(INK[0], 250))
+        L.front.point((x - rx * 0.4, cy - ry * 0.5), fill=fx5.rgba(INK[3], 255))
+        c = 0.35 + 0.65 * pul if left > 12 else 1.0
+        L.front.ellipse([x - 1.6, cy - 1.2, x + 1.6, cy + 1.2], fill=fx5.rgba(TEAL, 255 * c))
+        if left < 30:
+            L.front.point((x, cy), fill=fx5.rgba((230, 255, 250), 255))
+        L.glows.append((x, cy, 6 + 4 * pul, 0.10 * c))
+
+
+class InkBlast(fx5.Effect):
+    """墨の爆発：青緑の閃光 → ぎざぎざの墨の球がふくらむ → 墨の棘に裂けて飛び散る"""
+
+    def __init__(self, x, y, rng, big=False):
+        self.x, self.y, self.rng = x, y, rng
+        self.R = 30 if big else 24
+        self.life = 34
+        self.spikes = [(rng.uniform(0, math.tau), rng.uniform(0.9, 1.7)) for _ in range(11)]
+        self.spawn = [drops(rng, x, y - 6, 60, 5.2, life=(20, 46), size=(1, 3), up=1.0),
+                      fx5.Ring(x, y - 4, self.R * 1.7, INK[1], 16, sq=0.8),
+                      fx5.Ring(x, y - 4, self.R * 1.2, TEAL, 10, sq=0.8)]
+        if y > GROUND - 8:
+            self.spawn += [Splat(x + rng.uniform(-14, 14), GROUND + rng.uniform(2, 9), rng.uniform(8, 16), life=160) for _ in range(3)]
+
+    def update(self):
+        self.t += 1
+        self.dead = self.t >= self.life
+
+    def draw(self, L):
+        k = self.t
+        x, y = self.x, self.y - 4
+        if k < 3:
+            r = 10 + 6 * k
+            L.front.ellipse([x - r, y - r, x + r, y + r], fill=fx5.rgba((236, 255, 250), 255))
+            L.front.ellipse([x - r * 1.5, y - r * 1.5, x + r * 1.5, y + r * 1.5], outline=fx5.rgba(TEAL, 255), width=2)
+            L.glows.append((x, y, 40, 0.8))
+            return
+        u = min(1.0, (k - 3) / 10)
+        f = max(0.0, 1 - (k - 13) / 21) if k > 13 else 1.0
+        R = self.R * (1 - (1 - u) ** 3)
+        pts = []
+        for i in range(28):
+            an = i * math.tau / 28
+            r = R * (1 + 0.22 * math.sin(an * 5 + k * 0.4) + 0.12 * math.sin(an * 9))
+            pts.append((x + math.cos(an) * r, y + math.sin(an) * r * 0.85))
+        if k < 20:
+            L.front.polygon(pts, fill=fx5.rgba(INK[0], 245 * f))
+            rr = R * 0.45 * (1 - u * 0.6)
+            L.front.ellipse([x - rr, y - rr * 0.85, x + rr, y + rr * 0.85], fill=fx5.rgba(INK[1], 230 * f))
+            if k < 9:
+                L.front.ellipse([x - 3, y - 3, x + 3, y + 3], fill=fx5.rgba(TEAL, 255))
+        for an, ln in self.spikes:                                      # 墨の棘
+            g = min(1.0, (k - 3) / 7)
+            r0, r1 = R * 0.6, R * (0.8 + ln * g)
+            w = max(1, int(round(4 * f * (1 - g * 0.4))))
+            L.front.line([(x + math.cos(an) * r0, y + math.sin(an) * r0 * 0.85),
+                          (x + math.cos(an) * r1, y + math.sin(an) * r1 * 0.85)], fill=fx5.rgba(INK[0], 245 * f), width=w)
+        L.glows.append((x, y, R * 1.4, 0.25 * f))
+
+
 def clone_keys(t0, x, ts):
     k = [MKey(t0, Y_KAMAE, (x, 0)), MKey(ts - 0.14, Y_KAMAE, (x, 0)), MKey(ts - 0.06, Y_PRE, (x - 3, 0), ease="out"),
          MKey(ts, Y_SLASH, (x + 12, 0), ease="in"), MKey(ts + 1, Y_SLASH, (x + 12, 0))]
@@ -367,9 +481,15 @@ def cam_target(t, hip):
         return CX - 24, GROUND - 46, 1.25
     if t < 9.17:
         return hip[0] + 10, GROUND - 40, 1.8
-    if t < 10.4:
+    if t < 10.0:
         return CX + 26, GROUND - 50, 1.05
-    return hip[0] - 4, GROUND - 42, 2.1
+    if t < 10.7:
+        return CX + 10, GROUND - 46, 1.2
+    if t < 11.7:
+        return hip[0] - 16, GROUND - 42, 1.75
+    if t < 12.45:
+        return CX - 2, GROUND - 46, 1.18
+    return CX - 4, GROUND - 52, 1.05
 
 
 def build(write, only=None):
@@ -509,10 +629,17 @@ def build(write, only=None):
                 fx.add(drops(rng, CX + 30, GROUND - 30, 70, 5.0, life=(20, 46), size=(1, 3)))
                 for j in range(4):
                     fx.add(Splat(CX + 30 + rng.uniform(-50, 50), GROUND + rng.uniform(2, 10), rng.uniform(6, 14)))
+            if f_src == fr(THROW):                              # 墨の塊を後ろへ飛ばす
+                fx.add(fx5.Arc(chest[0] - 4, chest[1] + 2, 22, -60, -200, 7, INK[:3], life=20, grow=4, squash=0.8))
+                for j, (bx, by, tb) in enumerate(BOMBS):
+                    fx.add(InkBomb((hand[0] - 6, hand[1] - 4), (CX + bx, GROUND + by), 18 + 3 * j, fr(tb) - f_src, rng))
             if f_src == fr(FIN) - 3:                             # 決め：刀を払う
                 fx.add(fx5.Arc(chest[0] + 4, chest[1] + 4, 16, -40, 120, 4, INK[:3], life=18, grow=4))
                 fx.add(drops(rng, hand[0] + 10, hand[1] + 8, 14, 2.4, dir=0.6, spread=0.5))
                 fx.add(Splat(hand[0] + 20, GROUND + 3, 7))
+            for bx, by, tb in BOMBS:
+                if f_src == fr(tb):
+                    shake_left, shake_amp = 16, 2.6 if (bx, by, tb) == BOMBS[-1] else 1.8
             if f_src > fr(FIN + 0.1) and f_src % 4 == 0:
                 fx.add(fx5.Particles([(camx + rng.uniform(-80, 80), GROUND - 110, rng.uniform(-0.2, 0.2), rng.uniform(0.4, 0.8),
                                        200, INK[int(rng.integers(3))], rng.uniform(1, 1.8))], drag=1.0))
@@ -643,6 +770,15 @@ def cues():
     add(CROSS - 0.1, "k.slash.heavy", 1.2)
     add(CROSS, "k.slash.hit", 1.3)
     add(CROSS, "r.final", 0.6)
+    add(THROW - 0.04, "k.slash.swing", 1.0)
+    add(THROW, "r.clone", 0.8)
+    for j, (bx, by, tb) in enumerate(BOMBS):
+        add(THROW + (18 + 3 * j) / FPS, "k.arrow.land", 0.5)
+    add(BOMBS[0][2] - 0.9, "r.laser.charge", 0.5, BOMBS[0][2])
+    for bx, by, tb in BOMBS:
+        add(tb, "r.laser.impact", 1.0)
+        add(tb, "k.barrier.break", 0.6)
+    add(BOMBS[-1][2], "r.final", 0.8)
     add(FIN - 0.03, "k.slash.swing", 0.6)
     add(FIN + 0.10, "hit.light", 0.4)
     return C
@@ -694,7 +830,7 @@ def main():
         sprites(os.path.join(out, "yui_sprites.png"))
         return
     if "--sheet" in sys.argv:
-        ts = [2.97, 5.32, 6.40, 6.60, 6.95, 7.35, 7.55, 7.95, 8.25, 8.47, 8.75, 9.12, 9.30, 9.76, 10.2, 11.6]
+        ts = [9.76, 10.20, 10.32, 10.50, 10.75, 11.30, 11.90, 12.40, 12.56, 12.62, 12.72, 12.86, 13.00, 13.10, 13.30, 13.80]
         got = {}
         build(lambda f_, k: got.setdefault(k, f_), only={fr(t) for t in ts})
         keys_ = sorted(got)
