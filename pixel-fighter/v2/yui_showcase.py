@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
-"""墨崎 結（すみさき ゆい）の動作見本 — 文字なし・約10秒・60fps・1920×1080・効果音つき。
+"""墨崎 結（すみさき ゆい）の動作見本 — 文字なし・約13.5秒・60fps・1920×1080・効果音つき。
 
   python3 yui_showcase.py           → out/yui_showcase.mp4
   python3 yui_showcase.py --sheet   → out/yui_showcase_sheet.png
   python3 yui_showcase.py --sprites → out/yui_sprites.png（ドット絵の一覧：構え・動作・表情）
 
-設定資料の「主な動作」4 つを、和紙の舞台で順に見せる：
+能力「墨を操り、自身も墨になる」を、和紙の舞台で順に見せる：
   0.0–1.6   構え：目を閉じて立ち、墨の粒が立ちのぼる → 目を開いて刀を低く構える
   1.6–3.6   斬撃：横一文字 → 斬り上げ → 袈裟斬り。刃の軌跡が墨の筆の弧になって飛び散る
-  3.6–6.2   墨の展開（能力）：足もとに墨が湧き、帯のような墨がらせんに体を巻き上がり → 外へ弾けて飛ぶ
-  6.4–8.4   高速移動（墨化）：体が墨に溶け、墨の筋になって舞台を駆け抜け → 現れた後ろで十字の墨の斬線
-  8.4–      決め：刀を払って納め、寄りで暗転
+  3.6–6.2   墨の展開：足もとに墨が湧き、帯のような墨がらせんに体を巻き上がり → 外へ弾けて飛ぶ
+  6.2–7.7   墨化・潜行：体が墨になって床へ沈み、墨だまりのまま床を滑って移動 → 別の場所で墨から体が立ち上がる
+  7.7–8.9   墨の分身（幻術）：墨だまりから墨の分身が三体湧き、順に斬りかかっては墨に弾ける
+  8.9–10.4  高速移動（墨化）：体が墨に溶け、墨の筋になって舞台を駆け抜け → 現れた後ろで十字の墨の斬線
+  11.1–     決め：刀を払って納め、寄りで暗転
 """
 import math
 import os
@@ -36,7 +38,7 @@ from fight5 import LEGS, CX, ksample, draw_char, fr
 HERE = os.path.dirname(os.path.abspath(__file__))
 INK = [(8, 8, 12), (34, 34, 42), (78, 78, 90), (150, 150, 160)]
 TEAL = (64, 196, 172)
-END = 10.2
+END = 12.95
 
 # 構え・技の構え（sw：刃の向き。0＝後ろ 90＝下 180＝前 270＝上）
 Y_CALM = W(STANCE, f_up=100, f_low=120, sw=110, face="closed")
@@ -55,8 +57,12 @@ Y_FIN = W(STANCE, f_up=100, f_low=130, sw=100, face="closed")
 
 SLASH_T = [(2.00, "flat"), (2.50, "up"), (2.95, "kesa")]
 SPREAD = (3.80, 5.30)         # 墨が湧く → 弾ける
-MELT = (6.50, 6.62, 6.92)     # 溶け始め → 消える（墨の筋で走る）→ 現れる
-CROSS = 7.20                  # 十字の墨の斬線
+SINK = (6.25, 6.70, 7.25, 7.70)   # 沈み始め → 墨だまりになる → 床を滑って → 立ち上がり終わる
+X_SINK, X_RISE = -12, -84
+CLONES = [(7.80, -50, 8.25), (7.95, -4, 8.45), (8.10, 42, 8.65)]   # (湧く, 位置, 斬る → 弾ける)
+MELT = (9.05, 9.17, 9.47)     # 溶け始め → 消える（墨の筋で走る）→ 現れる
+CROSS = 9.75                  # 十字の墨の斬線
+FIN = 11.15                   # 決め
 
 
 def keys():
@@ -81,21 +87,27 @@ def keys():
     add(5.10, W(Y_SPREAD, lean=-8), (-10, 0))
     add(5.30, Y_SPREAD2, (-10, 0), ease="in")
     add(5.70, W(Y_SPREAD2, face="normal"), (-10, 0))
-    add(6.10, Y_KAMAE, (-12, 0), ease="out")
-    add(6.40, Y_LOW, (-16, 0), ease="out")                   # 墨化
-    add(MELT[1], Y_RUN, (-6, 0), ease="in")
+    add(6.05, Y_KAMAE, (X_SINK, 0), ease="out")
+    add(SINK[0], Y_FIN, (X_SINK, 0), ease="out")             # 目を閉じて墨に沈む
+    add(SINK[1], Y_FIN, (X_SINK, 0))
+    add(SINK[2], Y_FIN, (X_RISE, 0), ease="io")              # 墨だまりのまま床を滑る（腰の位置＝墨だまり）
+    add(SINK[3], W(Y_FIN, face="normal"), (X_RISE, 0))
+    add(7.85, W(Y_SPREAD, face="normal"), (X_RISE, 0), ease="out")   # 分身を呼ぶ
+    add(8.70, W(Y_SPREAD, face="normal", lean=-6), (X_RISE, 0))
+    add(8.90, Y_LOW, (X_RISE - 4, 0), ease="out")            # 墨化
+    add(MELT[1], Y_RUN, (X_RISE + 10, 0), ease="in")
     add(MELT[2], Y_RUN, (64, 0), ease="lin")
-    add(7.02, W(Y_SLASH, lean=14), (72, 0), ease="out2")     # 駆け抜けた先で刀を振り抜いている
-    add(7.60, W(Y_SLASH, lean=14), (72, 0))
-    add(8.00, Y_KAMAE, (70, 0), ease="out")
-    add(8.40, Y_FIN, (70, 0), ease="out")                    # 刀を払って決め
+    add(MELT[2] + 0.10, W(Y_SLASH, lean=14), (72, 0), ease="out2")   # 駆け抜けた先で刀を振り抜いている
+    add(10.35, W(Y_SLASH, lean=14), (72, 0))
+    add(10.75, Y_KAMAE, (70, 0), ease="out")
+    add(FIN, Y_FIN, (70, 0), ease="out")                     # 刀を払って決め
     add(END + 1, Y_FIN, (70, 0))
     return k
 
 
-HITS = [(2.00, 1, 3), (2.50, 1, 3), (2.95, 2, 5), (5.30, 2, 6), (CROSS, 3, 9)]     # (時刻, 強さ, 止める)
+HITS = [(2.00, 1, 3), (2.50, 1, 3), (2.95, 2, 5), (5.30, 2, 6)] + [(ts, 0, 2) for _, _, ts in CLONES] + [(CROSS, 3, 9)]     # (時刻, 強さ, 止める)
 STRIKES = [Strike(2.00, "punch", 1.1, 0.08), Strike(2.50, "upslash", 1.0, 0.07), Strike(2.95, "punch", 1.2, 0.08),
-           Strike(5.30, "cast2", 1.0, 0.10), Strike(6.62, "dash", 1.0, 0.10)]
+           Strike(5.30, "cast2", 1.0, 0.10), Strike(MELT[1], "dash", 1.0, 0.10)]
 
 
 # ------------------------------------------------------------------ 和紙の舞台
@@ -301,23 +313,69 @@ class InkSlash(fx5.Effect):
         L.front.line(top[6:19], fill=fx5.rgba(INK[2], 220 * f), width=1)
 
 
+def clone_keys(t0, x, ts):
+    k = [MKey(t0, Y_KAMAE, (x, 0)), MKey(ts - 0.14, Y_KAMAE, (x, 0)), MKey(ts - 0.06, Y_PRE, (x - 3, 0), ease="out"),
+         MKey(ts, Y_SLASH, (x + 12, 0), ease="in"), MKey(ts + 1, Y_SLASH, (x + 12, 0))]
+    return k
+
+
+def sink_body(im, xy, m, ink_amt):
+    """墨に沈む体：黒く塗りつぶし、m の分だけ床へ沈めて床より下を消す。返り値 (画像, 位置)"""
+    body = Image.blend(im, silhouette(im, INK[0] + (255,)), min(1.0, ink_amt)) if ink_amt > 0 else im
+    dy = m * (GROUND - xy[1])
+    a = np.array(body)
+    ys = np.arange(a.shape[0])[:, None] + xy[1] + dy
+    a[(ys > GROUND + 1).repeat(a.shape[1], 1), 3] = 0
+    if m > 0:                                                  # 床ぎわは墨が溶けてまだらに
+        noise = np.random.default_rng(int(m * 1000)).random(a.shape[:2])
+        a[(ys > GROUND - 6).repeat(a.shape[1], 1) & (noise < 0.5), 3] = 0
+    return Image.fromarray(a, "RGBA"), (xy[0], xy[1] + dy)
+
+
+def ink_figure(im):
+    """墨の分身：墨一色の体に青緑の縁"""
+    from PIL import ImageFilter
+    rim = silhouette(im, TEAL + (255,)).filter(ImageFilter.MaxFilter(3))
+    rim.alpha_composite(silhouette(im, INK[0] + (255,)))
+    return rim
+
+
+def sink_state(t):
+    """(沈み具合 0–1, 墨の濃さ 0–1, 隠すか)"""
+    if SINK[0] <= t < SINK[1]:
+        u = ease("in2", (t - SINK[0]) / (SINK[1] - SINK[0]))
+        return u, min(1.0, (t - SINK[0]) / 0.18), False
+    if SINK[1] <= t < SINK[2]:
+        return 1.0, 1.0, True
+    if SINK[2] <= t < SINK[3]:
+        u = (t - SINK[2]) / (SINK[3] - SINK[2])
+        return 1 - ease("out", u), max(0.0, 1 - max(0.0, u - 0.6) / 0.4), False
+    return 0.0, 0.0, False
+
+
 # ------------------------------------------------------------------ 組み立て
 def cam_target(t, hip):
     if t < 1.3:
         return hip[0] + 4, GROUND - 40, 2.2
     if t < 3.6:
         return hip[0] + 22, GROUND - 46, 1.65
-    if t < 6.3:
+    if t < 6.2:
         return hip[0], GROUND - 52, 1.35 + (0.25 if t < 5.25 else 0.0)
-    if t < 6.6:
+    if t < 7.75:
+        return hip[0] + 6, GROUND - 40, 1.75
+    if t < 8.95:
+        return CX - 24, GROUND - 46, 1.25
+    if t < 9.17:
         return hip[0] + 10, GROUND - 40, 1.8
-    if t < 7.8:
+    if t < 10.4:
         return CX + 26, GROUND - 50, 1.05
     return hip[0] - 4, GROUND - 42, 2.1
 
 
 def build(write, only=None):
     ks = keys()
+    global CLONE_KS
+    CLONE_KS = {(t0, x): clone_keys(t0, x, ts) for t0, x, ts in CLONES}
     hits = {fr(t): (fl, stop) for t, fl, stop in HITS}
     bg0 = stage.background_ruins(TOP)
     bg = washi_stage(bg0.size)
@@ -407,6 +465,33 @@ def build(write, only=None):
                     fx.add(Splat(hip[0] + rng.uniform(-60, 60), GROUND + rng.uniform(2, 10), rng.uniform(5, 12)))
                 fx.add(fx5.Ring(hip[0], hip[1] - 18, 70, INK[1], 16, sq=0.7))
                 shake_left, shake_amp = 14, 2
+            # ---- 墨化・潜行：沈む → 墨だまりで滑る → 立ち上がる
+            if f_src == fr(SINK[0]):
+                fx.add(InkPool(lambda: live["hip"][0], GROUND + 1, 20, fr(SINK[3] - SINK[0]) + 10))
+            if fr(SINK[0]) <= f_src < fr(SINK[1]) and f_src % 2 == 0:
+                fx.add(drops(rng, hip[0] + rng.uniform(-8, 8), GROUND - rng.uniform(0, 30), 3, 0.8, life=(12, 22)))
+            if fr(SINK[1]) <= f_src < fr(SINK[2]):
+                if f_src % 2 == 0:                               # 滑る墨だまりの跡としぶき
+                    fx.add(drops(rng, hip[0] + 14, GROUND - 1, 3, 1.4, dir=-math.pi / 2 + 0.6, spread=0.5, life=(10, 20)))
+                if f_src % 5 == 0:
+                    fx.add(Splat(hip[0] + rng.uniform(4, 12), GROUND + rng.uniform(1, 4), rng.uniform(3, 6), life=90))
+            if f_src == fr(SINK[2]):
+                fx.add(drops(rng, hip[0], GROUND - 4, 30, 3.0, dir=-math.pi / 2, spread=0.7, life=(18, 34)))
+                fx.add(fx5.Ring(hip[0], GROUND, 26, INK[1], 14, sq=0.25))
+            # ---- 墨の分身：墨だまりから湧き → 斬りかかって弾ける
+            for t0, cx0, ts in CLONES:
+                if f_src == fr(t0):
+                    fx.add(InkPool(lambda x_=CX + cx0: x_, GROUND + 1, 12, fr(ts - t0) + 16))
+                    fx.add(drops(rng, CX + cx0, GROUND - 4, 16, 2.4, dir=-math.pi / 2, spread=0.6))
+                    fx.add(fx5.Particles([(hand[0], hand[1], (CX + cx0 - hand[0]) / 14, -1.2, 14, TEAL, 1.5)]))
+                if f_src == fr(ts) - 3:
+                    c_ = (CX + cx0 + 14, GROUND - 32)
+                    fx.add(fx5.Arc(c_[0] + 4, c_[1] + 2, 26, -150, 250, 7, INK[:3], life=20, grow=5, squash=0.42))
+                if f_src == fr(ts) + 7:
+                    c_ = (CX + cx0 + 12, GROUND - 26)
+                    fx.add(drops(rng, c_[0], c_[1], 46, 3.6, life=(16, 36), size=(1, 3)))
+                    fx.add(fx5.Ring(c_[0], c_[1], 30, INK[1], 12, sq=0.8))
+                    fx.add(Splat(c_[0], GROUND + 3, 12))
             # ---- 墨化：溶ける → 墨の筋で走る → 現れて十字の斬線
             if fr(MELT[0]) <= f_src < fr(MELT[1]) and f_src % 2 == 0:
                 fx.add(drops(rng, hip[0] + rng.uniform(-6, 6), hip[1] - rng.uniform(0, 26), 4, 1.0, life=(14, 24)))
@@ -424,11 +509,11 @@ def build(write, only=None):
                 fx.add(drops(rng, CX + 30, GROUND - 30, 70, 5.0, life=(20, 46), size=(1, 3)))
                 for j in range(4):
                     fx.add(Splat(CX + 30 + rng.uniform(-50, 50), GROUND + rng.uniform(2, 10), rng.uniform(6, 14)))
-            if f_src == fr(8.40) - 3:                             # 決め：刀を払う
+            if f_src == fr(FIN) - 3:                             # 決め：刀を払う
                 fx.add(fx5.Arc(chest[0] + 4, chest[1] + 4, 16, -40, 120, 4, INK[:3], life=18, grow=4))
                 fx.add(drops(rng, hand[0] + 10, hand[1] + 8, 14, 2.4, dir=0.6, spread=0.5))
                 fx.add(Splat(hand[0] + 20, GROUND + 3, 7))
-            if f_src > fr(8.5) and f_src % 4 == 0:
+            if f_src > fr(FIN + 0.1) and f_src % 4 == 0:
                 fx.add(fx5.Particles([(camx + rng.uniform(-80, 80), GROUND - 110, rng.uniform(-0.2, 0.2), rng.uniform(0.4, 0.8),
                                        200, INK[int(rng.integers(3))], rng.uniform(1, 1.8))], drag=1.0))
             fx.update()
@@ -475,6 +560,17 @@ def build(write, only=None):
                 melt = 2.0
             elif MELT[2] <= t < MELT[2] + 0.12:
                 melt = 1 - (t - MELT[2]) / 0.12
+            sm, sink_ink, hidden = sink_state(t)
+            for t0, cx0, ts in CLONES:                           # 墨の分身
+                if t0 <= t < ts + 7 / FPS:
+                    cp, cpos, crot, csq = ksample(CLONE_KS[(t0, cx0)], t)
+                    cim, cxy, _, _, _ = draw_char(yui, dict(cp, hair=hsp.x, cape=csp.x), cpos, crot, 1, 1, True)
+                    cim = ink_figure(cim)
+                    cm = 1 - ease("out", min(1.0, (t - t0) / 0.28))
+                    cim, cxy = sink_body(cim, cxy, cm, 0)
+                    st.alpha_composite(cim, (int(round(cxy[0])), int(round(cxy[1]))))
+            if hidden:
+                melt = 2.0
             if melt < 2.0:
                 if hist and hist[-1][2] > 2.2 and not stopped:
                     for j, a_ in ((3, 0.18), (2, 0.28), (1, 0.4)):
@@ -491,11 +587,14 @@ def build(write, only=None):
                     cut = (noise < melt * 0.55) & (ys > a.shape[0] * (1 - melt * 0.6))
                     a[cut, 3] = 0
                     body = Image.fromarray(a, "RGBA")
-                st.alpha_composite(body, (int(round(xy[0])), int(round(xy[1]))))
+                bxy = xy
+                if sm > 0 or sink_ink > 0:
+                    body, bxy = sink_body(body, xy, sm, sink_ink)
+                st.alpha_composite(body, (int(round(bxy[0])), int(round(bxy[1]))))
             st.alpha_composite(L.front_im)
             st = compose_stage(bg, st)
             frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
-            if new_hit is not None:                              # 当たりの瞬間：白黒反転の 1 コマ
+            if new_hit is not None and new_hit[0] > 0:                              # 当たりの瞬間：白黒反転の 1 コマ
                 a = np.array(frame)
                 a[..., :3] = 255 - a[..., :3]
                 frame = Image.fromarray(a, "RGBA")
@@ -527,6 +626,16 @@ def cues():
     add(SPREAD[0] + 0.2, "r.ult.riser", 0.8)
     add(SPREAD[1], "r.ring.hit", 1.1)
     add(SPREAD[1], "r.vanish", 1.2)
+    add(SINK[0], "r.vanish", 1.0)
+    add(SINK[0] + 0.3, "c.bodyfall", 0.4)
+    add(SINK[1], "c.dash", 0.7)
+    add(SINK[2], "r.vanish", 0.9)
+    add(SINK[2] + 0.05, "r.clone", 0.8)
+    for t0, _, ts in CLONES:
+        add(t0, "r.clone", 0.9)
+        add(ts - 0.05, "k.slash.swing", 0.9)
+        add(ts, "k.slash.hit", 0.7)
+        add(ts + 0.12, "r.vanish", 0.7)
     add(MELT[0], "r.vanish", 0.9)
     add(MELT[1], "r.windstep", 1.3)
     add(MELT[1], "k.dash", 1.0)
@@ -534,8 +643,8 @@ def cues():
     add(CROSS - 0.1, "k.slash.heavy", 1.2)
     add(CROSS, "k.slash.hit", 1.3)
     add(CROSS, "r.final", 0.6)
-    add(8.37, "k.slash.swing", 0.6)
-    add(8.50, "hit.light", 0.4)
+    add(FIN - 0.03, "k.slash.swing", 0.6)
+    add(FIN + 0.10, "hit.light", 0.4)
     return C
 
 
@@ -585,7 +694,7 @@ def main():
         sprites(os.path.join(out, "yui_sprites.png"))
         return
     if "--sheet" in sys.argv:
-        ts = [0.5, 1.3, 2.0, 2.52, 2.97, 3.3, 4.3, 5.0, 5.32, 5.6, 6.55, 6.75, 6.95, 7.21, 7.5, 9.0]
+        ts = [2.97, 5.32, 6.40, 6.60, 6.95, 7.35, 7.55, 7.95, 8.25, 8.47, 8.75, 9.12, 9.30, 9.76, 10.2, 11.6]
         got = {}
         build(lambda f_, k: got.setdefault(k, f_), only={fr(t) for t in ts})
         keys_ = sorted(got)
