@@ -855,6 +855,7 @@ def build(write, only=None):
     clone_gone = {}
     real_mark = None
     mute_done = False
+    mute_n0 = None
 
     while f_src <= total_src or (frozen is not None and n_out < frozen[1] + tbc_n):
         if frozen is not None:                                   # 第一部の終わり：止めた画面に「つづく」
@@ -885,7 +886,7 @@ def build(write, only=None):
             hshake = [math.cos(hd_) * A_, 0.4 * A_, 0, int(6 + 4 * kb_amp)]
             invert = new_hit[2] >= 3
         if PART == 2 and f_src == fr(SILENCE[0]) and stop_left == 0 and not mute_done:   # 無響：動きも一瞬止まる
-            stop_left, mute_done = 14, True
+            stop_left, mute_done, mute_n0 = 14, True, n_out
         if f_src in cut_ims and cut_left == 0 and stop_left == 0:
             cut, cut_left = cut_ims.pop(f_src), CUT_N
         stopped = stop_left > 0 or cut_left > 0
@@ -1166,9 +1167,10 @@ def build(write, only=None):
                 dr.ellipse([sx_ - rad, sy_ - rad * 0.62, sx_ + rad, sy_ + rad * 0.62], outline=tuple(sk_[4]) + (a_ // 2,),
                            width=max(2, w_ // 2))
                 frame.alpha_composite(lay)
-            if PART == 2 and SILENCE[0] <= t < SILENCE[1]:            # 無響：色が抜ける
+            if PART == 2 and fr(SILENCE[0]) <= f_src < fr(SILENCE[1]):     # 無響：色が抜ける
                 u = (t - SILENCE[0]) / (SILENCE[1] - SILENCE[0])
-                k = min(1.0, u / 0.15) * min(1.0, (1 - u) / 0.25)
+                k_in = min(1.0, (n_out - mute_n0 + 1) / 4) if mute_n0 is not None else min(1.0, u / 0.15)   # 止まった瞬間から色が抜ける
+                k = k_in * min(1.0, (1 - u) / 0.25)
                 g = ImageOps.grayscale(frame.convert("RGB")).convert("RGBA")
                 frame = Image.blend(frame, g, 0.92 * k)
                 frame.alpha_composite(Image.new("RGBA", frame.size, (8, 10, 20, int(60 * k))))
