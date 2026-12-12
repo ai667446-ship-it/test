@@ -1488,13 +1488,14 @@ def make_audio(track, t_ko, n, events, wav):
         mix.play("ui.vs", vf(vs_intro.F_VS), 0.0, 1.2)
         mix.play("ui.whoosh", vf(vs_intro.F_OUT), 0.0, 1.0)
         mix.play("ui.fight", INTRO_END - 0.05, 0.0, 1.0)
-        tf = out_frame(FREEZE) / FPS if not CONT else 999
-        mix.play("ui.seam", tf, 0.0, 1.2)
-        mix.play("ui.whoosh", tf + 0.25, 0.4, 1.0)
-        mix.play("ui.name", tf + 0.45, 0.4, 1.2)
-        mix.play("c.bodyfall", tf + 0.7 + 0.8 * 0.42, 0.0, 0.8)
-        mix.play("c.bodyfall", tf + 0.7 + 0.8 * 0.62, 0.0, 0.8)
-        mix.play("ui.name", tf + 1.3, 0.4, 0.8)
+        if not CONT:                                           # 「つづく」の音
+            tf = out_frame(FREEZE) / FPS
+            mix.play("ui.seam", tf, 0.0, 1.2)
+            mix.play("ui.whoosh", tf + 0.25, 0.4, 1.0)
+            mix.play("ui.name", tf + 0.45, 0.4, 1.2)
+            mix.play("c.bodyfall", tf + 0.7 + 0.8 * 0.42, 0.0, 0.8)
+            mix.play("c.bodyfall", tf + 0.7 + 0.8 * 0.62, 0.0, 0.8)
+            mix.play("ui.name", tf + 1.3, 0.4, 0.8)
     elif not CONT:
         mix.play("ui.seam", 0.05, 0.0, 1.1)
         mix.play("c.bodyfall", 0.3 + 0.9 * 0.47, 0.0, 0.8)
