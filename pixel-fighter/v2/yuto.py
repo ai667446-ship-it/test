@@ -59,42 +59,50 @@ def draw(pose=None):
 # 顔は 1/2 ドット単位の手描き（26×32、左向きの 3/4）。紺の髪は毛束ごとに影（6）とつや（I）、後ろ髪の毛先が白銀。
 # 金の瞳は上が濃く（4）下が明るい（5）、白いハイライト（3）。右目の下に泣きぼくろ（m）、右耳に細長い青い水晶。
 PAL_HD = dict(PAL)
-PAL_HD.update({
-    "6": (34, 36, 88), "2": (222, 178, 168), "4": (168, 104, 22), "5": (255, 228, 130), "3": (255, 252, 246),
-    "r": (40, 90, 200), "N": (30, 22, 40), "M": (176, 84, 86), "m": (110, 60, 64),
+PAL_HD.update({                                    # 設定資料のカラーパレット（髪：藍＋ラベンダーのつや）
+    "H": (46, 50, 120), "h": (26, 26, 68), "6": (34, 34, 90), "I": (132, 142, 212),
+    "C": (92, 102, 182), "c": (62, 68, 146),                # 後ろ髪の毛先（つやの色へ）
+    "2": (222, 180, 168), "4": (170, 106, 20), "5": (255, 226, 120), "3": (255, 252, 246),
+    "r": (40, 90, 200), "N": (24, 18, 36), "M": (168, 84, 86), "m": (96, 52, 58),
+    "J": (240, 242, 250), "j": (186, 192, 218), "n": (52, 64, 148),     # 羽織：白・青みの影・紺の柄
+    "L": (60, 110, 236), "l": (30, 46, 120),                            # 青い裏地・組紐・帯
+    "D": (28, 28, 40), "d": (14, 14, 24),
 })
+# 26×32。ぼさっと下へ流れる藍の髪（毛束ごとの影 6・ラベンダーのつや I）、目にかかる長い前髪、
+# 切れ長の金の瞳（上 4・下 5・光 3）、右目の下の泣きぼくろ、片方の口角が上がる余裕の笑み、耳の後ろへ流れる横髪と長い青い水晶のピアス
 HEAD_HD = [
-    ".......H.....H............",
-    "......HH....HH....H.......",
-    "..H..HHH...HHH...HH.......",
-    "..HH.HHHH.HHHHH.HHH..H....",
-    "...HHHHHHHHHHHHHHHHHHH....",
-    "..HHHHHIIIHHHHHHHHHHHHH...",
-    ".HHHIIHHHHIIHHHHHHHHHHHh..",
-    ".HHIHHHHHHHHIIHHHHHHHHHhh.",
-    "HHHHHHHHHHHHHHHHHHHHHHhhh.",
-    "HHHHHHHHHHHHHHHHHHHHHhhhh.",
-    "HHH6HHHH6HHHHH6HHHHHHhhhhh",
-    "HHH6HHHH6HHHHH6HHHHHhhhhhh",
-    "HH6HHHHH6HHHH6HHHHHHhhhhhh",
-    "HH6HHHH6HHHHH6HHHHHhhhhhhh",
-    "H6HH2HH6HH2HH6HHHHHhhhhhhh",
-    "H6H22H6HH22HH6HHHHhhhhhhh.",
-    "6HS22H6HS2S2HHHHHHhhhhhhh.",
-    "HSSSS6HSSSS6HHHHHhhhhhhhh.",
-    "S6SSSS6666SHSHHHHhhhhhhhh.",
-    "NNSSSNNNNNNHSHHHhhhhhhhCh.",
-    "4aSSN3444aNSSSHHhhhhhhCCh.",
-    "a5SSS3a3a5aSSsSHhhhhhCCc..",
-    "SSSSSS3555NSSsSHhhhhCCcc..",
-    "SSSSSSSSSSSmSsSRHhhhCCc...",
-    "sSSSSSSSSSSSSsSRhhhCCcc...",
-    "S2SSSSSSSSSSssRR3hCcc.....",
-    ".SSSSSSSSSSSsHhRhCc.......",
-    ".SSSMMSSSSSSsHHrhC........",
-    "..SSSSSSSSSssHHr..........",
-    "...sSSSSSSsshH............",
-    ".....sssss..hH............",
+    "........H...H.H...........",
+    ".....HHHHHHHHHHHH.........",
+    "...HHHHHHIIHHHHHHHH.H.....",
+    "..HHHHHIIHHHHHHHHHHHH.....",
+    ".HHHHHIHHHHHHHHHHHHHHh....",
+    ".HHHHIHHHHHH6HHHHHHHHhh...",
+    "HHHHHHHHHH6HHHHHHHHHHhhh..",
+    "HHH6HHHHH6HHHHHHHHHHhhhhh.",
+    "HH6HHHHH6HHHH6HHHHHHhhhhh.",
+    "H6HHHH6HHHH6HHHHHHHhhhhhhh",
+    "6HHHH6HHHH6HHHHHHHHhhhhhhh",
+    "HHHH6HHHH6HHH6HHHHhhhhhhhh",
+    "HHH62HHH62HH6HHHHHhhhhhhhh",
+    "HH6S2HH62SHH6HHHHhhhhhhhhh",
+    "H6SS2H6SS2HH6HHHHhhhhhhhhh",
+    "HSSSSHSSSS6HHHHHHhhhhhhhh.",
+    "6SSSS6SSSSS6HHHHHhhhhhhhH.",
+    "SSSSSSSSSSSH6HHHhhhhhhhHh.",
+    "NNSSSSNNNNNHHHHhhhhhhhhHh.",
+    "aNSSSN34aaNHSHHhhhhhhhHHh.",
+    "SSSSSS355NSSSsHhhhhhhhHhh.",
+    "SSSSSSSSSSSmSsSHhhhhhhhHh.",
+    "SSSSSSSSSSSSSsSRHhhhhhHhh.",
+    "sSSSSSSSSSSSSsSRHhhhhhhh..",
+    "S2SSSSSSSSSSssHRhhhhhHh...",
+    ".SSSSSmSSSSssHHR3hhhHhh...",
+    ".SSSmmSSSSSsHHHRhhhHh.....",
+    "..SSSSSSSSssHHHRrhH.......",
+    "...ssSSSSsshHH.R.hh.......",
+    ".....ssss..hH..R.h........",
+    "...............3..........",
+    "..........................",
 ]
 
 
@@ -107,10 +115,12 @@ def _var(base, rows):
 
 HEADS_HD = {
     "normal": HEAD_HD,
-    "closed": _var(HEAD_HD, {19: "SSSSSSSSSSH", 20: "SSSSSSSSSSS", 21: "NNSSSNNNNNN", 22: "SSSSSSNNNSS"}),
-    "shout": _var(HEAD_HD, {18: "SS6SSSSS666", 19: "NNSS6NNNNNNH", 26: ".SSSNNSSSSSS", 27: ".SSSMMSSSSSS"}),
+    "closed": _var(HEAD_HD, {18: "SSSSSSSSSSS", 19: "NNSSSNNNNNN", 20: "SSSSSSSSSSS"}),
+    "shout": _var(HEAD_HD, {17: "SSSSSSNSSSS", 18: "NNSSSSSNNNN", 19: "aNSSSN34aaN", 25: ".SSSSSSSSSS",
+                            26: ".SSSNNNSSSS", 27: "..SSSMMSSSS"}),
 }
-LOOK_HD = dict(LOOK, hd=2, pal=PAL_HD, heads_hd=HEADS_HD, head_anchor_hd=(10, 31))
+LOOK_HD = dict(LOOK, hd=2, pal=PAL_HD, heads_hd=HEADS_HD, head_anchor_hd=(10, 30), long_haori=True, glove=True,
+               cuff="L", hair_len=11, hair_vol=6.5, wave=1.6, tip_from=14)
 
 
 def draw_hd(pose=None):

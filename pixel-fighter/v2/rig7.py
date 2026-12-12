@@ -43,6 +43,8 @@ def draw(look, pose=None):
     def leg(hipj, th, sh, front):
         knee = P(hipj, THIGH, th)
         ankle = P(knee, SHIN, sh)
+        if look["legs"] == "hakama" and hd > 1 and look.get("long_haori"):
+            return hakama_hd(c, hipj, knee, ankle, th, sh, front)
         if look["legs"] == "hakama":            # 袴：太い筒が足首の上まで（下からブーツがのぞく）
             e1, e2 = ("E", "e") if front else ("e", "e")
             top = P(knee, SHIN * 0.55, sh)
@@ -110,7 +112,9 @@ def draw(look, pose=None):
         ac = look.get("arm", ("D", "d"))
         base, shd = (ac[0], ac[1]) if front else (ac[1], ac[1])
         aid = c.add(c.limb(sh, el, 1.7, 1.5) | c.limb(el, wr, 1.5, 1.4), base, shd, shade=(1, 1))
-        if look["sleeve"] == "wide":           # 袖口がゆったり広がる（コート）
+        if hd > 1 and look.get("long_haori"):
+            haori_sleeve_hd(c, el, wr, a_low, base, shd, front)
+        elif look["sleeve"] == "wide":           # 袖口がゆったり広がる（コート）
             ax, ay = wr[0] - el[0], wr[1] - el[1]
             L_ = math.hypot(ax, ay) or 1
             ux, uy = ax / L_, ay / L_
@@ -125,7 +129,8 @@ def draw(look, pose=None):
                             & cuff, shd, on=cid)
                 if front:
                     sakura(c, (mid[0] + ax * 0.25 - nx * 0.6, mid[1] + ay * 0.25 - ny * 0.6), cuff, cid)
-            c.paint(c.line([(wr[0] + nx * 2.8, wr[1] + ny * 2.8), (wr[0] - nx * 2.8, wr[1] - ny * 2.8)], 1), look.get("cuff", "V"), on=cid)
+            c.paint(c.line([(wr[0] + nx * 2.8, wr[1] + ny * 2.8), (wr[0] - nx * 2.8, wr[1] - ny * 2.8)], 2 if hd > 1 else 1),
+                    look.get("cuff", "V"), on=cid)
         elif look["sleeve"] != "kimono":       # 細い袖＋レースの袖口
             c.paint(c.limb(P(wr, -1.2, a_low), wr, 1.6, 1.6), "L", on=aid)
         if look["sleeve"] == "kimono":         # 着物の長い袖：前腕から下へ垂れ、裾に墨のにじみ
@@ -137,7 +142,13 @@ def draw(look, pose=None):
             c.paint(c.line([(wr[0] + 1.0, wr[1] + sag * 0.8 - 1.2), (el[0] + (wr[0] - el[0]) * 0.3, el[1] + sag)], 2) & flap,
                     "G" if front else "g", on=fid)
         hand = P(wr, 1.9, a_low)
-        c.add(c.ellipse(hand[0], hand[1], 1.3, 1.3), "S" if front else "s", "s", shade=None)
+        if hd > 1 and look.get("glove"):        # 指なしの黒い手袋（甲に金の留め具、指先だけ肌）
+            c.add(c.ellipse(hand[0], hand[1], 1.3, 1.3), "E" if front else "e", "e", shade=(1, 1), hi=False)
+            c.dot(*P(hand, 0.9, a_low), "S" if front else "s")
+            if front:
+                c.dot(*P(wr, 0.2, a_low), "Y")
+        else:
+            c.add(c.ellipse(hand[0], hand[1], 1.3, 1.3), "S" if front else "s", "s", shade=None)
         return el, wr, hand
 
     def back_hair():
@@ -171,7 +182,9 @@ def draw(look, pose=None):
 
     # ---------------------------------------------------------------- 後ろから順に
     back_hair()
-    if look.get("haori"):                      # 羽織の後ろ身頃（白・紺の柄、太ももの中ほどまで、なびく）
+    if look.get("haori") and hd > 1 and look.get("long_haori"):
+        haori_back_hd(c, T, cf)
+    elif look.get("haori"):                    # 羽織の後ろ身頃（白・紺の柄、太ももの中ほどまで、なびく）
         hb = c.poly([T(15, 3.6), T(9, 5.6 + cf * 0.3), T(-2, 6.8 + cf * 0.6), T(-9, 7.6 + cf * 1.0),
                      T(-10, 3.0 + cf * 0.9), T(-6, 1.0 + cf * 0.5), T(2, 2.0)])
         hid = c.add(hb, "J", "j", shade=None)
@@ -230,9 +243,17 @@ def draw(look, pose=None):
         c.dot(*T(10.5, -3.0), "G")              # 胸の雷の飾り
     elif look["outfit"] == "kimono":
         # 黒い着物：白い半襟が胸の前で交わる・帯（灰の線）と水色の帯締め、前に長い房
-        c.paint(c.line([T(17.6, -0.6), T(14.0, -2.8), T(10.4, -4.4)], 1) & torso, "W", on=tid)
-        c.paint(c.line([T(17.2, 0.6), T(13.2, -1.6), T(11.0, -3.0)], 1) & torso, "d", on=tid)
+        if not (hd > 1 and look.get("long_haori")):
+            c.paint(c.line([T(17.6, -0.6), T(14.0, -2.8), T(10.4, -4.4)], 1) & torso, "W", on=tid)
+            c.paint(c.line([T(17.2, 0.6), T(13.2, -1.6), T(11.0, -3.0)], 1) & torso, "d", on=tid)
+        else:                                  # 黒い上衣の前合わせ（細い紺の線）
+            c.paint(c.line([T(15.6, -2.6), T(8.0, -3.6)], 1) & torso, "Q", on=tid)
+        if hd > 1 and look.get("long_haori"):
+            kimono_front_hd(c, T, cf, torso, tid)
         obi = c.poly([T(7.0, -4.4), T(7.0, 3.6), T(2.0, 3.6), T(2.0, -4.0)])
+    if look["outfit"] == "dress" or (look["outfit"] == "kimono" and hd > 1 and look.get("long_haori")):
+        pass
+    elif look["outfit"] == "kimono":
         oid = c.add(obi, "O", "o", shade=(1, 0))
         c.paint(c.line([T(5.6, -4.4), T(5.6, 3.6)], 1) & obi, "G", on=oid)
         c.paint(c.line([T(4.2, -4.4), T(4.2, 3.6)], 1) & obi, "L", on=oid)
@@ -307,7 +328,7 @@ def draw(look, pose=None):
         c.add(c.poly([T(17.8, -2.2), T(17.6, 1.6), T(15.0, 1.8), T(15.2, -2.6)]), "V", "v", shade=(1, 0))
     elif look["outfit"] == "kimono":            # 着物の襟（首の後ろ）
         c.add(c.poly([T(17.8, -0.4), T(17.6, 2.0), T(15.2, 2.4), T(15.4, -1.6)]), "D", "d", shade=(1, 0))
-        c.dot(*T(17.9, -0.6), "W")
+        c.dot(*T(17.9, -0.6), "Y" if (hd > 1 and look.get("long_haori")) else "W")
     elif look["outfit"] == "vest":              # 白いシャツの襟と水色のリボン
         c.add(c.poly([T(17.8, -2.4), T(17.8, 1.6), T(15.6, 2.2), T(15.6, -3.0)]), "W", "w", shade=(1, 0))
         c.dot(*T(16.0, -3.4), "R")
@@ -352,11 +373,11 @@ def draw(look, pose=None):
     return c.image()
 
 
-def sakura(c, q, mask, pid):
-    """HD の小さな桜（1/2 ドット）：紺の 4 枚の花びら＋金のしべ。mask の中だけに描く"""
+def sakura(c, q, mask, pid, petal="n", core="Y"):
+    """HD の小さな桜（1/2 ドット）：4 枚の花びら＋金のしべ。mask の中だけに描く"""
     X = int(round((q[0] + c.ox) * c.s))
     Y = int(round((q[1] + c.oy) * c.s))
-    for dx, dy, k in ((0, -1, "n"), (-1, 0, "n"), (1, 0, "n"), (0, 1, "n"), (0, 0, "Y"), (1, 1, "n")):
+    for dx, dy, k in ((0, -1, petal), (-1, 0, petal), (1, 0, petal), (0, 1, petal), (0, 0, core), (1, 1, petal)):
         x, y = X + dx, Y + dy
         if 0 <= y < c.h and 0 <= x < c.w and mask[y, x] and c.pid[y, x] == pid:
             c.col[y, x] = k
@@ -401,3 +422,162 @@ def katana_hd(c, fhand, p, hand=True):
     c.add(c.limb(g1, g2, 0.65, 0.65), "Y", "g", shade=(1, 1), sep=False, hi=False)
     if hand:
         c.add(c.ellipse(fhand[0], fhand[1], 1.3, 1.3), "S", "s", shade=(1, 1), hi=False)
+
+
+# ---------------------------------------------------------------- 夕斗 HD（設定資料の衣装）
+def _band(c, T, d0, d1, s0, s1, wav, cf, k0, k1):
+    """羽織の裾の紺の雲柄：d0〜d1（体の軸）・横 s0〜s1 の帯。上の縁は波打つ"""
+    pts = []
+    n = 6
+    for i in range(n + 1):
+        sd = s0 + (s1 - s0) * i / n
+        pts.append(T(d0 + math.sin(i * 1.9) * wav, sd + cf * k0))
+    pts += [T(d1, s1 + cf * k1), T(d1, s0 + cf * k1)]
+    return c.poly(pts)
+
+
+def haori_back_hd(c, T, cf):
+    """後ろ身頃：ふくらはぎまでの白い羽織。裾は紺の雲柄の帯に白い桜、縁に青い裏地がのぞく"""
+    hb = c.poly([T(15, 3.6), T(9, 5.8 + cf * 0.3), T(-2, 7.4 + cf * 0.7), T(-12, 8.6 + cf * 1.2), T(-21, 9.8 + cf * 1.7),
+                 T(-23, 7.0 + cf * 1.7), T(-22.6, 3.0 + cf * 1.5), T(-20, 0.6 + cf * 1.2), T(-8, 0.6 + cf * 0.5), T(2, 2.0)])
+    hid = c.add(hb, "J", "j", shade=(1, 0))
+    band = _band(c, T, -14.5, -24, 0.0, 10.5, 1.4, cf, 1.3, 1.7) & hb
+    c.paint(band, "n", on=hid)
+    c.paint(c.line([T(-15, 1 + cf * 1.3), T(-17.5, 6 + cf * 1.5)], 1) & band, "N", on=hid)
+    for d_, s_ in ((-18.5, 3.0), (-20.5, 7.6)):
+        stamp_mask(c, T(d_, s_ + cf * 1.5), BIG_SAKURA, hb, hid, key={"n": "J"})
+    pattern(c, T, hb, hid, [(-5, 5.4, "s"), (-10.5, 7.2, "c"), (3, 4.6, "s")], cf)
+    c.paint(c.line([T(-22.6, 3.0 + cf * 1.5), T(-23, 7.0 + cf * 1.7), T(-21, 9.8 + cf * 1.7)], 1) & hb, "L", on=hid)
+    return hid
+
+
+BIG_SAKURA = ["..n..", "nnnnn", ".nYn.", "nn.nn"]
+
+
+def stamp_mask(c, q, rows, mask, pid, key=None):
+    """1/2 ドットの小さな模様を q を中心に押す（mask・pid の中だけ）。key で色を差し替え"""
+    X = int(round((q[0] + c.ox) * c.s)) - len(rows[0]) // 2
+    Y = int(round((q[1] + c.oy) * c.s)) - len(rows) // 2
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch == ".":
+                continue
+            x, y = X + i, Y + j
+            if 0 <= y < c.h and 0 <= x < c.w and mask[y, x] and c.pid[y, x] == pid:
+                c.col[y, x] = (key or {}).get(ch, ch)
+
+
+def cloud(c, T, d, sd, r, mask, pid, col="n"):
+    """紺の雲（渦巻き）の線：中心 T(d, sd)、半径 r"""
+    pts = []
+    for k in range(14):
+        a = k / 13 * 5.2
+        rr = r * (1 - k / 16)
+        pts.append(T(d + math.sin(a) * rr, sd + math.cos(a) * rr))
+    c.paint(c.line(pts, 1) & mask, col, on=pid)
+
+
+def pattern(c, T, mask, pid, spots, cf):
+    """白地に紺の大きめの桜と雲の渦"""
+    for k, (d, sd, kind) in enumerate(spots):
+        q = T(d, sd + cf * (0.2 + 0.05 * max(0.0, -d)))
+        if kind == "s":
+            stamp_mask(c, q, BIG_SAKURA, mask, pid)
+        else:
+            cloud(c, T, d, sd + cf * (0.2 + 0.05 * max(0.0, -d)), 1.4, mask, pid)
+
+
+def haori_sleeve_hd(c, el, wr, a_low, base, shd, front):
+    """羽織の袖：前腕の下に四角い袖が重さで垂れる。袖口から青い裏地、白地に紺の桜"""
+    ax, ay = wr[0] - el[0], wr[1] - el[1]
+    L_ = math.hypot(ax, ay) or 1
+    nx, ny = -ay / L_, ax / L_
+    sag = 7.5 if front else 6.5
+    top_e = (el[0] - nx * 1.6, el[1] - ny * 1.6)
+    top_w = (wr[0] - nx * 2.2 + ax / L_ * 0.6, wr[1] - ny * 2.2 + ay / L_ * 0.6)
+    bot_w = (wr[0] + nx * 2.2 + ax / L_ * 0.6, wr[1] + ny * 2.2 + ay / L_ * 0.6)
+    low_w = (max(top_w[1], bot_w[1]) + sag)
+    pts = [top_e, top_w, bot_w, (wr[0] + ax / L_ * 0.2, low_w), (el[0] - ax / L_ * 1.2, max(el[1], wr[1]) + sag - 0.6),
+           (el[0] + nx * 1.6, el[1] + ny * 1.6)]
+    m = c.poly(pts) | c.limb(el, wr, 1.9, 2.2)
+    sid = c.add(m, base, shd, shade=(1, 1))
+    # 袖口（手首の側の縁）：青い裏地
+    c.paint(c.line([top_w, bot_w, (wr[0] + ax / L_ * 0.2, low_w)], 2) & m, "L" if front else "l", on=sid)
+    # 袖の下の縁と、腕との境の折り目
+    c.paint(c.line([(wr[0] + ax / L_ * 0.2, low_w), (el[0] - ax / L_ * 1.2, max(el[1], wr[1]) + sag - 0.6)], 1) & m, shd, on=sid)
+    c.paint(c.line([P(el, 0.5, a_low + 90), P(wr, 1.6, a_low + 90)], 1) & m, shd, on=sid)
+    if front:
+        mx, my = (el[0] + wr[0]) / 2, (max(el[1], wr[1]) + low_w) / 2 + 0.5
+        stamp_mask(c, (mx - ax / L_ * 0.8, my), BIG_SAKURA, m, sid)
+        stamp_mask(c, (mx + ax / L_ * 2.4, my + 2.6), ["n.n", ".Y.", "n.n"], m, sid)
+
+
+def kimono_front_hd(c, T, cf, torso, tid):
+    """羽織を肩から着た姿：手前の身頃が肩からふくらはぎまで覆い、前は開いて黒い上衣と帯がのぞく。
+    開きの縁に紺の襟（えり）。白地に紺の桜と雲。帯の結びから青い房 2 本、胸に金の飾り鎖と羽織紐"""
+    # 開いた前からのぞく帯（紺地に金の組紐）
+    obi = c.poly([T(7.2, -4.8), T(7.2, 0.6), T(1.8, 0.6), T(1.8, -4.4)])
+    oid = c.add(obi, "l", "n", shade=(1, 0))
+    for d_ in (6.0, 3.2):
+        c.paint(c.line([T(d_, -4.8), T(d_, 0.6)], 1) & obi, "G", on=oid)
+    c.paint(c.line([T(4.6, -4.8), T(4.6, 0.6)], 1) & obi, "L", on=oid)
+    # 手前の身頃（肩から裾まで）
+    edge = [T(17.4, -0.4), T(12, -0.6), T(6, -0.4), T(-4, -1.0 + cf * 0.2), T(-14, -2.4 + cf * 0.5),
+            T(-22.6, -3.6 + cf * 0.8)]
+    hem = [T(-23.6, -2.0 + cf * 1.0), T(-23.6, 4.0 + cf * 1.4), T(-22.0, 8.6 + cf * 1.6)]
+    back = [T(-10, 6.6 + cf * 0.9), T(0, 5.4 + cf * 0.4), T(8, 4.6), T(14.5, 4.0), T(17.0, 2.6)]
+    hf = c.poly(edge + hem + back)
+    fid = c.add(hf, "J", "j", shade=(1, 0))
+    # 裾の紺の雲柄の帯と、裾の縁の青い裏地
+    band = _band(c, T, -16.5, -25, -5.0, 9.0, 1.3, cf, 1.0, 1.5) & hf
+    c.paint(band, "n", on=fid)
+    for d_, s_ in ((-20.0, -1.0), (-21.0, 3.4), (-19.4, 6.8)):
+        stamp_mask(c, T(d_, s_ + cf * 1.2), BIG_SAKURA, hf, fid, key={"n": "J"})
+    c.paint(c.line(hem, 1) & hf, "L", on=fid)
+    pattern(c, T, hf, fid, [(10.5, 2.2, "s"), (2.0, 3.0, "c"), (-4.5, 1.6, "s"), (-10.0, 4.4, "s"), (-12.5, 0.6, "c"),
+                            (5.0, 1.0, "s"), (-1.0, 5.0, "s")], cf)
+    # 背中の縫い目の影（身頃の奥の縁）
+    c.paint(c.line(back, 1) & hf, "j", on=fid)
+    # 開きの縁の紺の襟（首から裾まで太く）
+    eri = c.line(edge, 2) & hf
+    c.paint(eri, "n", on=fid)
+    c.paint(c.line([P(q, 0.5, 0) for q in edge], 1) & eri, "l", on=fid)
+    # 金の飾り鎖（肩から胸へ 2 本）と羽織紐（青い玉）
+    for off in (0.0, 1.4):
+        pts = [T(15.0 - off * 0.4, 0.4), T(12.0 - off, -1.6), T(8.8 - off, -3.0), T(7.6, -3.8)]
+        c.add(c.line(pts, 1), "Y", "Y", shade=None, sep=False, hi=False)
+    c.add(c.ellipse(*T(10.6, -2.8), 0.8, 0.8), "L", "l", shade=(1, 1), sep=False, hi=False)
+    c.dot(*T(14.8, -1.8), "G")
+    # 房：帯の結びから膝下まで 2 本（金の房頭）
+    knot = T(3.6, -5.0)
+    for k_, (d_, s_) in enumerate(((-11.5, -6.6), (-9.0, -5.0))):
+        end = T(d_, s_ + cf * (0.6 + 0.2 * k_))
+        c.add(c.line([knot, P(knot, 3.0, 90), end], 1), "L", "L", shade=None, sep=False, hi=False)
+        c.add(c.limb(P(end, -2.8, 90), end, 0.6, 1.0), "L", "l", shade=(1, 0), sep=False, hi=False)
+        c.dot(*P(end, -3.0, 90), "Y")
+    c.add(c.ellipse(knot[0], knot[1], 1.1, 0.8), "Y", "g", shade=(1, 1), sep=False, hi=False)
+    c.dot(*knot, "L")
+
+
+def hakama_hd(c, hipj, knee, ankle, th, sh, front):
+    """ふくらんだ黒い袴を足首の上で絞り、金の縁取りの黒いブーツ（すねの中ほどまで）"""
+    e1, e2 = ("E", "e") if front else ("e", "e")
+    top = P(knee, SHIN * 0.50, sh)
+    c.add(c.limb(top, ankle, 1.9, 1.6), e1, e2, shade=(1, 0))
+    boot = c.poly([(ankle[0] + 1.6, ankle[1] - 1.0), (ankle[0] + 1.8, ankle[1] + 2.0),
+                   (ankle[0] - 3.6, ankle[1] + 2.0), (ankle[0] - 3.4, ankle[1] + 0.4), (ankle[0] - 0.8, ankle[1] - 1.0)])
+    bid = c.add(boot, e1, e2, shade=(0, 1))
+    c.add(c.line([(ankle[0] + 1.8, ankle[1] + 2.2), (ankle[0] - 3.6, ankle[1] + 2.2)], 1), "Y" if front else "g", "g",
+          shade=None, sep=False, hi=False)                     # 靴底の金の縁
+    c.paint(c.line([P(top, 1.9, sh + 90), P(top, 1.9, sh - 90)], 1), "Y" if front else "g", on=None)
+    c.dot(*P(ankle, -1.4, sh), "Y" if front else "g")
+    hem = P(knee, SHIN * 0.70, sh)
+    cuff = P(knee, SHIN * 0.78, sh)
+    k1, k2 = ("K", "k") if front else ("k", "k")
+    hid = c.add(c.limb(hipj, knee, 3.4, 3.9) | c.limb(knee, hem, 3.9, 4.2) | c.limb(hem, cuff, 4.0, 2.2), k1, k2, shade=(1, 0))
+    # ひだ（紺の線）と絞り口のしわ
+    c.paint(c.line([P(hipj, 1.2, th + 90), P(knee, 1.6, th + 90), P(hem, 1.8, sh + 90)], 1), "Q", on=hid)
+    c.paint(c.line([P(hipj, 1.4, th - 90), P(knee, 0.8, th - 90), P(hem, 0.4, sh - 90)], 1), "Q" if front else "k", on=hid)
+    for f_ in (-1.2, 0.4, 1.8):
+        c.paint(c.line([P(cuff, f_, sh + 90), P(P(cuff, -1.6, sh), f_ * 1.6, sh + 90)], 1), "k", on=hid)
+    return knee, ankle

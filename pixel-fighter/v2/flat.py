@@ -161,12 +161,12 @@ def hd_finish(img):
     out = np.zeros_like(m)
     col = np.zeros_like(rgb)
     wgt = np.zeros(m.shape, np.float32)
-    for dx, dy, k in ((1, 0, 0.42), (0, 1, 0.42), (-1, 0, 0.26), (0, -1, 0.24)):
+    for dx, dy, k in ((1, 0, 0.30), (0, 1, 0.30), (-1, 0, 0.16), (0, -1, 0.14)):
         # 隣（dx,dy の向き）に塗りがある外側の画素
         nb_fill = _nb(m, -dx, -dy) & ~m
         src = np.roll(np.roll(rgb, -dy, 0), -dx, 1)
         add = nb_fill & (wgt < k)
-        col[add] = (src[add] * k + np.array([12, 10, 26]) * (1 - k)).astype(np.int32)
+        col[add] = (src[add] * k + np.array([10, 9, 24]) * (1 - k)).astype(np.int32)
         wgt[add] = k
         out |= nb_fill
     # L 字の角：横と縦の両方に輪郭があり、その斜めも輪郭なら角を落とす
