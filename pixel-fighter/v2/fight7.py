@@ -59,6 +59,8 @@ from fight5 import ksample, draw_char, LEGS, CX, fr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PART = 2 if "2" in sys.argv[1:2] else 1
+CONT = "--cont" in sys.argv          # 一本につなげる（第一部は「つづく」なし、第二部は札なしで 2.2 秒から）
+START2 = 2.2
 LIMEC = (196, 244, 60)
 SKY = (150, 196, 250)
 CORAL = (246, 150, 168)
@@ -298,7 +300,7 @@ else:
     HITS = [(th, "r", "blade" if j < 2 else "blade3", 1 if j < 2 else 2, 3 if j < 2 else 6, 1 if j < 2 else 2)
             for j, (_, th, _) in enumerate(BLADES)] + \
         [(REFLECT_HIT, "r", "reflect", 2, 5, 2), (COL["crack"], "r", "crack", 1, 3, 1), (COL["final"], "r", "final", 3, 11, 3)]
-    HP0 = {"r": 1.0, "s": 0.08}
+    HP0 = {"r": 1.0, "s": 0.03}
     STRIKES = {"r": [Strike(sh, "punch", 0.9, 0.06) for sh, _ in R_SHOTS],
                "s": [Strike(tb, "throw", 1.1, 0.10) for tb, _, _ in BLADES] + [Strike(COL["final"], "punch", 1.3, 0.10)]}
 
@@ -819,7 +821,7 @@ def build(write, only=None):
     prev_lean = {"r": None, "s": None}
     prev = {"r": None, "s": None}
     hist = {"r": [], "s": []}
-    zoom = Spring(0.10, 0.30, 1.2)
+    zoom = Spring(0.10, 0.30, 1.9 if (CONT and PART == 2) else 1.2)
     hp = dict(HP0)
     lag = dict(HP0)
     lag_wait = {"r": 0, "s": 0}
@@ -832,18 +834,20 @@ def build(write, only=None):
     shocks = []
     impact_now = None
     camx, camy = float(CX), float(GROUND - 52)
+    if CONT and PART == 2:
+        camx, camy = float(CX + 128 - 12), float(GROUND - 30)
     live = {}
     obj = {}
     t_final_out = None
     track = []
     events = []
-    f_src, stop_left, n_out = 0, 0, 0
+    f_src, stop_left, n_out = (fr(START2) if (CONT and PART == 2) else 0), 0, 0
     cut_ims = {fr(tc): CutIn(nm, "必殺", ti, col, side=sd) for tc, nm, ti, col, sd in CUTS}
     cut, cut_left = None, 0
     plates_ = {}
     total_src = fr(END_CLOCK)
     frozen = None
-    tbc_n = int(2.6 * FPS) if PART == 1 else 0
+    tbc_n = int(2.6 * FPS) if (PART == 1 and not CONT) else 0
     r_hidden = (lambda t: PHANTOM[0] <= t < PHANTOM[1]) if PART == 1 else (lambda t: False)
     clone_gone = {}
     real_mark = None
@@ -880,7 +884,7 @@ def build(write, only=None):
             cut, cut_left = cut_ims.pop(f_src), CUT_N
         stopped = stop_left > 0 or cut_left > 0
         reso = PART == 2 and t >= AWAKE - 0.05
-        reso_hint = PART == 1 and t >= AWAKE_HINT
+        reso_hint = (PART == 1 and t >= AWAKE_HINT) or (PART == 2 and CONT and t < AWAKE)
 
         # ---- 2人
         S = {}
@@ -1041,7 +1045,12 @@ def build(write, only=None):
             tx_ += (sh_[0] - 12 - tx_) * k_
             ty_ += (GROUND - 30 - ty_) * k_
             zt += 0.9 * k_
-        if PART == 2 and 2.0 <= t < AWAKE + 0.4:                 # 覚醒：しずくに寄る
+        if PART == 2 and CONT and t < AWAKE + 0.4:              # 一本のとき：第一部の寄りのまま覚醒へ
+            k_ = 1 if t < AWAKE + 0.1 else max(0.0, 1 - (t - AWAKE - 0.1) / 0.3)
+            tx_ += (sh_[0] - 12 - tx_) * k_
+            ty_ += (GROUND - 30 - ty_) * k_
+            zt += 0.9 * k_
+        elif PART == 2 and 2.0 <= t < AWAKE + 0.4:               # 覚醒：しずくに寄る
             k_ = min(1.0, (t - 2.0) / 0.6) * (1 if t < AWAKE + 0.1 else max(0.0, 1 - (t - AWAKE - 0.1) / 0.3))
             tx_ += (sh_[0] - 16 - tx_) * k_
             zt += 0.7 * k_
@@ -1080,7 +1089,7 @@ def build(write, only=None):
             else:
                 lag[c] += (hp[c] - lag[c]) * 0.12
 
-        is_last = f_src == total_src and PART == 1
+        is_last = f_src == total_src and PART == 1 and not CONT
         if only is None or f_src in only or is_last:
             L = fx5.Layer(bg.size)
             fx.draw(L)
@@ -1111,7 +1120,7 @@ def build(write, only=None):
                             st.alpha_composite(speedfx.tint(gim, col, 0.6, a_), (int(round(gxy[0])), int(round(gxy[1]))))
                 im, xy = S[c]["im"], S[c]["xy"]
                 if c == "s" and (reso or reso_hint):                 # 共鳴のオーラ
-                    pw = 1.0 if reso else min(0.55, 0.2 + 0.35 * (t - AWAKE_HINT) / 0.3)
+                    pw = 1.0 if reso else (0.55 if PART == 2 else min(0.55, 0.2 + 0.35 * (t - AWAKE_HINT) / 0.3))
                     if PART == 2 and t < AWAKE + 0.4:
                         pw = 0.4 + 0.6 * min(1.0, (t - AWAKE + 0.05) / 0.2) + 0.5 * max(0.0, 1 - (t - AWAKE) / 0.4)
                     a_im, pad = aura(im, n_out, min(1.4, pw))
@@ -1162,7 +1171,7 @@ def build(write, only=None):
                 plates_[key].draw(frame, int(round((t - t0) * FPS)), hold, side=side, y=178, margin=40)
             t_ko = (t_final_out + 1.2) if t_final_out is not None else 99
             t_out = n_out / FPS
-            hud_t0 = INTRO_END + 0.4 if PART == 1 else INTRO_END
+            hud_t0 = INTRO_END + 0.4 if PART == 1 else (0.0 if CONT else INTRO_END)
             timer = 99 - max(0.0, t_out - hud_t0) if PART == 1 else 99 - (END_P1 + max(0.0, t_out - hud_t0))
             HUD_.draw(frame, hp["r"], hp["s"], lag["r"], lag["s"], timer,
                       alpha=max(0.0, min(1.0, (t_out - hud_t0) / 0.2)) if PART == 1 else 1.0)
@@ -1170,7 +1179,7 @@ def build(write, only=None):
                 frame.alpha_composite(cut.frame(CUT_N - cut_left))
             if PART == 1 and n_out < vs_intro.N:
                 frame.alpha_composite(intro.frame(n_out))
-            if PART == 2:
+            if PART == 2 and not CONT:
                 p2card.draw(frame, t_out)
             overlay(frame, t_out, t_ko)
             if PART == 2:
@@ -1450,6 +1459,8 @@ def make_audio(track, t_ko, n, events, wav):
 
     mix = engine.Mixer()
     for t, name, who, s, end in cues():
+        if CONT and PART == 2 and t < START2:
+            continue
         i = out_frame(t)
         dur = (out_frame(end) - i) / FPS if end else None
         mix.play(name, i / FPS, pan_at(i, who), s, dur)
@@ -1477,14 +1488,14 @@ def make_audio(track, t_ko, n, events, wav):
         mix.play("ui.vs", vf(vs_intro.F_VS), 0.0, 1.2)
         mix.play("ui.whoosh", vf(vs_intro.F_OUT), 0.0, 1.0)
         mix.play("ui.fight", INTRO_END - 0.05, 0.0, 1.0)
-        tf = out_frame(FREEZE) / FPS
+        tf = out_frame(FREEZE) / FPS if not CONT else 999
         mix.play("ui.seam", tf, 0.0, 1.2)
         mix.play("ui.whoosh", tf + 0.25, 0.4, 1.0)
         mix.play("ui.name", tf + 0.45, 0.4, 1.2)
         mix.play("c.bodyfall", tf + 0.7 + 0.8 * 0.42, 0.0, 0.8)
         mix.play("c.bodyfall", tf + 0.7 + 0.8 * 0.62, 0.0, 0.8)
         mix.play("ui.name", tf + 1.3, 0.4, 0.8)
-    else:
+    elif not CONT:
         mix.play("ui.seam", 0.05, 0.0, 1.1)
         mix.play("c.bodyfall", 0.3 + 0.9 * 0.47, 0.0, 0.8)
         mix.play("c.bodyfall", 0.3 + 0.9 * 0.55, 0.0, 0.8)
@@ -1518,7 +1529,26 @@ def sheet(times, path):
 def main():
     out = os.path.join(HERE, "out")
     os.makedirs(out, exist_ok=True)
-    tag = f"fight7_part{PART}"
+    if "full" in sys.argv[1:2]:                                 # 第一部と第二部を一本につなげる → out/fight7.mp4
+        me = os.path.abspath(__file__)
+        for p_ in ("1", "2"):
+            subprocess.run([sys.executable, me, p_, "--cont"], check=True)
+        lst = os.path.join(out, "_fight7_list.txt")
+        with open(lst, "w") as f:
+            f.write(f"file '_fight7_cont1_video.mp4'\nfile '_fight7_cont2_video.mp4'\n")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy",
+                        os.path.join(out, "_fight7_full_video.mp4")], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, "_fight7_cont1_sfx.wav"),
+                        "-i", os.path.join(out, "_fight7_cont2_sfx.wav"), "-filter_complex",
+                        "[0:a][1:a]concat=n=2:v=0:a=1[a]", "-map", "[a]", os.path.join(out, "fight7_sfx.wav")], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(out, "_fight7_full_video.mp4"),
+                        "-i", os.path.join(out, "fight7_sfx.wav"), "-c:v", "copy", "-c:a", "aac", "-b:a", "256k",
+                        "-shortest", os.path.join(out, "fight7.mp4")], check=True)
+        for f in os.listdir(out):
+            if f.startswith("_fight7_"):
+                os.remove(os.path.join(out, f))
+        return
+    tag = f"fight7_part{PART}" if not CONT else f"_fight7_cont{PART}"
     if "--sheet" in sys.argv:
         i = sys.argv.index("--sheet")
         ts = [float(x) for x in sys.argv[i + 1:]]
@@ -1529,7 +1559,7 @@ def main():
                    8.0, 8.35, 8.5, 8.62, 8.92, 9.2, 9.6, 9.9, 10.02, 10.4, 11.2, 12.5])
         sheet(ts, os.path.join(out, f"{tag}_sheet.png"))
         return
-    silent = os.path.join(out, f"_{tag}_video.mp4")
+    silent = os.path.join(out, f"_{tag}_video.mp4" if not CONT else f"{tag}_video.mp4")
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                            "-crf", "16", silent], stdin=subprocess.PIPE)
@@ -1539,6 +1569,8 @@ def main():
     print(f"{n}フレーム = {n / FPS:.2f}秒（{FPS}fps）")
     wav = os.path.join(out, f"{tag}_sfx.wav")
     print("音：", make_audio(track, t_ko, n, events, wav))
+    if CONT:
+        return
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy", "-c:a", "aac",
                     "-b:a", "256k", "-shortest", os.path.join(out, f"{tag}.mp4")], check=True)
     os.remove(silent)
