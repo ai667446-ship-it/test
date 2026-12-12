@@ -681,8 +681,9 @@ def make_intro():
     ref = os.path.join(HERE, "ref")
     ru = ImageOps.mirror(Image.open(os.path.join(ref, "rumina_vs.png")).convert("RGB"))   # 左に立つので右を向かせる
     sz = Image.open(os.path.join(ref, "shizuku_vs_art.png")).convert("RGB")
+    sz = sz.crop((79, 0, 79 + 720, 696))       # 顔が上の名前の板に隠れないよう、寄って顔を画面の中ほどへ
     return vs_intro.VSIntro(ru, "影環ルミナ", LIMEC, sz, "鳴海 しずく", SKY, left_focus=(0.55, 0.32),
-                            right_focus=(0.40, 0.36),
+                            right_focus=(0.5, 0.5),
                             plates=(ui_kit.name_plate("rumina", "影環ルミナ", -1), ui_kit.name_plate("shizuku", "鳴海 しずく", 1)),
                             vs_img=ui_kit.vs_text())
 
