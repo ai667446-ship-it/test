@@ -9,8 +9,11 @@ from PIL import Image, ImageDraw
 
 
 class Flat:
-    def __init__(self, w, h, ox, oy, pal):
-        self.w, self.h, self.ox, self.oy, self.pal = w, h, ox, oy, pal
+    def __init__(self, w, h, ox, oy, pal, s=1):
+        """s：密度（1＝舞台と同じドット、2＝1ドットを 2×2 に細かく描く HD）。座標は常に舞台のドット単位で渡す"""
+        self.s = s
+        w, h = w * s, h * s
+        self.w, self.h, self.ox, self.oy, self.pal = w, h, ox, oy, dict(pal)
         self.col = np.full((h, w), "", dtype=object)
         self.pid = np.full((h, w), -1, dtype=int)
         self.sep = {}
@@ -18,7 +21,8 @@ class Flat:
 
     # ------------------------------------------------ 形
     def _P(self, pts):
-        return [(x + self.ox, y + self.oy) for x, y in pts]
+        s = self.s
+        return [((x + self.ox) * s + (s - 1) / 2, (y + self.oy) * s + (s - 1) / 2) for x, y in pts]
 
     def poly(self, pts):
         im = Image.new("L", (self.w, self.h), 0)
@@ -27,13 +31,15 @@ class Flat:
 
     def ellipse(self, cx, cy, rx, ry):
         im = Image.new("L", (self.w, self.h), 0)
-        cx, cy = cx + self.ox, cy + self.oy
+        s = self.s
+        cx, cy = (cx + self.ox) * s + (s - 1) / 2, (cy + self.oy) * s + (s - 1) / 2
+        rx, ry = rx * s, ry * s
         ImageDraw.Draw(im).ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=255)
         return np.array(im) > 0
 
     def line(self, pts, width=1):
         im = Image.new("L", (self.w, self.h), 0)
-        ImageDraw.Draw(im).line(self._P(pts), fill=255, width=width)
+        ImageDraw.Draw(im).line(self._P(pts), fill=255, width=width if self.s == 1 or width == 1 else width * self.s - 1)
         return np.array(im) > 0
 
     def limb(self, a, b, r0, r1):
@@ -49,18 +55,24 @@ class Flat:
         return m
 
     # ------------------------------------------------ 塗り
-    def add(self, mask, base, shadow=None, shade=(1, 1), sep=True):
+    def add(self, mask, base, shadow=None, shade=(1, 1), sep=True, hi=True):
         """shade=(dx,dy): 影を付ける方向とドット数。(1,1)=右と下に1ドット"""
         shadow = shadow or base
         pid = self.n
         self.n += 1
         c = np.full(mask.shape, base, dtype=object)
         if shade:
-            sx, sy = shade
+            sx, sy = shade[0] * self.s, shade[1] * self.s
             if sx:
                 c[mask & ~shift(mask, -int(math.copysign(1, sx)) * abs(sx), 0)] = shadow
             if sy:
                 c[mask & ~shift(mask, 0, -int(math.copysign(1, sy)) * abs(sy))] = shadow
+        if self.s > 1 and shade and hi:
+            top = mask & ~shift(mask, 0, 1) & (c == base)
+            key = base + "^"
+            if key not in self.pal:
+                self.pal[key] = tuple(min(255, int(v + (255 - v) * 0.22 + 6)) for v in self.pal[base])
+            c[top] = key
         self.col[mask] = c[mask]
         self.pid[mask] = pid
         if sep:
@@ -74,7 +86,13 @@ class Flat:
         self.col[m] = name
 
     def dot(self, x, y, name):
-        X, Y = int(round(x)) + self.ox, int(round(y)) + self.oy
+        s = self.s
+        for j in range(s):
+            for i in range(s):
+                self.px((int(round(x)) + self.ox) * s + i, (int(round(y)) + self.oy) * s + j, name)
+
+    def px(self, X, Y, name):
+        """キャンバスの 1 画素（HD では 1/2 ドット）を直接塗る"""
         if 0 <= X < self.w and 0 <= Y < self.h:
             self.col[Y, X] = name
             if self.pid[Y, X] < 0:
@@ -104,6 +122,8 @@ class Flat:
         ys, xs = np.nonzero(col != "")
         for y, x in zip(ys, xs):
             px[int(x), int(y)] = self.pal[col[y, x]] + (255,)
+        if self.s > 1:
+            img = hd_finish(img)
         return img
 
 
@@ -113,3 +133,55 @@ def shift(mask, dx, dy):
     out[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = \
         mask[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
     return out
+
+
+def _nb(m, dx, dy):
+    """m を (dx,dy) ずらしたもの（はみ出しは False）"""
+    return shift(m, dx, dy)
+
+
+def hd_finish(img):
+    """HD の仕上げ：①1 画素のとげ・欠けを直す ②シルエットの外に色つきの輪郭（光の側は明るく）
+    ③輪郭の L 字の角を落として段差を一定にする（ピクセルパーフェクト）"""
+    a = np.array(img)
+    rgb = a[..., :3].astype(np.int32)
+    m = a[..., 3] > 0
+    for _ in range(2):
+        n4 = sum(_nb(m, dx, dy).astype(int) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        n8 = n4 + sum(_nb(m, dx, dy).astype(int) for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)))
+        spur = m & (n8 == 0)                       # 細い線（刃・房）は残し、浮いた 1 画素だけ消す
+        m &= ~spur
+        notch = ~m & (n4 >= 3)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            src = notch & _nb(m, dx, dy)
+            rgb[src] = np.roll(np.roll(rgb, dy, 0), dx, 1)[src]
+            notch &= ~src
+            m |= src
+    # 輪郭：どの向きの内側に接しているかで明るさを変える（光は左上から）
+    out = np.zeros_like(m)
+    col = np.zeros_like(rgb)
+    wgt = np.zeros(m.shape, np.float32)
+    for dx, dy, k in ((1, 0, 0.42), (0, 1, 0.42), (-1, 0, 0.26), (0, -1, 0.24)):
+        # 隣（dx,dy の向き）に塗りがある外側の画素
+        nb_fill = _nb(m, -dx, -dy) & ~m
+        src = np.roll(np.roll(rgb, -dy, 0), -dx, 1)
+        add = nb_fill & (wgt < k)
+        col[add] = (src[add] * k + np.array([12, 10, 26]) * (1 - k)).astype(np.int32)
+        wgt[add] = k
+        out |= nb_fill
+    # L 字の角：横と縦の両方に輪郭があり、その斜めも輪郭なら角を落とす
+    for _ in range(1):
+        for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            h_ = _nb(out, -dx, 0)
+            v_ = _nb(out, 0, -dy)
+            corner = out & h_ & v_ & ~_nb(out, dx, 0) & ~_nb(out, 0, dy)
+            # 落としても内側の塗りが外に出ない（角の画素が塗りに斜めでしか触れていない）ときだけ
+            touch = _nb(m, -dx, -dy)
+            corner &= touch & ~_nb(m, -dx, 0) | corner & touch & ~_nb(m, 0, -dy)
+            out &= ~corner
+    res = np.zeros_like(a)
+    res[m, :3] = rgb[m]
+    res[m, 3] = 255
+    res[out, :3] = col[out]
+    res[out, 3] = 255
+    return Image.fromarray(res.astype(np.uint8), "RGBA")

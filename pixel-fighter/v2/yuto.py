@@ -53,3 +53,65 @@ LOOK = dict(pal=PAL, heads=HEADS, head_anchor=(5, 15), outfit="kimono", haori=Tr
 
 def draw(pose=None):
     return rig7.draw(LOOK, pose)
+
+
+# ---------------------------------------------------------------- HD（1 ドットを 2×2 に細かく描く版）
+# 顔は 1/2 ドット単位の手描き（26×32、左向きの 3/4）。紺の髪は毛束ごとに影（6）とつや（I）、後ろ髪の毛先が白銀。
+# 金の瞳は上が濃く（4）下が明るい（5）、白いハイライト（3）。右目の下に泣きぼくろ（m）、右耳に細長い青い水晶。
+PAL_HD = dict(PAL)
+PAL_HD.update({
+    "6": (34, 36, 88), "2": (222, 178, 168), "4": (168, 104, 22), "5": (255, 228, 130), "3": (255, 252, 246),
+    "r": (40, 90, 200), "N": (30, 22, 40), "M": (176, 84, 86), "m": (110, 60, 64),
+})
+HEAD_HD = [
+    ".......H.....H............",
+    "......HH....HH....H.......",
+    "..H..HHH...HHH...HH.......",
+    "..HH.HHHH.HHHHH.HHH..H....",
+    "...HHHHHHHHHHHHHHHHHHH....",
+    "..HHHHHIIIHHHHHHHHHHHHH...",
+    ".HHHIIHHHHIIHHHHHHHHHHHh..",
+    ".HHIHHHHHHHHIIHHHHHHHHHhh.",
+    "HHHHHHHHHHHHHHHHHHHHHHhhh.",
+    "HHHHHHHHHHHHHHHHHHHHHhhhh.",
+    "HHH6HHHH6HHHHH6HHHHHHhhhhh",
+    "HHH6HHHH6HHHHH6HHHHHhhhhhh",
+    "HH6HHHHH6HHHH6HHHHHHhhhhhh",
+    "HH6HHHH6HHHHH6HHHHHhhhhhhh",
+    "H6HH2HH6HH2HH6HHHHHhhhhhhh",
+    "H6H22H6HH22HH6HHHHhhhhhhh.",
+    "6HS22H6HS2S2HHHHHHhhhhhhh.",
+    "HSSSS6HSSSS6HHHHHhhhhhhhh.",
+    "S6SSSS6666SHSHHHHhhhhhhhh.",
+    "NNSSSNNNNNNHSHHHhhhhhhhCh.",
+    "4aSSN3444aNSSSHHhhhhhhCCh.",
+    "a5SSS3a3a5aSSsSHhhhhhCCc..",
+    "SSSSSS3555NSSsSHhhhhCCcc..",
+    "SSSSSSSSSSSmSsSRHhhhCCc...",
+    "sSSSSSSSSSSSSsSRhhhCCcc...",
+    "S2SSSSSSSSSSssRR3hCcc.....",
+    ".SSSSSSSSSSSsHhRhCc.......",
+    ".SSSMMSSSSSSsHHrhC........",
+    "..SSSSSSSSSssHHr..........",
+    "...sSSSSSSsshH............",
+    ".....sssss..hH............",
+]
+
+
+def _var(base, rows):
+    out = list(base)
+    for j, pre in rows.items():
+        out[j] = pre + base[j][len(pre):]
+    return out
+
+
+HEADS_HD = {
+    "normal": HEAD_HD,
+    "closed": _var(HEAD_HD, {19: "SSSSSSSSSSH", 20: "SSSSSSSSSSS", 21: "NNSSSNNNNNN", 22: "SSSSSSNNNSS"}),
+    "shout": _var(HEAD_HD, {18: "SS6SSSSS666", 19: "NNSS6NNNNNNH", 26: ".SSSNNSSSSSS", 27: ".SSSMMSSSSSS"}),
+}
+LOOK_HD = dict(LOOK, hd=2, pal=PAL_HD, heads_hd=HEADS_HD, head_anchor_hd=(10, 31))
+
+
+def draw_hd(pose=None):
+    return rig7.draw(LOOK_HD, pose)

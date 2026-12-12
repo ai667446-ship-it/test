@@ -25,7 +25,8 @@ def draw(look, pose=None):
     p = dict(STAND)
     if pose:
         p.update(pose)
-    c = Flat(W, H, OX, OY, look["pal"])
+    hd = look.get("hd", 1)
+    c = Flat(W, H, OX, OY, look["pal"], hd)
     lean = p["lean"]
     hx, hy = p["hip"]
     up = D(-90 - lean)
@@ -55,7 +56,12 @@ def draw(look, pose=None):
             hid = c.add(c.limb(hipj, knee, 3.2, 3.6) | c.limb(knee, hem, 3.4, 4.0), k1, k2, shade=(1, 0))
             c.paint(c.line([P(hipj, 1.2, th + 90), P(knee, 1.4, th + 90), P(hem, 1.6, sh + 90)], 1), "Q", on=hid)
             if front:                           # 墨のにじみ（灰色の筆の跡）
-                c.paint(c.line([P(knee, 2.5, sh), P(P(knee, 6.0, sh), 3.0, sh - 90)], 2) & c.limb(knee, hem, 3.4, 4.0), "G", on=hid)
+                if hd > 1:                      # HD：稲妻形の細い金線
+                    zz = [P(P(knee, 2.0, sh), 1.6, sh + 90), P(P(knee, 4.2, sh), 1.4, sh - 90), P(P(knee, 4.6, sh), 0.6, sh + 90),
+                          P(P(knee, 7.4, sh), 2.4, sh - 90)]
+                    c.paint(c.line(zz, 1) & c.limb(knee, hem, 3.4, 4.0), "G", on=hid)
+                else:
+                    c.paint(c.line([P(knee, 2.5, sh), P(P(knee, 6.0, sh), 3.0, sh - 90)], 2) & c.limb(knee, hem, 3.4, 4.0), "G", on=hid)
                 c.paint(c.line([P(P(knee, 8.5, sh), 2.4, sh + 90), P(P(knee, 10.5, sh), 2.0, sh - 90)], 1)
                         & c.limb(knee, hem, 3.4, 4.0), "g", on=hid)
             else:
@@ -113,6 +119,12 @@ def draw(look, pose=None):
             cuff = c.poly([(mid[0] + nx * 1.6, mid[1] + ny * 1.6), (wr[0] + nx * 2.8, wr[1] + ny * 2.8),
                            (wr[0] - nx * 2.8, wr[1] - ny * 2.8), (mid[0] - nx * 1.6, mid[1] - ny * 1.6)])
             cid = c.add(cuff, base, shd, shade=(1, 1))
+            if hd > 1:                          # 袖のしわ：肘から袖口へ 2 本
+                for f_ in (-0.9, 0.8):
+                    c.paint(c.line([P(el, 0.8, a_low), (wr[0] + nx * f_ * 2.2 + ux * -0.8, wr[1] + ny * f_ * 2.2 + uy * -0.8)], 1)
+                            & cuff, shd, on=cid)
+                if front:
+                    sakura(c, (mid[0] + ax * 0.25 - nx * 0.6, mid[1] + ay * 0.25 - ny * 0.6), cuff, cid)
             c.paint(c.line([(wr[0] + nx * 2.8, wr[1] + ny * 2.8), (wr[0] - nx * 2.8, wr[1] - ny * 2.8)], 1), look.get("cuff", "V"), on=cid)
         elif look["sleeve"] != "kimono":       # 細い袖＋レースの袖口
             c.paint(c.limb(P(wr, -1.2, a_low), wr, 1.6, 1.6), "L", on=aid)
@@ -164,7 +176,14 @@ def draw(look, pose=None):
                      T(-10, 3.0 + cf * 0.9), T(-6, 1.0 + cf * 0.5), T(2, 2.0)])
         hid = c.add(hb, "J", "j", shade=None)
         for k_ in range(5):
-            c.paint(c.ellipse(*T(-6 + k_ * 3.4, 4.6 + (k_ % 2) * 1.6 + cf * 0.4), 0.8, 0.8) & hb, "n", on=hid)
+            q_ = T(-6 + k_ * 3.4, 4.6 + (k_ % 2) * 1.6 + cf * 0.4)
+            if hd > 1:
+                sakura(c, q_, hb, hid)
+            else:
+                c.paint(c.ellipse(*q_, 0.8, 0.8) & hb, "n", on=hid)
+        if hd > 1:                              # 裾の雷雲柄（紺のぎざぎざ線）
+            c.paint(c.line([T(-7.5, 1.5 + cf * 0.9), T(-6.5, 3.5 + cf * 0.9), T(-8.0, 5.0 + cf * 0.9),
+                            T(-7.0, 7.0 + cf * 0.9)], 1) & hb, "n", on=hid)
     if look["outfit"] == "coat":               # コートの後ろ身頃（ふくらはぎまで、なびく）
         coat_b = c.poly([T(15, 3.5), T(9, 6.0 + cf * 0.3), T(-2, 7.5 + cf * 0.7), T(-14, 9.0 + cf * 1.2),
                          T(-21, 10.5 + cf * 1.6), T(-22, 5.0 + cf * 1.4), T(-17, 2.0 + cf), T(2, 2.0)])
@@ -265,14 +284,24 @@ def draw(look, pose=None):
             c.dot(*P(bro, 1, -90 - lean + a), "V")
     # 首・頭
     c.add(c.limb(T(17.0, 0), T(18.2, -0.2), 1.1, 1.1), "S", "s", shade=(1, 0))
-    g = look["heads"].get(p["face"], look["heads"]["normal"]).strip("\n").split("\n")
-    ax_, ay_ = look["head_anchor"]
     top = T(18.0)
-    gx, gy = int(round(top[0])) - ax_, int(round(top[1])) - ay_
-    for j, row in enumerate(g):
-        for i, ch in enumerate(row):
-            if ch != ".":
-                c.dot(gx + i, gy + j, ch)
+    if hd > 1 and look.get("heads_hd"):         # HD：1/2 ドットで描いた顔をそのまま押す
+        g = look["heads_hd"].get(p["face"], look["heads_hd"]["normal"])
+        ax_, ay_ = look["head_anchor_hd"]
+        gx = int(round((top[0] + OX) * hd)) - ax_
+        gy = int(round((top[1] + OY) * hd)) - ay_
+        for j, row in enumerate(g):
+            for i, ch in enumerate(row):
+                if ch != ".":
+                    c.px(gx + i, gy + j, ch)
+    else:
+        g = look["heads"].get(p["face"], look["heads"]["normal"]).strip("\n").split("\n")
+        ax_, ay_ = look["head_anchor"]
+        gx, gy = int(round(top[0])) - ax_, int(round(top[1])) - ay_
+        for j, row in enumerate(g):
+            for i, ch in enumerate(row):
+                if ch != ".":
+                    c.dot(gx + i, gy + j, ch)
     if look["outfit"] == "coat":                # フード（首の後ろにたまる）と高い襟
         c.add(c.poly([T(17.5, 1.5), T(17.0, 5.8), T(13.0, 6.2), T(13.5, 2.0)]), "D", "d", shade=(1, 1))
         c.add(c.poly([T(17.8, -2.2), T(17.6, 1.6), T(15.0, 1.8), T(15.2, -2.6)]), "V", "v", shade=(1, 0))
@@ -299,8 +328,13 @@ def draw(look, pose=None):
         c.add(c.line([a0, P(a0, 19, ang)], 2), "e", "e", shade=None, sep=False)
         c.dot(*a0, "Y")
         c.dot(*P(a0, 18.5, ang), "Y")
+        if hd > 1 and p.get("sheathed") and look.get("weapon") == "katana":   # 納めた刀の柄が鞘口から前へ出る
+            katana_hd(c, P(a0, -1.5, ang), dict(p, sw=ang, blen=0.0), hand=False)
     _, _, fhand = arm(T(13.2, -0.6), p["f_up"], p["f_low"], True)
-    if look.get("weapon") == "katana":         # 刀：前の手で握る。sw＝刃の向き（度、0＝後ろ・90＝下・180＝前・270＝上）
+    if look.get("weapon") == "katana" and hd > 1:
+        if not p.get("sheathed"):
+            katana_hd(c, fhand, p)
+    elif look.get("weapon") == "katana":       # 刀：前の手で握る。sw＝刃の向き（度、0＝後ろ・90＝下・180＝前・270＝上）
         sw = p.get("sw", p["f_low"] + 80)
         butt = P(fhand, -3.2, sw)
         guard = P(fhand, 1.6, sw)
@@ -316,3 +350,54 @@ def draw(look, pose=None):
               shade=None, sep=False)
         c.add(c.ellipse(fhand[0], fhand[1], 1.3, 1.3), "S", "s", shade=None)
     return c.image()
+
+
+def sakura(c, q, mask, pid):
+    """HD の小さな桜（1/2 ドット）：紺の 4 枚の花びら＋金のしべ。mask の中だけに描く"""
+    X = int(round((q[0] + c.ox) * c.s))
+    Y = int(round((q[1] + c.oy) * c.s))
+    for dx, dy, k in ((0, -1, "n"), (-1, 0, "n"), (1, 0, "n"), (0, 1, "n"), (0, 0, "Y"), (1, 1, "n")):
+        x, y = X + dx, Y + dy
+        if 0 <= y < c.h and 0 <= x < c.w and mask[y, x] and c.pid[y, x] == pid:
+            c.col[y, x] = k
+
+
+def katana_hd(c, fhand, p, hand=True):
+    """HD の刀：鍔（金の楕円）・柄巻（紺と黒の菱）・房・刃（峰は鋼、刃先は白、切っ先に光）。
+    blen＝鞘から出ている刃の長さ（納刀の演出用、既定 19）"""
+    sw = p.get("sw", p["f_low"] + 80)
+    blen = p.get("blen", 19.0)
+    s = c.s
+    butt = P(fhand, -3.6, sw)
+    guard = P(fhand, 1.5, sw)
+    # 柄：2 画素幅の黒、菱形の柄巻
+    c.add(c.limb(butt, guard, 0.55, 0.55), "e", "e", shade=None, sep=False, hi=False)
+    n = 5
+    for k in range(n):
+        q = P(butt, 0.6 + k * (4.4 / n), sw)
+        c.dot(*q, "T") if k % 2 == 0 else None
+    c.dot(*butt, "Y")                                          # 柄頭の金具
+    # 房（青い組紐）：柄頭から下へ垂れて揺れる
+    tas = [P(butt, 1.0, 90 + (sw - 90) * 0.15), P(butt, 2.4, 92 + (sw - 90) * 0.1), P(butt, 3.8, 95)]
+    c.add(c.line([butt] + tas, 1), "T", "T", shade=None, sep=False, hi=False)
+    c.add(c.ellipse(tas[-1][0], tas[-1][1] + 0.5, 0.6, 0.9), "T", "l", shade=None, sep=False, hi=False)
+    if blen > 0.3:
+        tip = P(guard, min(19.0, blen + 0.6), sw)
+        # 刃：峰（後ろ側）は鋼、刃先側は白。2 画素幅、切っ先は細る
+        nx = math.cos(math.radians(sw + 90)) * 0.5
+        ny = math.sin(math.radians(sw + 90)) * 0.5
+        bl = c.poly([(guard[0] + nx, guard[1] + ny), (tip[0] + nx * 0.3, tip[1] + ny * 0.3), tip,
+                     (tip[0] - nx * 0.3, tip[1] - ny * 0.3), (guard[0] - nx, guard[1] - ny)])
+        bl |= c.line([guard, tip], 1)
+        bid = c.add(bl, "V", "v", shade=None, sep=False, hi=False)
+        edge = c.line([P(guard, 0.4, sw - 90), P(tip, 0.1, sw - 90)], 1)
+        c.paint(edge & bl, "B", on=bid)
+        spine = c.line([P(guard, 0.45, sw + 90), P(tip, 0.1, sw + 90)], 1)   # 峰は濃い鋼（白い服の上でも刃が読める）
+        c.paint(spine & bl & ~edge, "v", on=bid)
+        if blen >= 18.5:                                       # 切っ先のきらめき
+            c.dot(*P(tip, -0.6, sw), "B")
+    # 鍔：刃に直交する金の楕円（はばき＝金の小片）
+    g1, g2 = P(guard, 1.3, sw + 90), P(guard, 1.3, sw - 90)
+    c.add(c.limb(g1, g2, 0.65, 0.65), "Y", "g", shade=(1, 1), sep=False, hi=False)
+    if hand:
+        c.add(c.ellipse(fhand[0], fhand[1], 1.3, 1.3), "S", "s", shade=(1, 1), hi=False)
