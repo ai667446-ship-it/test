@@ -1544,7 +1544,23 @@ def make_audio(track, t_ko, n, events, wav):
         mix.play("ui.whoosh", vf(ic + CUT_N - 8), 0.0, 0.7)
     if t_ko is not None:
         mix.play("ko", t_ko, 0.0, 1.0)
-    return mix.render(wav, n / FPS)
+    res = mix.render(wav, n / FPS)
+    if PART == 2:                                    # 無響：その間は全体の音（持続音・残響まで）をほぼ無音に落とす
+        import wave as _w
+        with _w.open(wav) as w_:
+            sr_, x_ = w_.getframerate(), np.frombuffer(w_.readframes(w_.getnframes()), np.int16).reshape(-1, 2).astype(np.float32)
+        a_, b_ = int(sil[0] * sr_), int(sil[1] * sr_)
+        g_ = np.ones(len(x_), np.float32)
+        fa, fb = int(0.03 * sr_), int(0.15 * sr_)
+        g_[a_:b_] = 0.02
+        g_[max(0, a_ - fa):a_] = np.linspace(1, 0.02, a_ - max(0, a_ - fa))
+        g_[b_:b_ + fb] = np.linspace(0.02, 1, len(g_[b_:b_ + fb]))
+        with _w.open(wav, "wb") as w_:
+            w_.setnchannels(2)
+            w_.setsampwidth(2)
+            w_.setframerate(sr_)
+            w_.writeframes(np.clip(x_ * g_[:, None], -32768, 32767).astype(np.int16).tobytes())
+    return res
 
 
 def sheet(times, path):
