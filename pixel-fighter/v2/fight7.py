@@ -653,11 +653,11 @@ def aura(im, n, power):
             tongue[max(0, top - L_):top, x] = True
     flick = 0.75 + 0.25 * math.sin(n * 0.6)
     body = tongue & ~inner
-    out[body] = SKY + (min(255, int(150 * power * flick)),)
+    out[body] = SKY + (max(0, min(255, int(150 * power * flick))),)
     tips = tongue & ~outer
-    out[tips] = CORAL + (min(255, int(170 * power * flick)),)
+    out[tips] = CORAL + (max(0, min(255, int(170 * power * flick))),)
     rim = inner & ~(np.asarray(m) > 0)
-    out[rim] = (255, 255, 255, min(255, int(200 * power)))
+    out[rim] = (255, 255, 255, max(0, min(255, int(200 * power))))
     # ちらつく粒（金）
     rng = np.random.default_rng(n)
     ys_, xs_ = np.nonzero(body)
@@ -1121,7 +1121,7 @@ def build(write, only=None):
                 im, xy = S[c]["im"], S[c]["xy"]
                 if c == "s" and (reso or reso_hint):                 # 共鳴のオーラ
                     pw = 1.0 if reso else (0.55 if PART == 2 else min(0.55, 0.2 + 0.35 * (t - AWAKE_HINT) / 0.3))
-                    if PART == 2 and t < AWAKE + 0.4:
+                    if PART == 2 and AWAKE - 0.05 <= t < AWAKE + 0.4:
                         pw = 0.4 + 0.6 * min(1.0, (t - AWAKE + 0.05) / 0.2) + 0.5 * max(0.0, 1 - (t - AWAKE) / 0.4)
                     a_im, pad = aura(im, n_out, min(1.4, pw))
                     st.alpha_composite(a_im, (int(round(xy[0])) - pad, int(round(xy[1])) - pad))
