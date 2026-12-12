@@ -141,6 +141,60 @@ def synth_sub(d=0.5, f0=95, f1=38, decay=0.25):
     return np.repeat(y[:, None], 2, 1).astype(np.float32)
 
 
+# ------------------------------------------------------------------ 音・振動の合成（鳴海しずく：低・中・高の 3 帯域）
+def _st(y):
+    return np.repeat(y[:, None], 2, 1).astype(np.float32) if y.ndim == 1 else y.astype(np.float32)
+
+
+def synth_thump(d=0.45, f0=130, f1=42, decay=0.16, click=0.35, seed=1):
+    """低音の衝撃：沈む正弦波の芯＋頭の短い空気の破裂"""
+    y = synth_sub(d, f0, f1, decay)[:, 0]
+    n = int(0.012 * SR)
+    nz = np.random.default_rng(seed).standard_normal(n) * np.linspace(1, 0, n) ** 2
+    nz = filt(_st(nz), lp=1800)[:, 0]
+    y[:n] += nz * click
+    return _st(y / max(1e-6, np.abs(y).max()))
+
+
+def synth_reso(d=1.0, f=520, beat=3.5, decay=0.45, ratios=(1.0, 2.32, 4.25), amps=(1.0, 0.45, 0.2), attack=0.004):
+    """中音域の共鳴：鉢のような非整数倍音。左右でわずかにずらし、うなり（beat）で空気がふるえる"""
+    t = np.arange(int(d * SR)) / SR
+    out = []
+    for c, sgn in ((0, 1), (1, -1)):
+        y = np.zeros_like(t)
+        for r, a in zip(ratios, amps):
+            fr_ = f * r
+            y += a * (np.sin(2 * np.pi * fr_ * t) + np.sin(2 * np.pi * (fr_ + sgn * beat * r) * t + c)) * np.exp(-t / (decay / r ** 0.5))
+        out.append(y)
+    y = np.stack(out, 1)
+    na = max(1, int(attack * SR))
+    y[:na] *= np.linspace(0, 1, na)[:, None]
+    return (y / max(1e-6, np.abs(y).max())).astype(np.float32)
+
+
+def synth_sonic(d=0.22, f0=5200, f1=1300, decay=0.07, trem=70.0, noise=0.35, seed=2):
+    """高音域の鋭い音波：急に下がる正弦の掃引＋細かい振動（トレモロ）＋高い空気のこすれ"""
+    t = np.arange(int(d * SR)) / SR
+    f = f1 + (f0 - f1) * np.exp(-t / (d * 0.35))
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.65 + 0.35 * np.sin(2 * np.pi * trem * t))
+    nz = filt(_st(np.random.default_rng(seed).standard_normal(len(t))), hp=3500)[:, 0]
+    y = (y + nz * noise) * np.exp(-t / decay)
+    return _st(y / max(1e-6, np.abs(y).max()))
+
+
+def synth_rumble(d=1.0, f=42, trem=11.0, seed=3, rise=0.6):
+    """地鳴り（共鳴崩）：低い正弦＋こもった雑音を小刻みに揺らす。だんだん強くなる"""
+    t = np.arange(int(d * SR)) / SR
+    nz = filt(_st(np.random.default_rng(seed).standard_normal(len(t))), lp=140)[:, 0]
+    nz /= max(1e-6, np.abs(nz).max())
+    y = (np.sin(2 * np.pi * f * t) * 0.7 + nz * 0.6) * (0.6 + 0.4 * np.sin(2 * np.pi * trem * t))
+    y *= np.minimum(1.0, t / max(1e-3, d * rise)) ** 1.5
+    return _st(y / max(1e-6, np.abs(y).max()))
+
+
+SYNTHS = dict(thump=synth_thump, reso=synth_reso, sonic=synth_sonic, rumble=synth_rumble)
+
+
 def reverb_ir(rt=0.9, pre=0.012, seed=3):
     """短い残響（ステレオで左右をずらしたノイズの減衰。高音ほど早く消える）"""
     rng = np.random.default_rng(seed)
@@ -208,6 +262,11 @@ class Mixer:
     def _layer(self, L, t, x, s, dur):
         if L.get("synth") == "sub":
             data = synth_sub(L.get("len", 0.5), *L.get("sub", (95, 38)), L.get("decay", 0.25))
+        elif L.get("synth") in SYNTHS:
+            kw = dict(L.get("args", {}))
+            if L.get("sustain") and dur:
+                kw["d"] = dur + L.get("release", 0.25)
+            data = SYNTHS[L["synth"]](**kw)
         else:
             fn, data = self.bank.pick(L["src"], self.rng, L.get("which"))
             if data is None:

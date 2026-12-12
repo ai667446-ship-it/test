@@ -226,6 +226,61 @@ ev("r.final", L("explosion", "ult", gain=0, which=(2, 3)), L("boom", "ult", gain
 ev("k.star.shatter", L("glass_shatter", "ult", gain=-2, which=(1, 3)), L("chime", "ult", gain=-10, which=(1, 2)),
    L("ice_crack", "ult", gain=-6), L("glass_shatter", "ult", gain=-10, which=(2,), at=0.08))
 
+# ================================================================== 鳴海しずく（s.）：音・振動
+# 低（衝撃の芯）・中（鉢のような共鳴のうなり）・高（鋭い音波の掃引）の 3 帯域を合成で作り、技ごとに組み合わせる。
+# 発生（cast）→ 命中（hit）→ 余韻（tail）を別の出来事として、別のタイミングで鳴らす。
+
+
+def SY(kind, bus, **kw):
+    d = dict(synth=kind, bus=bus, pitch_var=kw.pop("pitch_var", 0.3))
+    d.update(kw)
+    return d
+
+
+for j, p in enumerate((0, 2, 4)):            # 響刃の発生（三連は 1 発ごとに音程が上がる）
+    ev(f"s.cast{j + 1}" if j else "s.cast",
+       SY("sonic", "attack", gain=-9, pitch=p, args=dict(d=0.2, f0=6200, f1=1500, decay=0.07)),
+       SY("reso", "magic", gain=-17, pitch=p, args=dict(d=0.3, f=660, decay=0.1)),
+       SY("thump", "attack", gain=-15, args=dict(d=0.25, f0=150, f1=70, decay=0.08)))
+ev("s.hit", SY("thump", "impact", gain=-4, args=dict(d=0.45, f0=140, f1=44, decay=0.17)),
+   SY("reso", "impact", gain=-13, args=dict(d=0.5, f=440, decay=0.16, beat=5.0)),
+   SY("sonic", "impact", gain=-14, args=dict(d=0.12, f0=3800, f1=1800, decay=0.05)), duck=0.35)
+ev("s.hit3", SY("thump", "impact", gain=-1, args=dict(d=0.8, f0=130, f1=34, decay=0.3)),
+   SY("reso", "impact", gain=-10, args=dict(d=0.8, f=392, decay=0.25, beat=6.0)),
+   SY("sonic", "impact", gain=-10, args=dict(d=0.2, f0=4500, f1=1400, decay=0.08, noise=0.6)),
+   L("ice_crack", "impact", gain=-10, which=(1,)), L("boom", "impact", gain=-10, which=(2,), len=0.8, lp=1500), duck=0.5)
+ev("s.tail", SY("reso", "tail", gain=-9, args=dict(d=1.4, f=523, decay=0.5, beat=4.0)))
+ev("s.wall.up", SY("reso", "magic", gain=-9, args=dict(d=0.9, f=587, decay=0.35, attack=0.06, beat=6.0)),
+   SY("sonic", "magic", gain=-18, args=dict(d=0.35, f0=7000, f1=3200, decay=0.15, noise=0.5)),
+   SY("thump", "magic", gain=-16, args=dict(d=0.3, f0=110, f1=60, decay=0.12)))
+ev("s.wall.hum", SY("reso", "magic", gain=-22, sustain=True, release=0.25, args=dict(d=1.0, f=294, decay=30.0, beat=7.0)))
+ev("s.wall.block", SY("thump", "impact", gain=-6, args=dict(d=0.35, f0=150, f1=60, decay=0.12)),
+   SY("sonic", "impact", gain=-11, args=dict(d=0.15, f0=4200, f1=2600, decay=0.06)),
+   SY("reso", "tail", gain=-13, args=dict(d=0.6, f=698, decay=0.2, beat=8.0)), duck=0.3)
+ev("s.wall.break", SY("thump", "impact", gain=-3, args=dict(d=0.6, f0=140, f1=40, decay=0.22)),
+   SY("sonic", "impact", gain=-9, args=dict(d=0.3, f0=5000, f1=900, decay=0.12, noise=0.8)),
+   SY("reso", "tail", gain=-12, args=dict(d=1.0, f=466, decay=0.35, beat=9.0)), duck=0.4)
+# 無響：共鳴が逆再生で吸い込まれ、ぷつりと消える（出来事の瞬間で音が切れる）→ 戻るときに低い息
+ev("s.mukyo.in", SY("reso", "magic", gain=-9, reverse=True, at=-0.5, fade_out=0.002, args=dict(d=0.5, f=523, decay=0.2)),
+   SY("sonic", "magic", gain=-15, reverse=True, at=-0.35, fade_out=0.002, args=dict(d=0.35, f0=6000, f1=2000, decay=0.12)))
+ev("s.mukyo.out", SY("thump", "impact", gain=-12, args=dict(d=0.4, f0=90, f1=45, decay=0.2, click=0.0)),
+   SY("reso", "tail", gain=-17, args=dict(d=0.8, f=330, decay=0.3, attack=0.05)))
+ev("s.ping", SY("sonic", "magic", gain=-10, args=dict(d=0.5, f0=2700, f1=2400, decay=0.18, trem=40.0, noise=0.05)),
+   SY("reso", "tail", gain=-14, args=dict(d=0.9, f=880, decay=0.3)))
+# 共鳴崩：地鳴りと共鳴が高まり → 亀裂（低＋高）→ 破片が浮くきらめき → 決め（低・中・高をすべて重ねる）→ 長い余韻
+ev("s.col.rumble", SY("rumble", "ult", gain=-9, sustain=True, release=0.15, args=dict(d=1.0, f=42, trem=11.0)))
+ev("s.col.rise", SY("reso", "magic", gain=-15, sustain=True, release=0.1, args=dict(d=1.0, f=330, decay=30.0, beat=3.0, attack=0.3)),
+   SY("reso", "magic", gain=-19, sustain=True, release=0.1, at=0.45, args=dict(d=1.0, f=494, decay=30.0, beat=9.0, attack=0.2)))
+ev("s.col.crack", SY("thump", "impact", gain=-4, args=dict(d=0.5, f0=120, f1=40, decay=0.2)),
+   SY("sonic", "impact", gain=-9, args=dict(d=0.25, f0=4000, f1=1200, decay=0.1, noise=0.9)),
+   L("ice_crack", "impact", gain=-7, which=(1, 2)), L("debris", "tail", gain=-13, len=0.8), duck=0.4)
+ev("s.col.float", SY("sonic", "tail", gain=-17, args=dict(d=0.6, f0=9000, f1=6500, decay=0.3, trem=28.0, noise=0.2)))
+ev("s.col.final", SY("thump", "ult", gain=-2, args=dict(d=1.2, f0=120, f1=30, decay=0.5)),
+   SY("reso", "ult", gain=-7, args=dict(d=2.0, f=262, decay=0.8, beat=4.0)),
+   SY("sonic", "ult", gain=-9, args=dict(d=0.35, f0=6000, f1=900, decay=0.14, noise=0.7)), duck=0.6, duck_len=0.5)
+ev("s.col.tail", SY("reso", "tail", gain=-8, args=dict(d=2.4, f=392, decay=1.0, beat=3.0)),
+   L("debris", "tail", gain=-11, which=(3,), at=0.25, len=1.2))
+
 # ================================================================== 決着・対戦表示
 ev("ko", L("boom", "impact", gain=-2, which=(2,)), L("bowl", "tail", gain=-6, which=(2,), len=3.0),
    L("metal_ring", "tail", gain=-10, which=(2,), pitch=-7), duck=0.4)

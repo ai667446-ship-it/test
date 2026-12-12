@@ -49,6 +49,7 @@ from legs import LegSolver
 from cutin import CutIn, N as CUT_N
 from phantom_title import PhantomTitle
 from sound_title import SoundTitle
+import vibe_fx as vb
 from motion import Strike
 from fxconf import FX
 from anim import FPS, GROUND, TOP, MKey, Spring, ease, bloom, compose_stage, SHAKE, OUT_W, OUT_H
@@ -218,7 +219,7 @@ else:
     CLONE_T = 4.86
     PING = 5.20                                          # 音の探知（波紋）
     PING_V = 9.0                                         # 波紋の速さ（ドット/フレーム）
-    BLADES = [(5.72, 6.09, 1.1), (5.88, 6.25, 1.2), (6.04, 6.41, 1.6)]
+    BLADES = [(5.72, 6.09, 0.85), (5.88, 6.25, 1.2), (6.04, 6.41, 1.9)]   # 3 発目をいちばん大きく
     RING = (7.92, 8.32, 8.38)                            # 陣が囲む → 撃つ → 跳ね返す
     REFLECT_HIT = 8.60
     CUT_T = 8.92
@@ -559,8 +560,8 @@ class Collapse(fx5.Effect):
             ph = (self.t * 1.6 + k * 14) % 84
             r = 84 - ph
             a = 200 * min(1.0, ph / 10) * min(1.0, self.t / 10)
-            col = [SOUND[3], SOUND[2], CORAL, SOUND[1], GOLDC, SOUND[2]][k]
-            L.front.ellipse([x - r, y - r * 0.8, x + r, y + r * 0.8], outline=fx5.rgba(col, a), width=1)
+            col = [vb.WHITE, vb.PALE, vb.SKYB][k % 3]
+            vb.ring_px(L.front, x, y, r, 0.8, col, a, dotted=1 if k % 3 == 2 else 0)
         sh = 1 + 2 * u
         for pts in self.cracks:
             jit = [(px + self.rng.uniform(-0.4, 0.4) * sh, py) for px, py in pts]
@@ -816,6 +817,7 @@ def build(write, only=None):
     SW, SH = bg.size
     rng = np.random.default_rng(77 + PART)
     fx = fx5.FXSet()
+    vb.reset()
     bfx = vfx_layer.BattleFX()
     solvers = {"r": LegSolver(LEGS, True), "s": LegSolver(LEGS, False)}
     springs = {c: (Spring(0.12, 0.10), Spring(0.09, 0.09)) for c in "rs"}
@@ -852,6 +854,7 @@ def build(write, only=None):
     r_hidden = (lambda t: PHANTOM[0] <= t < PHANTOM[1]) if PART == 1 else (lambda t: False)
     clone_gone = {}
     real_mark = None
+    mute_done = False
 
     while f_src <= total_src or (frozen is not None and n_out < frozen[1] + tbc_n):
         if frozen is not None:                                   # 第一部の終わり：止めた画面に「つづく」
@@ -881,6 +884,8 @@ def build(write, only=None):
             A_ = 1.0 + 1.2 * kb_amp
             hshake = [math.cos(hd_) * A_, 0.4 * A_, 0, int(6 + 4 * kb_amp)]
             invert = new_hit[2] >= 3
+        if PART == 2 and f_src == fr(SILENCE[0]) and stop_left == 0 and not mute_done:   # 無響：動きも一瞬止まる
+            stop_left, mute_done = 14, True
         if f_src in cut_ims and cut_left == 0 and stop_left == 0:
             cut, cut_left = cut_ims.pop(f_src), CUT_N
         stopped = stop_left > 0 or cut_left > 0
@@ -941,7 +946,8 @@ def build(write, only=None):
             hdir = math.pi if who == "r" else 0.0
             if kind == "block":
                 if "wall" in obj:
-                    obj["wall"].ping()
+                    w_ = obj["wall"]
+                    w_.block(w_.x - w_.rx, S["r"]["hand"][1])
                 hp_ = (sc_[0] - 16, sc_[1])
                 fx.add(fx5.Particles(fx5.burst(rng, *hp_, 16, 2.6, [LIMEP[3], LIMEP[4], SOUND[2]], (8, 16),
                                                dir=math.pi, spread=1.1)))
@@ -961,15 +967,17 @@ def build(write, only=None):
                 big = fl >= 2
                 bfx.add("impact_heavy" if big else "impact_light", "white", f_src, hit_pt, 1.0 if big else 0.7)
                 fx.add(fx5.Particles(fx5.burst(rng, *hit_pt, 30 if big else 14, 3.8 if big else 2.6,
-                                               SOUND[1:] + [CORAL, GOLDC], (10, 24), dir=hdir, spread=1.1), grav=0.03))
-                for j in range(2 if big else 1):
-                    fx.add(fx5.Ring(hit_pt[0], hit_pt[1], 24 + 12 * j, SOUND[2 + j % 2], 12 + 4 * j, sq=1.0))
+                                               [vb.WHITE, vb.PALE, vb.SKYB], (10, 24), dir=hdir, spread=1.1), grav=0.03))
+                if kind != "blade" and kind != "blade3":          # 響刃は衝撃波そのものが着弾の波紋を出す
+                    fx.add(vb.Ripple(hit_pt[0], hit_pt[1], 30 if big else 20, life=16, sq=1.1, rings=2 + big, warp=1.0 + big))
                 if big:
                     shocks.append([hit_pt[0], hit_pt[1], 0, 0.7, SKY])
                 if kind == "final":
-                    for j in range(5):
-                        fx.add(fx5.Ring(hit_pt[0], hit_pt[1], 40 + 22 * j, [SOUND[3], CORAL, SOUND[2], GOLDC, SOUND[1]][j],
-                                        18 + 5 * j, sq=0.9))
+                    for j in range(3):
+                        fx.add(vb.Ripple(hit_pt[0], hit_pt[1], 70 + 50 * j, life=20 + 6 * j, sq=0.85, rings=3, lag=3,
+                                         warp=1.4 - 0.5 * j, delay=4 * j, bold=True))
+                    if "lev" in obj:
+                        obj.pop("lev").release()
                     fx.add(fx5.Particles(fx5.burst(rng, *hit_pt, 90, 5.5, [LIMEP[2], LIMEP[3], (255, 255, 255)] + SOUND[1:],
                                                    (18, 40)), grav=0.05))
                     fx.add(FloorCrack(hit_pt[0], rng))
@@ -1032,6 +1040,7 @@ def build(write, only=None):
                     fx.add(fx5.Ring(sh_[0], GROUND - 1, 26, SOUND[2], 22, sq=0.25))
                     fx.add(fx5.Ring(sc_[0], sc_[1], 22, CORAL, 16, sq=1.0))
             fx.update()
+            vb.step_warps()
         live["t"] = t
 
         # ---- カメラ
@@ -1124,7 +1133,8 @@ def build(write, only=None):
                     pw = 1.0 if reso else (0.55 if PART == 2 else min(0.55, 0.2 + 0.35 * (t - AWAKE_HINT) / 0.3))
                     if PART == 2 and AWAKE - 0.05 <= t < AWAKE + 0.4:
                         pw = 0.4 + 0.6 * min(1.0, (t - AWAKE + 0.05) / 0.2) + 0.5 * max(0.0, 1 - (t - AWAKE) / 0.4)
-                    a_im, pad = aura(im, n_out, min(1.4, pw))
+                    a_im, pad = aura(im, n_out if not (PART == 2 and SILENCE[0] <= t < SILENCE[1] and stopped) else fr(SILENCE[0]),
+                                     min(1.4, pw))
                     st.alpha_composite(a_im, (int(round(xy[0])) - pad, int(round(xy[1])) - pad))
                 if c == "r" and real_mark is not None and 0 <= n_out - real_mark < 30:   # 見破られた本物
                     if (n_out - real_mark) % 6 < 3:
@@ -1133,6 +1143,7 @@ def build(write, only=None):
                 st.alpha_composite(im, (int(round(xy[0])), int(round(xy[1]))))
             st.alpha_composite(L.front_im)
             st = compose_stage(bg, st)
+            st = vb.apply_warps(st)                              # 音の振動で空間が歪む
             if impact_now is not None:
                 st = speedfx.impact_frame(st.size, impact_now[0], impact_now[1], impact_now[2], impact_now[3])
             frame = st.resize((OUT_W, OUT_H), Image.NEAREST, box=box)
@@ -1159,7 +1170,8 @@ def build(write, only=None):
                 u = (t - SILENCE[0]) / (SILENCE[1] - SILENCE[0])
                 k = min(1.0, u / 0.15) * min(1.0, (1 - u) / 0.25)
                 g = ImageOps.grayscale(frame.convert("RGB")).convert("RGBA")
-                frame = Image.blend(frame, g, 0.85 * k)
+                frame = Image.blend(frame, g, 0.92 * k)
+                frame.alpha_composite(Image.new("RGBA", frame.size, (8, 10, 20, int(60 * k))))
             if invert and impact_now is None:
                 a = np.array(frame)
                 a[..., :3] = 255 - a[..., :3]
@@ -1228,7 +1240,7 @@ def part1_fx(f_src, t, fx, bfx, obj, live, rng, S):
     sc = live["schest"]
     # 音壁
     if f_src == fr(WALL[0]):
-        obj["wall"] = fx.add(SoundWall(sc[0] - 6, sc[1] + 2, -1, life=fr(WALL[1] - WALL[0]) + 30, rng=rng))
+        obj["wall"] = fx.add(vb.VibeWall(sc[0] - 13, sc[1] + 1, 10, 25, life=fr(WALL[1] - WALL[0]) + 30, rng=rng))
     if f_src == fr(CHAIN[2]) and "wall" in obj:
         obj.pop("wall").break_()
     # 魔法陣射撃
@@ -1254,8 +1266,7 @@ def part1_fx(f_src, t, fx, bfx, obj, live, rng, S):
     # 響刃（幻に当たる）
     for tb, th, s in BLADES:
         if f_src == fr(tb):
-            fx.add(SoundBlade(sh[0] - 4, live["rchest"][0] + 4, sh[1] - 2, fr(th) - fr(tb), s, rng))
-            fx.add(fx5.Ring(sh[0] - 4, sh[1] - 2, 16, SOUND[2], 10, sq=1.2))
+            fx.add(vb.SonicWave(sh[0] - 4, live["rchest"][0] + 4, sh[1] - 2, fr(th) - fr(tb), s, rng))
     # 環状展開
     a, b, c = RING
     if f_src == fr(a):
@@ -1302,6 +1313,8 @@ def part2_fx(f_src, t, fx, bfx, obj, live, rng, S, clone_gone):
     # 無響
     if f_src == fr(MUKYO[0]):
         fx.add(Sphere(sc[0] - 2, sc[1], 22, fr(MUKYO[1] - MUKYO[0])))
+    if f_src == fr(SILENCE[0]) - 12:                             # 音が吸い込まれる
+        fx.add(vb.Hush(sc[0] - 2, sc[1], 90, 16))
     for j, (ts, tg) in enumerate(R_SHOTS):
         if f_src == fr(ts) - 4:
             obj["mc" + str(j)] = fx.add(Circle(rh[0] + 4, rh[1] - 6 + 6 * j, 8, life=40))
@@ -1317,6 +1330,7 @@ def part2_fx(f_src, t, fx, bfx, obj, live, rng, S, clone_gone):
             fx.add(fx5.Particles(fx5.burst(rng, rc[0], rc[1], 20, 2.0, LIMEP[2:], (10, 20)), drag=0.9))
     if f_src == fr(PING):
         fx.add(Ping(sc[0], sc[1], PING_V, life=40))
+        vb.add_warp(sc[0], sc[1], PING_V, 1.2, 26, sq=0.45, width=5)
     for cxo, _ in CLONES + [(None, 0)]:
         x_ = CX + cxo if cxo is not None else rc[0]
         arrive = fr(PING) + int(abs(sc[0] - x_) / PING_V)
@@ -1332,8 +1346,7 @@ def part2_fx(f_src, t, fx, bfx, obj, live, rng, S, clone_gone):
     # 響刃・三連
     for tb, th, s in BLADES:
         if f_src == fr(tb):
-            fx.add(SoundBlade(sh[0] - 4, rc[0] + 6, sh[1] - 2, fr(th) - fr(tb), s, rng))
-            fx.add(fx5.Ring(sh[0] - 4, sh[1] - 2, 18 * s, SOUND[2], 10, sq=1.2))
+            fx.add(vb.SonicWave(sh[0] - 4, rc[0] + 6, sh[1] - 2, fr(th) - fr(tb), s, rng))
     # 環状展開 → 音壁で跳ね返す
     a, b, c = RING
     if f_src == fr(a):
@@ -1343,15 +1356,16 @@ def part2_fx(f_src, t, fx, bfx, obj, live, rng, S, clone_gone):
             cx_, cy_ = sc[0] + math.cos(an) * 30, sc[1] + math.sin(an) * 24
             obj["ring"].append((fx.add(Circle(cx_, cy_, 7, kx=0.9, ky=0.9, life=60, grow=6 + 2 * j)), (cx_, cy_)))
     if f_src == fr(a) + 8:
-        obj["wall"] = fx.add(SoundWall(sc[0], sc[1], -1, life=50, big=1.4, rng=rng))
-        fx.add(fx5.Ring(sc[0], sc[1], 30, SOUND[3], 14, sq=1.0))
+        obj["wall"] = fx.add(vb.VibeWall(sc[0], sc[1], 17, 21, life=50, rng=rng))
     if f_src == fr(b):
         for cobj, (cx_, cy_) in obj["ring"]:
             fx.add(Laser((cx_, cy_), (sc[0] + (cx_ - sc[0]) * 0.55, sc[1] + (cy_ - sc[1]) * 0.55), w=2.0, life=8,
                          grow=fr(c - b)))
     if f_src == fr(c):
-        obj["wall"].ping()
-        fx.add(fx5.Ring(sc[0], sc[1], 34, CORAL, 12, sq=1.0))
+        w_ = obj["wall"]
+        for an in (math.pi * 0.85, math.pi * 1.15, math.pi * 1.5):          # 受け止めた所から衝撃波
+            w_.block(w_.x + math.cos(an) * w_.rx, w_.y + math.sin(an) * w_.ry, 0.8)
+        fx.add(vb.Ripple(sc[0], sc[1], 60, life=18, sq=0.9, rings=3, warp=1.8, bold=True))
         for cobj, (cx_, cy_) in obj.pop("ring"):
             cobj.end()
         n = fr(REFLECT_HIT) - f_src
@@ -1362,7 +1376,13 @@ def part2_fx(f_src, t, fx, bfx, obj, live, rng, S, clone_gone):
     if f_src == fr(COL["start"]):
         fx.add(Collapse(lambda: live["rchest"], fr(COL["final"] - COL["start"]) + 6, fr(COL["crack"] - COL["start"]), rng))
         bfx.add("ult_converge", "aqua", f_src, lambda fs: live["rchest"], 1.0, time=0.9)
-        fx.add(SoundBlade(sh[0] - 4, rc[0] + 10, sh[1] - 2, 14, 2.0, rng))
+        fx.add(vb.SonicWave(sh[0] - 4, rc[0] + 10, sh[1] - 2, 14, 2.0, rng))
+    if fr(COL["start"]) <= f_src < fr(COL["final"]) and (f_src - fr(COL["start"])) % 10 == 0:   # 寄せる波で空間が縮む
+        vb.add_warp(rc[0], rc[1], -1.6, 1.3, 40, sq=0.8, r0=84, width=5)
+    if f_src == fr(COL["crack"]):                                   # 床に亀裂、破片が振動で浮く
+        fx.add(vb.GroundCrack(rc[0], rng, grow=20, n=9, reach=120))
+        obj["lev"] = fx.add(vb.Levitate(rc[0], rng, n=18, spread=42))
+        fx.add(vb.Ripple(rc[0], GROUND - 1, 60, life=18, sq=0.25, rings=2, warp=1.0))
 
 
 # ================================================================== 音
@@ -1370,7 +1390,8 @@ def cues():
     C = []
     add = lambda t, name, who="c", s=1.0, end=None: C.append((t, name, who, s, end))
     if PART == 1:
-        add(WALL[0], "k.barrier.up", "s", 1.0)
+        add(WALL[0], "s.wall.up", "s", 1.0)                       # 音壁：発生 → 持続のうなり
+        add(WALL[0] + 0.08, "s.wall.hum", "s", 1.0, WALL[1])
         for t0, th in LASERS:
             add(t0 - 0.10, "r.laser.charge", "r", 0.6, t0)
             add(t0, "r.laser.fire", "r", 1.0)
@@ -1378,9 +1399,12 @@ def cues():
         add(CHAIN[0], "r.circle.appear", "r", 1.0)
         add(CHAIN[0] + 0.07, "r.chain.pass", "r", 0.9)
         add(CHAIN[1], "r.laser.fire", "r", 1.3)
-        add(CHAIN[2], "k.barrier.break", "s", 1.2)
+        add(CHAIN[2], "k.barrier.break", "s", 0.9)
+        add(CHAIN[2], "s.wall.break", "s", 1.0)
         add(5.24, "c.swing", "s", 0.9)
-        add(BLADES[0][0], "k.wave.hit", "s", 0.7)
+        add(BLADES[0][0], "s.cast", "s", 1.0)                      # 響刃：発生 → 幻に命中 → 余韻
+        add(BLADES[0][1], "s.hit", "r", 0.8)
+        add(BLADES[0][1] + 0.12, "s.tail", "r", 0.8)
         add(PHANTOM[0], "illusion.pierce", "r", 1.1)
         add(PHANTOM[0] + 0.02, "r.vanish", "r", 1.0)
         add(PHANTOM[1] - 0.12, "r.appear", "r", 1.0)
@@ -1407,35 +1431,44 @@ def cues():
         add(AWAKE, "r.final", "s", 0.9)
         add(AWAKE, "r.ring.open", "s", 1.3)
         add(AWAKE + 0.05, "k.ult.loop", "s", 0.35, AWAKE + 1.6)
-        add(MUKYO[0], "k.barrier.up", "s", 0.8)
+        add(MUKYO[0], "s.wall.up", "s", 0.8)
+        add(SILENCE[0], "s.mukyo.in", "s", 1.0)                    # 吸い込まれて、ぷつりと消える
         for ts, tg in R_SHOTS:
             add(ts, "r.laser.fire", "r", 1.0)
         # 無響の間（SILENCE）は音を置かない → 無音
         add(SILENCE[1], "r.laser.fade", "s", 0.8)
+        add(SILENCE[1], "s.mukyo.out", "s", 1.0)
         add(CLONE_T, "r.clone", "r", 1.0)
-        add(PING, "r.ring.open", "s", 1.2)
+        add(PING, "s.ping", "s", 1.0)
         add(PING + 0.3, "illusion.pierce", "r", 1.0)
-        for tb, th, s in BLADES:
+        for j, (tb, th, s) in enumerate(BLADES):                   # 三連：発生（音程が上がる）→ 命中（HITS）→ 余韻
             add(tb - 0.06, "c.swing", "s", 0.9)
-            add(tb, "k.wave.hit", "s", 0.6)
+            add(tb, ("s.cast", "s.cast2", "s.cast3")[j], "s", (0.9, 1.0, 1.2)[j])
+            add(th + 0.12, "s.tail", "r", (0.6, 0.75, 1.1)[j])
         add(RING[0], "r.ring.open", "s", 1.0)
-        add(RING[0] + 0.13, "k.barrier.up", "s", 1.0)
+        add(RING[0] + 0.13, "s.wall.up", "s", 1.0)
+        add(RING[0] + 0.2, "s.wall.hum", "s", 1.0, RING[2] + 0.25)
         add(RING[1], "r.laser.fire", "s", 1.1)
-        add(RING[2], "r.laser.block", "s", 1.2)
-        add(COL["start"], "r.ring.open", "r", 1.3)
-        add(COL["start"] + 0.05, "r.ult.loop", "r", 0.8, COL["final"])
-        add(COL["start"] + 0.1, "r.ult.riser", "r", 1.0)
+        add(RING[2], "r.laser.block", "s", 1.0)
+        add(RING[2], "s.wall.block", "s", 1.3)
+        add(RING[2] + 0.1, "s.tail", "s", 0.7)
+        add(COL["start"], "s.cast3", "s", 1.2)                     # 共鳴崩：発生 → 地鳴りと共鳴が高まる
+        add(COL["start"] + 0.05, "s.col.rumble", "r", 1.0, COL["final"])
+        add(COL["start"] + 0.05, "s.col.rise", "r", 1.0, COL["final"])
+        add(COL["start"] + 0.1, "r.ult.riser", "r", 0.7)
+        add(COL["crack"] + 0.12, "s.col.float", "r", 1.0)            # 破片が浮く
+        add(COL["final"] + 0.15, "s.col.tail", "r", 1.0)             # 余韻
         add(COL["final"] + 0.40, "c.bodyfall", "r", 1.2)
         add(COL["final"] + 0.52, "c.bounce", "r", 0.8)
     return C
 
 
 HIT_SOUNDS = {
-    "block": [("r.guard", 0.8)], "pierce": [("r.laser.impact", 1.2), ("k.barrier.break", 0.6)],
+    "block": [("r.guard", 0.6), ("s.wall.block", 1.0)], "pierce": [("r.laser.impact", 1.2), ("k.barrier.break", 0.6)],
     "ring": [("r.ring.hit", 1.3)], "rain": [("r.laser.impact", 0.9)], "ult": [("r.final", 1.3), ("r.laser.impact", 1.0)],
-    "blade": [("k.wave.hit", 1.2)], "blade3": [("k.wave.hit", 1.4), ("k.palm.hit", 0.8)],
-    "reflect": [("r.laser.impact", 1.1), ("k.palm.hit", 0.7)], "crack": [("k.star.shatter", 0.9)],
-    "final": [("r.final", 1.3), ("k.star.shatter", 1.0), ("k.barrier.break", 0.9)],
+    "blade": [("s.hit", 1.0)], "blade3": [("s.hit3", 1.2), ("k.palm.hit", 0.6)],
+    "reflect": [("r.laser.impact", 1.1), ("k.palm.hit", 0.7)], "crack": [("s.col.crack", 1.1)],
+    "final": [("s.col.final", 1.2), ("r.final", 1.0), ("k.star.shatter", 0.7)],
 }
 
 
