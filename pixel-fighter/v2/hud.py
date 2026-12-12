@@ -42,7 +42,12 @@ class HUD:
         """left/right: dict(name, mod, color(枠と名前の色), flip(顔を反転するか))"""
         self.L, self.R = left, right
         for side in (self.L, self.R):
-            ic = head_icon(side["mod"], 9)
+            if side.get("art") is not None:              # イラストの顔（art：画像、face：(中心x, 中心y, 一辺)）
+                fx_, fy_, fs = side["face"]
+                ic = side["art"].convert("RGBA").crop((int(fx_ - fs / 2), int(fy_ - fs / 2), int(fx_ + fs / 2),
+                                                       int(fy_ + fs / 2))).resize((140, 140), Image.LANCZOS)
+            else:
+                ic = head_icon(side["mod"], 9)
             if side.get("flip"):
                 ic = ic.transpose(Image.FLIP_LEFT_RIGHT)
             side["icon"] = ic

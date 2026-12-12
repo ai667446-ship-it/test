@@ -307,7 +307,10 @@ HP_DMG = {"block": 0.0, "pierce": 0.14, "ring": 0.2, "rain": 0.08, "ult": 0.50, 
 REACTS = {"r": [], "s": []}
 for _t, _w, _k, _fl, _st, _amp in HITS:
     REACTS[_w].append((_t, {"block": 0.3, "rain": 0.4}.get(_k, 0.55 * _amp)))
-HUD_ = hud.HUD(dict(name="影環ルミナ", mod=rumina, color=LIMEC, flip=True), dict(name="鳴海 しずく", mod=shizuku, color=SKY))
+HUD_ = hud.HUD(dict(name="影環ルミナ", mod=rumina, color=LIMEC, flip=True,       # 顔はイラスト（右向きに裏返す）
+                    art=Image.open(os.path.join(HERE, "ref", "rumina_vs.png")), face=(600, 430, 380)),
+               dict(name="鳴海 しずく", mod=shizuku, color=SKY,
+                    art=Image.open(os.path.join(HERE, "ref", "shizuku_vs_art.png")), face=(535, 320, 300)))
 
 
 # ================================================================== エフェクト（舞台の解像度で描く）
