@@ -45,6 +45,8 @@ STYLE = {
                  font=MINCHO, attr="雷", title="雷刃ノ剣士"),
     "shizuku": dict(col=(150, 196, 250), metal=SILVER_SOFT, accent=(246, 150, 168), dark=(18, 20, 34), plate="blade",
                     font=MINCHO, attr="音", title="音紋ノ旅人"),
+    "rumina": dict(col=(196, 244, 60), metal=SILVER_SOFT, accent=(242, 255, 184), dark=(10, 14, 8), plate="blade",
+                   font=MINCHO, attr="幻", title="影環ノ魔導士"),
 }
 
 
@@ -149,6 +151,10 @@ def emblem(kind, k=P):
         g = ["....c.c.c....", "...c.....c...", "..c...#...c..", ".c...#y#...c.", "c...#yyy#...c",
              "c.##yyyyy##.c", "c...#yyy#...c", ".c...#y#...c.", "..c...#...c..", "...c.....c...", "....c.c.c...."]
         pal = {"#": (230, 160, 50), "y": (255, 214, 110), "c": (150, 196, 250)}
+    elif kind == "rumina":                   # 幻の紋（ライムの魔法陣と六芒星）
+        g = ["....ccccc....", "..cc.....cc..", ".c....w....c.", ".c...lll...c.", "c..lllllll..c",
+             "c...l.w.l...c", "c..lllllll..c", ".c...lll...c.", ".c....w....c.", "..cc.....cc..", "....ccccc...."]
+        pal = {"c": (196, 244, 60), "l": (127, 210, 26), "w": (255, 255, 255)}
     elif kind == "yuto":                     # 雷の紋（稲妻）
         g = ["....#####", "...#wbb#.", "...#bb#..", "..#bb#...", "..#bbb###", ".#wbbbbb#",
              ".####bb#.", "....#b#..", "...#b#...", "...#b#...", "..##....."]
