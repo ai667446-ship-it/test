@@ -110,3 +110,34 @@ def selout(a, mats):
                     if any(q in lit for q in inner):
                         b[y, x] = lo
     return b
+
+
+def antialias(rows, mats, min_step=3):
+    """輪郭の長い段（3 ドット以上の水平・垂直の段）の角だけに、輪郭と面の間の中間色を 1 ドット置く。
+    45 度の段や直線には入れない（入れすぎるとぼやけるため）"""
+    a = np.array([list(r) for r in rows])
+    H, W = a.shape
+    b = a.copy()
+    for m, d in mats.items():
+        o = d.get("out")
+        mid = d.get("aa")
+        if not o or not mid:
+            continue
+        for y in range(1, H - 1):
+            x = 0
+            while x < W:                      # 横の段：輪郭が min_step 以上続く行
+                if a[y, x] != o:
+                    x += 1
+                    continue
+                x0 = x
+                while x < W and a[y, x] == o:
+                    x += 1
+                run = x - x0
+                if run < min_step:
+                    continue
+                for ex, sx in ((x0, -1), (x - 1, 1)):   # 段の端の内側に半調
+                    for sy in (-1, 1):
+                        yy, xx = y + sy, ex - sx
+                        if 0 <= xx < W and a[yy, xx] in d["ramp"] and a[yy, ex] == o:
+                            b[yy, xx] = mid
+    return ["".join(r) for r in b]
