@@ -84,7 +84,7 @@ class HUD:
             # 名前
             f = font(MINCHO, 44)
             tw = d.textlength(side["name"], font=f)
-            nx = x_out + sgn * (-40) - (tw if sgn > 0 else 0)
+            nx = x_out + sgn * (-96) - (tw if sgn > 0 else 0)   # 顔アイコンから離す
             d.text((nx, y - 56), side["name"], font=f, fill=(240, 240, 250, a), stroke_width=4, stroke_fill=(10, 10, 30, a))
             # 勝ち星の枠（ひし形2つ）
             for k in range(2):
