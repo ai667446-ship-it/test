@@ -651,11 +651,11 @@ def aura(im, n, power):
             tongue[max(0, top - L_):top, x] = True
     flick = 0.75 + 0.25 * math.sin(n * 0.6)
     body = tongue & ~inner
-    out[body] = SKY + (int(150 * power * flick),)
+    out[body] = SKY + (min(255, int(150 * power * flick)),)
     tips = tongue & ~outer
-    out[tips] = CORAL + (int(170 * power * flick),)
+    out[tips] = CORAL + (min(255, int(170 * power * flick)),)
     rim = inner & ~(np.asarray(m) > 0)
-    out[rim] = (255, 255, 255, int(200 * power))
+    out[rim] = (255, 255, 255, min(255, int(200 * power)))
     # ちらつく粒（金）
     rng = np.random.default_rng(n)
     ys_, xs_ = np.nonzero(body)
