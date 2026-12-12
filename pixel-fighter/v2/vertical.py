@@ -29,7 +29,7 @@ NAMES = {"rumina": "影環ルミナ", "shizuku": "鳴海 しずく", "yuto": "�
 ART = {
     "rumina": ("ref/rumina_vs.png", (600, 430), 1086, True),
     "shizuku": ("ref/shizuku_vs_art.png", (535, 320), 1100, False),
-    "yuto": ("ref/yuto_vs_art.png", None, None, False),
+    "yuto": ("ref/yuto_vs_art.png", (390, 280), 1000, True),
     "yui": ("ref/yui_vs_art.png", None, None, False),
     "shion": ("ref/shion_vs_art.png", None, None, False),
 }
