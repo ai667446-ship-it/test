@@ -69,6 +69,8 @@ def draw(look, pose=None):
             else:
                 c.paint(c.line([P(knee, 4.0, sh + 30), P(knee, 8.0, sh - 20)], 1) & c.limb(knee, hem, 3.4, 4.0), "g", on=hid)
             return knee, ankle
+        if look["legs"] == "thighhigh" and hd > 1 and look.get("dress_hd"):
+            return legs_thigh_hd(c, hipj, knee, ankle, th, sh, front)
         if look["legs"] == "thighhigh":         # 太ももの途中まで肌、そこから長いソックス
             mid = P(hipj, THIGH * 0.55, th)
             c.add(c.limb(hipj, mid, 1.9, 1.7), "S" if front else "s", "s", shade=(1, 0))
@@ -114,6 +116,8 @@ def draw(look, pose=None):
         aid = c.add(c.limb(sh, el, 1.7, 1.5) | c.limb(el, wr, 1.5, 1.4), base, shd, shade=(1, 1))
         if hd > 1 and look.get("long_haori"):
             haori_sleeve_hd(c, el, wr, a_low, base, shd, front)
+        elif hd > 1 and look.get("dress_hd"):
+            puff_sleeve_hd(c, sh, el, wr, a_up, a_low, front)
         elif look["sleeve"] == "wide":           # 袖口がゆったり広がる（コート）
             ax, ay = wr[0] - el[0], wr[1] - el[1]
             L_ = math.hypot(ax, ay) or 1
@@ -205,7 +209,9 @@ def draw(look, pose=None):
     arm(T(13.2, 1.2), p["b_up"], p["b_low"], False)
 
     # スカート
-    if look["outfit"] == "dress":              # ふんわり広がる短いスカート＋レースの裾
+    if look["outfit"] == "dress" and hd > 1 and look.get("dress_hd"):
+        skirt_hd(c, T, cf)
+    elif look["outfit"] == "dress":              # ふんわり広がる短いスカート＋レースの裾
         sk = c.poly([T(4.5, -4.2), T(4.5, 4.4), T(-1.5, 7.5 + cf * 0.5), T(-7.5, 8.0 + cf * 0.9),
                      T(-8.5, 1.0 + cf * 0.4), T(-7.0, -6.0), T(-1.0, -5.4)])
         sid = c.add(sk, "D", "d", shade=(2, 1))
@@ -235,7 +241,9 @@ def draw(look, pose=None):
     # 胴
     torso = c.poly([T(15.0, -3.0), T(15.0, 3.0), T(9, 3.6), T(2.5, 3.4), T(2.5, -3.4), T(8.5, -4.4), T(11.5, -4.2)])
     tid = c.add(torso, "D", "d", shade=(1, 0))
-    if look["outfit"] == "dress":
+    if look["outfit"] == "dress" and hd > 1 and look.get("dress_hd"):
+        bodice_hd(c, T, torso, tid)
+    elif look["outfit"] == "dress":
         # レースの胸当て（白）と腰の細いベルト
         c.paint(c.poly([T(15.2, -3.4), T(15.2, 0.0), T(6.0, -1.0), T(6.0, -4.6)]) & torso, "L", on=tid)
         c.paint(c.line([T(12.5, -3.6), T(8.0, -2.2)], 1) & torso, "l", on=tid)
@@ -339,6 +347,11 @@ def draw(look, pose=None):
     elif look["outfit"] == "suit":              # 黒い高い襟（縁がライム）
         c.add(c.poly([T(17.8, -2.2), T(17.8, 1.6), T(15.4, 2.2), T(15.4, -2.8)]), "D", "d", shade=(1, 0))
         c.dot(*T(17.8, -2.0), "G")
+    elif hd > 1 and look.get("dress_hd"):                                 # 白いチョーカー（黒い帯・金の音波の留め具）
+        ch = c.limb(T(17.4, -1.6), T(17.4, 1.4), 1.1, 1.1)
+        cid_ = c.add(ch, "L", "l", shade=(1, 0))
+        c.paint(c.line([T(17.4, -2.6), T(17.4, 2.4)], 1) & ch, "O", on=cid_)
+        c.dot(*T(17.2, -2.0), "G")
     else:                                       # レースの高い襟と光る耳飾り
         c.add(c.poly([T(17.8, -2.4), T(17.8, 1.8), T(15.2, 2.6), T(15.2, -3.0)]), "L", "l", shade=(1, 0))
         c.dot(*T(19.2, 1.6), "G")
@@ -581,3 +594,116 @@ def hakama_hd(c, hipj, knee, ankle, th, sh, front):
     for f_ in (-1.2, 0.4, 1.8):
         c.paint(c.line([P(cuff, f_, sh + 90), P(P(cuff, -1.6, sh), f_ * 1.6, sh + 90)], 1), "k", on=hid)
     return knee, ankle
+
+
+# ---------------------------------------------------------------- しずく HD（設定資料の衣装）
+def legs_thigh_hd(c, hipj, knee, ankle, th, sh, front):
+    """素肌の太もも → レースの縁の白いニーハイ（金のガーターと星のチャーム）→ 白い厚底ブーツ（黒い底・金の靴ひも）"""
+    S_, K_ = ("S", "K") if front else ("s", "k")
+    mid = P(hipj, THIGH * 0.60, th)
+    c.add(c.limb(hipj, mid, 2.0, 1.8), S_, "s", shade=(1, 0))
+    kid = c.add(c.limb(mid, knee, 1.8, 1.5) | c.limb(knee, ankle, 1.5, 1.0), K_, "k", shade=(1, 0))
+    c.paint(c.line([P(knee, 1.0, sh), P(knee, 6.0, sh)], 1) & c.limb(knee, ankle, 0.5, 0.4), "Q" if front else "k", on=kid)
+    lace = c.limb(P(mid, -0.4, th), P(mid, 0.9, th), 2.2, 2.1)
+    lid = c.add(lace, "L" if front else "l", "l", shade=(1, 0), hi=False)
+    c.paint(c.line([P(P(mid, 0.9, th), 2.0, th + 90), P(P(mid, 0.9, th), 2.0, th - 90)], 1) & lace, "l", on=lid)
+    if front:                                   # 金のガーターと星のチャーム
+        g0 = P(P(mid, -0.4, th), 1.2, th + 90)
+        c.add(c.line([g0, P(P(hipj, 1.0, th), 1.4, th + 90)], 1), "G", "G", shade=None, sep=False, hi=False)
+        c.dot(*P(g0, 0.6, th), "G")
+    # 厚底ブーツ
+    E_ = "E" if front else "j"
+    top = P(knee, SHIN * 0.50, sh)
+    bid = c.add(c.limb(top, ankle, 2.0, 1.8), E_, "j", shade=(1, 0))
+    c.add(c.limb(P(top, -0.2, sh), P(top, 0.5, sh), 2.2, 2.2), E_, "j", shade=(1, 0), hi=False)
+    foot = c.poly([(ankle[0] + 1.8, ankle[1] - 1.0), (ankle[0] + 1.9, ankle[1] + 1.6),
+                   (ankle[0] - 3.8, ankle[1] + 1.6), (ankle[0] - 3.8, ankle[1] + 0.2), (ankle[0] - 0.8, ankle[1] - 1.2)])
+    c.add(foot, E_, "j", shade=(0, 1))
+    sole = c.poly([(ankle[0] + 2.0, ankle[1] + 1.4), (ankle[0] + 2.0, ankle[1] + 3.0), (ankle[0] - 4.0, ankle[1] + 3.0),
+                   (ankle[0] - 4.2, ankle[1] + 1.4)])
+    c.add(sole, "e", "e", shade=None, hi=False)
+    c.paint(c.line([(ankle[0] + 2.0, ankle[1] + 1.4), (ankle[0] - 4.2, ankle[1] + 1.4)], 1) & sole, "G" if front else "g", on=None)
+    for k in range(3):                           # 金の靴ひも（前の縁）
+        c.dot(*P(P(top, 0.8 + k * 1.6, sh), 1.2, sh + 90), "G" if front else "g")
+    return knee, ankle
+
+
+def puff_sleeve_hd(c, sh, el, wr, a_up, a_low, front):
+    """肩を出した大きな白いキルトの袖：上の縁にふわふわの毛、ひし形のキルト、黒いベルトと金の星、手首に広い袖口"""
+    S_ = "S" if front else "s"
+    c.add(c.limb(sh, P(sh, 2.6, a_up), 1.7, 1.6), S_, "s", shade=(1, 1))          # 出した肩
+    a = P(sh, 2.4, a_up)
+    puff = c.limb(a, el, 2.8, 4.0) | c.limb(el, P(wr, -0.6, a_low), 4.0, 3.2)
+    J_, j_ = ("J", "j") if front else ("j", "j")
+    pid = c.add(puff, J_, j_, shade=(1, 1))
+    # キルト：ひし形の格子（1/2 ドットの線）
+    xs = [a[0], el[0], wr[0]]
+    ys = [a[1], el[1], wr[1]]
+    x0, x1, y0, y1 = min(xs) - 5, max(xs) + 5, min(ys) - 5, max(ys) + 5
+    for k in range(-6, 7):
+        o = k * 2.6
+        c.paint(c.line([(x0, y0 + o), (x1, y0 + o + (x1 - x0))], 1) & puff, j_ if front else "k", on=pid)
+        c.paint(c.line([(x0, y1 + o), (x1, y1 + o - (x1 - x0))], 1) & puff, j_ if front else "k", on=pid)
+    # ふわふわの縁（上の口）
+    for k in range(5):
+        q = P(P(a, -0.2, a_up), (k - 2) * 1.3, a_up + 90)
+        c.add(c.ellipse(q[0], q[1], 0.9, 0.9), "L" if front else "l", "l", shade=None, sep=False, hi=False)
+    # 黒いベルトと金の星の留め具
+    bq = P(el, 0.6, a_low)
+    nx, ny = math.cos(math.radians(a_low + 90)), math.sin(math.radians(a_low + 90))
+    belt = c.line([(bq[0] + nx * 4.2, bq[1] + ny * 4.2), (bq[0] - nx * 4.2, bq[1] - ny * 4.2)], 2) & puff
+    c.paint(belt, "O" if front else "o", on=pid)
+    if front:
+        st = (bq[0] - nx * 1.6, bq[1] - ny * 1.6)
+        X = int(round((st[0] + c.ox) * c.s))
+        Y = int(round((st[1] + c.oy) * c.s))
+        for dx, dy, k in ((0, -2, "G"), (0, -1, "G"), (-1, 0, "G"), (0, 0, "Y"), (1, 0, "G"), (0, 1, "G"), (0, 2, "G"),
+                          (-2, 0, "G"), (2, 0, "G"), (1, 1, "g"), (-1, -1, "g")):
+            c.px(X + dx, Y + dy, k)
+        dm = P(P(el, -3.0, a_up), 1.4, a_up - 90)      # ひし形の金の飾り
+        X = int(round((dm[0] + c.ox) * c.s))
+        Y = int(round((dm[1] + c.oy) * c.s))
+        for dx, dy in ((0, -2), (-1, -1), (1, -1), (-2, 0), (2, 0), (-1, 1), (1, 1), (0, 2)):
+            c.px(X + dx, Y + dy, "g")
+        c.px(X, Y, "G")
+    # 手首の広い袖口
+    cuff = c.limb(P(wr, -1.4, a_low), P(wr, -0.2, a_low), 2.9, 2.9)
+    cid = c.add(cuff, J_, j_, shade=(1, 1), hi=False)
+    c.paint(c.line([P(P(wr, -0.2, a_low), 2.9, a_low + 90), P(P(wr, -0.2, a_low), 2.9, a_low - 90)], 1) & cuff,
+            "L" if front else "l", on=cid)
+
+
+def skirt_hd(c, T, cf):
+    """白いフリルのミニスカート（2 段のフリル・波形の裾・縦のレース）"""
+    sk = c.poly([T(4.5, -4.4), T(4.5, 4.6), T(-1.5, 8.0 + cf * 0.5), T(-7.0, 8.6 + cf * 0.9),
+                 T(-8.0, 0.5 + cf * 0.4), T(-7.0, -6.8), T(-1.0, -6.0)])
+    sid = c.add(sk, "D", "d", shade=(2, 1))
+    for sd in (-3.0, 0.5, 4.0):                               # 縦のレースの線
+        c.paint(c.line([T(3.0, sd * 0.8), T(-5.5, sd * 1.25 + cf * 0.4)], 1) & sk, "l", on=sid)
+    c.paint(c.line([T(-3.2, -6.4), T(-3.6, 8.2 + cf * 0.6)], 1) & sk, "d", on=sid)      # 1 段目の縁
+    hem = []
+    for k in range(9):                                       # 波形の裾のフリル
+        sd = -7.2 + k * 2.0
+        hem.append(c.ellipse(*T(-7.4 - (k % 2) * 0.5, sd + cf * 0.85), 1.2, 1.2))
+    m = hem[0]
+    for h_ in hem[1:]:
+        m = m | h_
+    fid = c.add(m, "L", "l", shade=(1, 1), hi=False)
+    c.paint(c.line([T(-6.4, -7.0 + cf * 0.4), T(-6.4, 8.6 + cf * 0.9)], 1) & m, "l", on=fid)
+
+
+def bodice_hd(c, T, torso, tid):
+    """肩と胸元は素肌、胸から下は白いドレス：胸の縁にフリル、縦のレース、胸元に黒いリボン"""
+    c.paint(c.poly([T(16.5, -3.6), T(16.5, 3.6), T(12.4, 3.8), T(11.6, -4.6)]) & torso, "S", on=tid)
+    c.paint(c.line([T(12.0, 3.4), T(11.6, -4.6)], 2) & torso, "L", on=tid)          # 胸の縁のフリル
+    for sd in (-2.2, 0.6, 2.6):
+        c.paint(c.line([T(11.0, sd), T(3.0, sd)], 1) & torso, "d", on=tid)
+    c.paint(c.line([T(10.8, -1.0), T(3.0, -1.4)], 1) & torso, "l", on=tid)
+    # 黒いリボン（胸元の前）
+    b = T(10.6, -4.0)
+    X = int(round((b[0] + c.ox) * c.s))
+    Y = int(round((b[1] + c.oy) * c.s))
+    for j_, row in enumerate(["OO.OO", "OOOOO", ".OoO.", ".O.O.", "O...O"]):
+        for i_, ch in enumerate(row):
+            if ch != ".":
+                c.px(X - 2 + i_, Y - 1 + j_, ch)

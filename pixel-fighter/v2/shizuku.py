@@ -52,3 +52,78 @@ LOOK = dict(pal=PAL, heads=HEADS, head_anchor=(5, 15), outfit="dress", legs="thi
 
 def draw(pose=None):
     return rig7.draw(LOOK, pose)
+
+
+# ---------------------------------------------------------------- HD（1 ドットを 2×2 に細かく描く版）
+# 顔は 1/2 ドット単位の手描き（26×36、左向きの 3/4）。頭上に傾いた金の星の輪、アホ毛、ふわっとした淡い水色の髪
+# （毛束の影 6・白いつや I）、後ろ髪の毛先はコーラルピンク。大きなターコイズの瞳（上 4・中 a・下 5・光 3）、
+# 目の下にほんのり赤み（2）、小さな口、耳に金の星のクロスのイヤリング（Y）。
+PAL_HD = dict(PAL)
+PAL_HD.update({
+    "6": (150, 174, 222), "2": (246, 206, 204), "4": (18, 118, 150), "5": (170, 244, 252), "3": (255, 255, 255),
+    "N": (58, 62, 96), "M": (214, 112, 124), "y": (214, 150, 40), "Y": (255, 214, 96),
+    "E": (246, 246, 252),
+    "C": (248, 178, 196), "c": (236, 136, 162),            # 毛先のコーラル（明るめ・2 段のグラデーション）
+})
+HEAD_HD = [
+    ".......Y...........Y......",
+    "....yyYYYyyyyyyyyyYYYy....",
+    "..yy...Y...........Y..yy..",
+    ".y......................y.",
+    "..yy.....Y............yy..",
+    "....yyyyYYYyyyyyyyyyy.....",
+    ".........Y................",
+    "..........................",
+    "..........H...............",
+    ".........H..HH............",
+    "......HHHHHHHHHHH.........",
+    "....HHHHIIIHHHHHHHH.......",
+    "...HHHIIHHHHHHHHHHHHh.....",
+    "..HHHIHHHHHHHHHHHHHHhh....",
+    ".HHHHHHHHHHH6HHHHHHHhhh...",
+    ".HHHHHHHH6HHHHHHHHHhhhhh..",
+    "HHHH6HHHHHH6HHHHHHHhhhhh..",
+    "HHH6HHHH6HHHHHHHHHhhhhhh..",
+    "HH6HHHH6HHHH6HHHHHhhhhhhh.",
+    "HH6SHH6SSHHH6HHHHhhhhhhhh.",
+    "H6SSH6SSSSHHH6HHHhhhhhhhh.",
+    "6SSSS6SSSSSHHH6HHhhhhhhhhh",
+    "SSSSSSSSSSSSHHHHhhhhhhhhhh",
+    "NNSSSNNNNNNSSHHHhhhhhhhhhh",
+    "4NSSN34444NSSHHHhhhhhhhhhh",
+    "aaSSS3aa3aNSSsHHhhhhhhhhhh",
+    "55SSSN5a55NSSsHhhhhhhhhhhh",
+    "SSSSSSNNNNSSSSYHhhhhhhhhhh",
+    "S2SSSSSSS2SSSYYYhhhhhhhhhh",
+    "SSSSSSSSSSSSSSYHhhhhhhhhhh",
+    ".SSSSSSSSSSSsHHHhhhhhhhhhh",
+    ".SSSSMMSSSSssHHHhhhhhhhhhh",
+    "..SSSSSSSSssHHHhhhhhhhhhhh",
+    "...sSSSSSsshHHhhhhhhhhhhh.",
+    ".....ssss.HHHhhhhhhhhhhh..",
+    "..........HHhhhhhhhhhhh...",
+    "..........Hhhhhhhhhhh.....",
+    "...........hhhhhhhh.......",
+    "............hhhh..........",
+]
+
+
+def _var(base, rows):
+    out = list(base)
+    for j, pre in rows.items():
+        out[j] = pre + base[j][len(pre):]
+    return out
+
+
+HEADS_HD = {
+    "normal": HEAD_HD,
+    "closed": _var(HEAD_HD, {23: "SSSSSSSSSSS", 24: "SSSSSSSSSSS", 25: "NNSSSNNNNNN", 26: "SSSSSSSSSSS", 27: "SSSSSSSSSSSS"}),
+    "shout": _var(HEAD_HD, {31: ".SSSSNNSSSS", 32: "..SSSMMSSss"}),
+    "reso": _var(HEAD_HD, {24: "3NSSN33333N", 25: "33SSS33333N", 26: "55SSSN5555N"}),
+}
+LOOK_HD = dict(LOOK, hd=2, pal=PAL_HD, heads_hd=HEADS_HD, head_anchor_hd=(10, 35), dress_hd=True,
+               hair_len=-15, hair_vol=10.0, wave=2.6, tip_from=-1)
+
+
+def draw_hd(pose=None):
+    return rig7.draw(LOOK_HD, pose)
