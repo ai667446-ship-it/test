@@ -51,6 +51,10 @@ STYLE = {
                 font=MINCHO, attr="雷", title="雷鳴ノ切リ札"),
     "revana": dict(col=(230, 46, 60), metal=SILVER_SOFT, accent=(196, 110, 250), dark=(20, 6, 16), plate="blade",
                    font=MINCHO, attr="炎・蝕", title="焔蝶ノ魔女"),
+    "mia": dict(col=(240, 196, 60), metal=SILVER_SOFT, accent=(176, 120, 250), dark=(14, 12, 22), plate="blade",
+                font=MINCHO, attr="氣", title="精霊召喚士"),
+    "belial": dict(col=(150, 90, 230), metal=SILVER_SOFT, accent=(255, 160, 60), dark=(14, 8, 24), plate="blade",
+                   font=MINCHO, attr="闇", title="上級悪魔"),
 }
 
 
@@ -173,6 +177,14 @@ def emblem(kind, k=P):
              "rRRRR#w#RRRRr", ".....###.....", "....R#R#R....", "...R..R..R...", "..r...R...r..", "......R......",
              "......r......"]
         pal = {"r": (120, 14, 26), "R": (230, 46, 60), "#": (255, 120, 110), "w": (255, 230, 220)}
+    elif kind == "mia":                      # 金の翼と剣（設定資料の紋）
+        g = ["......#......", ".....#w#.....", "g...#yyy#...g", "gg..#yyy#..gg", "ggg.#yyy#.ggg", ".gggg#y#gggg.",
+             "..ggg#y#ggg..", "...gg#y#gg...", ".....#y#.....", "....#yyy#....", ".....###....."]
+        pal = {"#": (200, 140, 30), "y": (255, 214, 80), "w": (255, 252, 220), "g": (240, 190, 60)}
+    elif kind == "belial":                   # 悪魔の角と骸骨
+        g = ["w...........w", "ww.........ww", ".ww.......ww.", "..ww#####ww..", "...#zzzzz#...", "...#oz#oz#...",
+             "...#zzzzz#...", "....#z#z#....", "....#####....", "..pppppppp...", ".pp.pp.pp.pp."]
+        pal = {"w": (246, 244, 240), "#": (40, 30, 56), "z": (232, 228, 220), "o": (255, 150, 40), "p": (120, 70, 190)}
     else:
         g = ["......#......", ".....#p#.....", "..#..#p#..#..", ".#p#.#q#.#p#.", ".#pp#pqp#pp#.",
              "#ppp#pqp#ppp#", "#pppppqppppp#", ".#ppppqpppp#.", "..#########..", ".#ggggggggg#.",
