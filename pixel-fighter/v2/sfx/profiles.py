@@ -56,6 +56,12 @@ ev("c.swing_heavy", L("whoosh_heavy", "move", gain=-2), L("whoosh_fast", "move",
 ev("c.bodyfall", L("bodyfall", "impact", gain=-1, which=(1, 2)), L("land_heavy", "impact", gain=-6, which=(1, 3)),
    L("debris", "tail", gain=-14, lp=3000, len=0.8), SUB(gain=-10, len=0.4), duck=0.3)
 ev("c.bounce", L("bodyfall", "impact", gain=-8, which=(3,)), L("cloth", "move", gain=-12))
+# 吹き飛ばされて床に叩きつけられる（地響き＋砕けた石が降る）・床を削って滑る・止まったあとの土煙
+ev("c.crash", L("land_heavy", "impact", gain=-1, which=(1, 3)), L("boom", "impact", gain=-9, which=(2,), len=0.9, lp=1600),
+   L("bodyfall", "impact", gain=-6, which=(1,)), L("debris", "tail", gain=-8, len=1.4, lp=4000), SUB(gain=-5, len=0.6),
+   duck=0.35)
+ev("c.skid", L("debris", "tail", gain=-10, len=0.9, lp=2200), L("dash_wind", "move", gain=-10, which=(1,), lp=1800))
+ev("c.rubble", L("debris", "tail", gain=-12, len=1.6, lp=3200), L("step_stone", "move", gain=-14, which=(2, 4)))
 
 # ================================================================== 紺星（星・結晶・金属）
 # 結晶の矢：振り → 発射のきらめき → 地面に刺さって割れる

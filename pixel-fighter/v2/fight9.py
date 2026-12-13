@@ -50,7 +50,8 @@ from anim import FPS, GROUND, TOP, MKey, Spring, ease, bloom, compose_stage, sil
 from fight3 import STANCE, WINDUP, CHARGE_UP, GUARD, HIT, SLIDE, CROUCH, PALM, PALM2, BLOWN, LIE, DASH, W, LIE_Y
 from fight4 import KNEEL
 from fight5 import ksample, draw_char, LEGS, CX, fr
-from fight6 import knock, Scrape, InkFloor, InkSpikes, melt_body, clone_keys
+from knockfx import KnockFX
+from fight6 import Scrape, InkFloor, InkSpikes, melt_body, clone_keys
 from fight8 import Collapse, aura                      # しずくの共鳴崩・共鳴状態のオーラ（reso の顔もここで用意される）
 from yui_showcase import (Y_KAMAE, Y_PRE, Y_SLASH, Y_UPCH, Y_UP, Y_HIGH, Y_KESA, Y_SPREAD, Y_SPREAD2, Y_LOW,
                           Y_RUN, Y_FIN, Y_FLICK, INK, TEAL, drops, Splat, Flung, Spatter, InkPool, Ribbons, InkBolt,
@@ -126,6 +127,25 @@ Y_RISEP = W(Y_FIN, lean=4)
 
 
 # ------------------------------------------------------------------ キーフレーム
+def knock(add, t0, x0, d, P, h=22, spin=False, end=None):
+    """大技で舞台の端まで吹き飛ぶ（アニメ風）：一直線に弾丸のように飛ぶ（体は進む向きに伸びる）→ 床に叩きつけられて
+    土煙 → 回りながら大きく跳ねる → もう一度叩きつけられ → 床を削って滑り止まる"""
+    s = 1 if d > 0 else -1
+    r = (lambda a: -s * a) if spin else (lambda a: 0)
+    add(t0 + 0.09, P["blown"], (x0 + 0.42 * d, -h * 0.55), squash=-0.18, ease="out2")
+    add(t0 + 0.20, W(P["blown"], lean=-10), (x0 + 0.60 * d, -h * 0.8), rot=r(40), squash=-0.08, ease="out")
+    add(t0 + 0.29, P["slide"], (x0 + 0.70 * d, 0), rot=r(90), squash=0.22, ease="in2")
+    add(t0 + 0.2901, P["slide"], (x0 + 0.70 * d, 0), rot=0, squash=0.22)
+    add(t0 + 0.42, P["blown"], (x0 + 0.82 * d, -h * 0.45), rot=r(250), ease="out2")
+    add(t0 + 0.52, P["slide"], (x0 + 0.90 * d, 0), rot=r(360), squash=0.15, ease="in2")
+    add(t0 + 0.5201, P["slide"], (x0 + 0.90 * d, 0), rot=0, squash=0.15)
+    add(t0 + 0.96, P["skid"], (x0 + d, 0), ease="out")
+    if end is not None:
+        add(t0 + 1.14, end, (x0 + d, 0), ease="out")
+    else:
+        add(t0 + 1.24, P["stand"], (x0 + d, 0), ease="out")
+
+
 def yui_keys():
     k = []
     add = lambda *a, **kw: k.append(MKey(*a, **kw))
@@ -231,13 +251,14 @@ def s_keys():
     add(UPSL, W(S_HIT, face="shout"), (58, 0), ease="in")        # 斬り上げで浮く
     add(UPSL + 0.20, BLOWN, (66, -38), ease="out2")
     add(UPSL + 0.36, W(BLOWN, lean=-14), (74, -46))
-    add(KESA, W(HIT, face="shout"), (76, -44), ease="in")        # 空中の袈裟斬り → 右端へ
-    add(KESA + 0.14, BLOWN, (98, -16), ease="in2")
-    add(KESA + 0.20, S_SLIDE, (106, 0), ease="in")
-    add(KESA + 0.32, BLOWN, (120, -12), ease="out2")
-    add(KESA + 0.42, S_SLIDE, (128, 0), ease="in2")
-    add(KESA + 0.76, S_SKID, (134, 0), ease="out")
-    add(7.20, STANCE, (134, 0), ease="out")
+    add(KESA, W(HIT, face="shout"), (76, -44), ease="in")        # 空中の袈裟斬り → 斜め下へ叩き落とされ右端へ
+    add(KESA + 0.10, BLOWN, (96, -14), squash=-0.18, ease="in2")
+    add(KESA + 0.15, S_SLIDE, (102, 0), squash=0.24, ease="in2")
+    add(KESA + 0.28, BLOWN, (116, -16), rot=-200, ease="out2")
+    add(KESA + 0.38, S_SLIDE, (124, 0), rot=-360, squash=0.15, ease="in2")
+    add(KESA + 0.3801, S_SLIDE, (124, 0), rot=0, squash=0.15)
+    add(KESA + 0.80, S_SKID, (134, 0), ease="out")
+    add(7.25, STANCE, (134, 0), ease="out")
     add(7.85, STANCE, (134, 0))
     add(PING - 0.12, W(CHARGE_UP, face="closed"), (134, 0), ease="out")   # 目を閉じて音を聴く（探知）
     add(PING + 0.10, W(CHARGE_UP, face="closed"), (134, 0))
@@ -484,6 +505,7 @@ def build(write, only=None):
     SW, SH = bg.size
     rng = np.random.default_rng(99)
     fx = fx5.FXSet()
+    kfx = KnockFX(fx, rng)
     vb.reset()
     solvers = {"y": LegSolver(LEGS, True), "s": LegSolver(LEGS, False)}
     springs = {c: (Spring(0.12, 0.10), Spring(0.09, 0.09)) for c in "ys"}
@@ -603,8 +625,9 @@ def build(write, only=None):
             spd = math.hypot(vx, vy)
             hist[c].append((im, xy, spd))
             hist[c] = hist[c][-6:]
-            S[c] = dict(im=im, xy=xy, hip=hip, hand=hand, chest=chest, rot=rot, spd=spd, pos=pos, p=p, vx=vx)
+            S[c] = dict(im=im, xy=xy, hip=hip, hand=hand, chest=chest, rot=rot, spd=spd, pos=pos, p=p, vx=vx, vy=vy)
             live[c + "hand"], live[c + "chest"], live[c + "hip"] = hand, chest, hip
+            live[c + "v"] = (vx, vy)
         yh_, sh_ = S["y"]["hip"], S["s"]["hip"]
         yc, sc = S["y"]["chest"], S["s"]["chest"]
 
@@ -658,6 +681,7 @@ def build(write, only=None):
                         fx.add(Spatter(rng, hit_pt[0] + rng.uniform(-60, 60), hit_pt[1] + rng.uniform(-30, 30),
                                        rng.uniform(0, 360), 1.6, life=150))
             if kind in BIG:
+                kfx.launch(who, lambda w=who: (live[w + "hip"][0], live[w + "hip"][1] - 6, *live[w + "v"]))
                 impact_now = ((S[ag]["im"], S[ag]["xy"]), (S[who]["im"], S[who]["xy"]), hit_pt, hdir)
             if kind not in ("block",):
                 flash[who] = 2 if fl > 1 else 1
@@ -666,15 +690,18 @@ def build(write, only=None):
             for th, kind in SLASHES:
                 if f_src == fr(th) - 3:
                     slash_fx(kind)
-            for c in "ys":                                           # 床を削る
+            for c in "ys":                                           # 吹き飛び・叩きつけ・床を削る・土煙
                 pc = S[c]
-                if pc["p"].get("skid") and pc["pos"][1] > -0.5 and abs(pc["vx"]) > 0.5:
-                    x = pc["hip"][0]
-                    fx.add(Scrape(x - pc["vx"], x, GROUND + 1 + (f_src % 3)))
-                    if f_src % 2 == 0:
-                        fx.add(fx5.Particles(fx5.burst(rng, x, GROUND - 1, 3, 1.0 + abs(pc["vx"]) * 0.3,
-                                                       [(160, 150, 170), (128, 120, 140)], (12, 22), dir=-math.pi / 2,
-                                                       spread=1.2, up=0.2), grav=0.02, front=False))
+                if c == "s" and t < S_APPEAR:
+                    continue
+                for kind, k in kfx.step(c, pc["hip"], pc["pos"], pc["vx"], pc["vy"],
+                                         bool(pc["p"].get("skid")) or pc["rot"] != 0, False):
+                    events.append(("kfx", n_out, c, kind, k))
+                    if kind == "crash":
+                        shake_left, shake_amp = max(shake_left, int(10 + 6 * k)), max(shake_amp, 1.2 + 1.0 * k)
+                        zpunch = max(zpunch, 0.04 * k)
+                    elif kind == "settle":
+                        shake_left, shake_amp = max(shake_left, 8), max(shake_amp, 1.0 * k)
             # ==== 登場
             if f_src == fr(Y_POOL):                                   # 結：床に墨が湧く → 墨から立ち上がる
                 fx.add(InkPool(lambda: CX - 56, GROUND + 1, 18, fr(Y_INKOFF - Y_POOL) + 10))
@@ -1175,6 +1202,15 @@ def make_audio(track, t_ko, n, events, mute_n0, wav):
                 last[who] = i
         else:
             mix.play("c.land", i / FPS, pan_at(i, who), 0.8)
+    for ev in events:                                          # 叩きつけ・滑り・土煙
+        if len(ev) == 5 and ev[0] == "kfx":
+            _, i, who, kind, k = ev
+            if kind == "crash":
+                mix.play("c.crash", i / FPS, pan_at(i, who), min(1.3, 0.6 + 0.35 * k))
+            elif kind == "skid":
+                mix.play("c.skid", i / FPS, pan_at(i, who), min(1.2, 0.5 + 0.2 * k))
+            elif kind == "settle":
+                mix.play("c.rubble", i / FPS, pan_at(i, who), 0.6 * k)
     vf = lambda k: k / FPS
     for ev in events:
         if len(ev) == 2:
