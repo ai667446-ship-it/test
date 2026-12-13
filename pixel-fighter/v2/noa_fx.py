@@ -35,7 +35,7 @@ def city_stage(size, seed=5):
     top, hor = np.array([10, 8, 26], np.float32), np.array([58, 40, 104], np.float32)
     u = np.clip(yy / (GROUND - 30), 0, 1)
     base = top + (hor - top) * u[..., None] ** 1.3
-    a = np.broadcast_to(base[:, None, :], (h, w, 3)).copy()
+    a = np.broadcast_to(base, (h, w, 3)).copy()
     dith = (np.add.outer(np.arange(h), np.arange(w)) % 2 == 0)
     for k in range(3):                                       # 雷雲の帯
         cy = 16 + k * 22
@@ -463,12 +463,9 @@ class GiantSpear(fx5.Effect):
         L_ = self.L * g
         butt = (tx - ux * L_, ty - uy * L_)
         neck = (tx - ux * 26, ty - uy * 26)
-        # 柄：黒い芯に金の縁、金の稲妻の筋
-        L.front.line([butt, neck], fill=fx5.rgba(GOLD[1], a), width=6)
-        L.front.line([butt, neck], fill=fx5.rgba((30, 26, 40), a), width=3)
-        for k in range(0, int(ln and L_ - 26), 6):
-            p = (butt[0] + ux * k + nx * (1 if (k // 6) % 2 else -1), butt[1] + uy * k + ny * (1 if (k // 6) % 2 else -1))
-            L.front.point(p, fill=fx5.rgba(GOLD[3], a))
+        # 柄：金の光の棒（外は濃い金・芯は白金）
+        L.front.line([butt, neck], fill=fx5.rgba(GOLD[1], a * 0.8), width=5)
+        L.front.line([butt, neck], fill=fx5.rgba(GOLD[3], a), width=2)
         # 穂：ぎざぎざの金の刃、芯は白
         head = [(neck[0] + nx * 3, neck[1] + ny * 3), (neck[0] + ux * 6 + nx * 9, neck[1] + uy * 6 + ny * 9),
                 (neck[0] + ux * 11 + nx * 3, neck[1] + uy * 11 + ny * 3), (neck[0] + ux * 15 + nx * 7, neck[1] + uy * 15 + ny * 7),

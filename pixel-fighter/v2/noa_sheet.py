@@ -10,12 +10,13 @@ import noa
 import stage
 import ui_kit
 from anim import TOP
-from fight3 import STANCE, PALM, CHARGE_UP, DASH, WINDUP, CROUCH, GUARD, HIT, W
+from fight3 import G, STANCE, PALM, CHARGE_UP, DASH, WINDUP, CROUCH, GUARD, HIT, W
 from fight5 import draw_char
 from raijin_title import RaijinTitle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-POSES = [("構え", W(STANCE, sw=272, f_up=110, f_low=200)), ("静", W(STANCE, sw=280, face="closed")),
+REST = W(STANCE, lean=-3, hip=(0, -28.0), f_foot=(-3, G), b_foot=(3, G), f_up=96, f_low=104, b_up=86, b_low=96)
+POSES = [("棒立ち（槍）", W(REST, sw=268)), ("棒立ち（素手）", W(REST, face="closed", no_spear=True)),
          ("突き", W(PALM, sw=180, face="shout")), ("踏み込み", W(DASH, sw=185, f_up=150, f_low=170)),
          ("掲げ", W(CHARGE_UP, sw=275, face="glow")), ("溜め", W(WINDUP, sw=200)),
          ("しゃがみ", W(CROUCH, sw=160)), ("防御", W(GUARD, sw=250)), ("被弾", W(HIT, sw=230))]

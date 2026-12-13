@@ -412,9 +412,11 @@ def draw(look, pose=None):
 
 def spear(c, fhand, p):
     """雷槍（雷神ノア）。柄の後ろ端は手から 12、穂先は手から 20。光る（"B" 白・"Y" 金・"y" 濃い金）"""
-    sw = p.get("sw", p["f_low"] + 80)
     if p.get("no_spear"):
         return
+    sw = p.get("sw")
+    if sw is None:
+        sw = p["f_low"] + 80
     butt = P(fhand, -12.0, sw)
     neck = P(fhand, 14.0, sw)
     c.add(c.line([butt, neck], 1), "e", "e", shade=None, sep=False)
