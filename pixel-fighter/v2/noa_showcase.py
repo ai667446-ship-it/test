@@ -47,6 +47,7 @@ from noa_fx import (city_stage, Bolt, Crackle, Rune, Pillar, Thrust, Sweep, Dome
                     GOLD, CORE)
 from raijin_title import RaijinTitle
 from shizuku_showcase import Orb, knock_path
+from cutin import CutIn, N as CUT_N
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 END = 16.40
@@ -87,7 +88,13 @@ CHAIN, CHAIN_HIT = 8.08, 8.20
 BLINK1, STRIKE7, BLINK2 = (8.75, 8.83), 8.95, (9.30, 9.38)
 WAVE = (9.95, 10.20)
 SKY0, SKYB, SKY_BIG, SKY1 = 10.70, [11.05, 11.20, 11.35, 11.50], 11.70, 12.05
-ULT_T, ULT_FORM, ULT_LAND = 12.20, 12.30, 13.10
+CUT_S = 12.20                                # 必殺のカットイン（この間は時間が止まる）
+RISE = (12.32, 12.60)                        # 下半身を雷に変えて空へ昇る
+ULT_FORM, THROW, ULT_LAND = 12.62, 13.12, 13.30
+DESC = (13.72, 13.86)                        # 雷になって地上へ戻る
+THUNDER_BODY = (12.28, 13.94)                # 下半身が雷になっている間
+SPEAR_BACK = 13.96                           # 手に槍が戻る
+SKY_POS = (10, -86)
 V_PLANT = 14.55
 
 HITS = [(DASH1[1], "thrust", 1, 3)] + [(t, "jab", 1, 2) for t in COMBO] + [(COMBO_F, "thrust2", 2, 5),
@@ -96,7 +103,7 @@ HITS = [(DASH1[1], "thrust", 1, 3)] + [(t, "jab", 1, 2) for t in COMBO] + [(COMB
        [(t, "sky", 1, 1) for t in SKYB] + [(SKY_BIG, "sky2", 2, 5), (ULT_LAND, "ult", 3, 10)]
 STRIKES = [Strike(DASH1[1], "punch", 1.1, 0.07)] + [Strike(t, "punch", 0.9, 0.05) for t in COMBO] + \
           [Strike(COMBO_F, "punch", 1.2, 0.08), Strike(SWEEP, "punch", 1.1, 0.08), Strike(STRIKE7, "punch", 1.1, 0.07),
-           Strike(WAVE[0], "punch", 1.2, 0.08), Strike(12.97, "throw", 1.2, 0.10)]
+           Strike(WAVE[0], "punch", 1.2, 0.08), Strike(THROW, "throw", 1.2, 0.10)]
 TITLES = [(2.22, "雷迅突", 46), (3.12, "雷槍連撃", 60), (4.33, "迅雷斬", 50), (5.32, "雷閃跳", 58), (6.82, "雷幕", 60),
           (7.92, "雷鎖", 40), (8.55, "雷化・瞬雷", 52), (9.62, "雷鳴波", 54), (10.55, "天雷召", 80)]
 
@@ -160,11 +167,15 @@ def n_keys():
     add(SKY0 - 0.05, N_HIGH, (-4, 0), ease="out")                 # ⑨ 天雷召
     add(SKY1, N_HIGH, (-4, 0))
     add(12.15, N_KAMAE, (-4, 0), ease="out")
-    add(ULT_FORM, N_HIGH, (-4, 0), ease="out")                    # ⑩ 雷神ノ裁
-    add(12.85, N_HIGH, (-4, 0))
-    add(12.97, N_THRUST2, (2, 0), ease="in")
-    add(13.50, N_THRUST2, (2, 0))
-    add(13.80, N_KAMAE, (2, 0), ease="out")
+    add(CUT_S, N_KAMAE, (-4, 0), ease="out")                      # ⑩ 雷神ノ裁
+    add(RISE[0], N_LOW, (-4, 0), ease="out")                      # 沈んで
+    add(RISE[1], N_HIGH, SKY_POS, ease="out2")                    # 下半身を雷に変えて空へ
+    add(THROW - 0.10, N_HIGH, SKY_POS)
+    add(THROW, N_DIVE, (SKY_POS[0] + 4, SKY_POS[1]), ease="in")   # 振り下ろして大槍を落とす
+    add(DESC[0], N_DIVE, (SKY_POS[0] + 4, SKY_POS[1]))
+    add(DESC[1], N_LAND, (2, 0), ease="in2")                      # 雷になって地上へ
+    add(14.08, N_LAND, (2, 0))
+    add(14.28, N_KAMAE, (2, 0), ease="out")
     add(V_PLANT - 0.25, N_KAMAE, (2, 0))
     add(V_PLANT, N_PLANT, (2, 0), ease="in")                       # 決め
     add(SPEAR_OFF + 0.2, N_PLANT2, (2, 0), ease="out")
@@ -181,7 +192,29 @@ def facing_right(t):
 
 
 def spear_on(t):
-    return SPEAR_FORM + 0.04 <= t < SPEAR_OFF
+    return SPEAR_FORM + 0.04 <= t < SPEAR_OFF and not (ULT_FORM <= t < SPEAR_BACK)
+
+
+def thunder_cut(t):
+    """下半身を雷に変える度合い（0＝脚あり・1＝腰から下がすべて雷）"""
+    a, b = THUNDER_BODY
+    if not a <= t < b:
+        return 0.0
+    return min(1.0, (t - a) / 0.08, (b - t) / 0.08)
+
+
+def thunder_legs(im, waist, k):
+    """腰（画像内の y＝waist）から下を k の割合で消し、切り口を金に光らせる"""
+    a = np.array(im)
+    h = a.shape[0]
+    cut = int(round(h - k * (h - waist)))
+    a[cut:, :, 3] = 0
+    for j, s_ in ((1, 0.85), (2, 0.6), (3, 0.35)):
+        y = cut - j
+        if 0 <= y < h:
+            m = a[y, :, 3] > 0
+            a[y, m, :3] = (a[y, m, :3] * (1 - s_) + np.array(CORE if j == 1 else GOLD[3]) * s_).astype(np.uint8)
+    return Image.fromarray(a, "RGBA"), cut
 
 
 # ------------------------------------------------------------------ bot君
@@ -287,6 +320,8 @@ def cam_target(t, nx, bx, ny):
         return nx + 6, GROUND - 40, 2.0
     if JUMP <= t < IMPACT + 0.2:
         return (nx + bx) / 2, GROUND - 60, 1.25
+    if RISE[0] <= t < DESC[1] + 0.1:
+        return (nx + bx) / 2, 124, 1.0
     if SKY0 <= t < ULT_LAND:
         return (nx + bx) / 2, GROUND - 60, 1.05
     if ULT_LAND <= t < 14.3:
@@ -320,7 +355,8 @@ def build(write, only=None):
     live, obj = {}, {}
     track, events = [], []
     titles = [(t0, RaijinTitle(nm, "雷術", q=4), hold) for t0, nm, hold in TITLES]
-    titles.append((ULT_T, RaijinTitle("雷神ノ裁", "必殺", q=5), 110))
+    cut = CutIn("noa", "必殺", "雷神ノ裁", (240, 190, 60), side=-1)
+    cut_left, cut_done = 0, False
     plate = ui_kit.name_plate("noa", "雷神 ノア", 1, size=120)
     f_src, stop_left, n_out = 0, 0, 0
     flash = 0
@@ -328,7 +364,10 @@ def build(write, only=None):
         t = f_src / FPS
         new_hit = None
         invert = False
-        if f_src in hits and stop_left == 0:
+        if not cut_done and f_src == fr(CUT_S) and stop_left == 0:
+            cut_left, cut_done = CUT_N, True
+            events.append(("cut", n_out))
+        if f_src in hits and stop_left == 0 and cut_left == 0:
             new_hit = hits.pop(f_src)
             stop_left = new_hit[2] if FX["hitstop"] else 0
             if new_hit[1] >= 2:
@@ -336,7 +375,7 @@ def build(write, only=None):
             A_ = 1.0 + 1.0 * new_hit[1]
             hshake = [A_, 0.4 * A_, 0, int(6 + 4 * new_hit[1])]
             invert = new_hit[1] >= 3
-        stopped = stop_left > 0
+        stopped = stop_left > 0 or cut_left > 0
         right = facing_right(t)
 
         # ---- ノア
@@ -363,10 +402,15 @@ def build(write, only=None):
         if not stopped:
             hsp.step(max(-4, min(9, fwd * 2.6 + abs(vy) * 1.4 + dl * 1.3 - vy * 0.8)))
             csp.step(max(-3, min(9, fwd * 3.0 + abs(vy) * 1.6 + dl * 1.0 - vy * 0.6)))
-        power = 2.5 + math.sin(n_out * 0.3) if (SKY0 <= t < 13.4 or STRIKE_IN <= t < 1.3) else 0.0
+        power = 2.5 + math.sin(n_out * 0.3) if (SKY0 <= t < DESC[1] or STRIKE_IN <= t < 1.3) else 0.0
         p["hair"] = hsp.x + 0.8 * math.sin(n_out * 0.05) + power + (1.5 if t >= V_PLANT else 0)
         p["cape"] = csp.x + power * 0.7
         im, xy, hip, hand, chest = draw_char(noa, p, pos, rot, 1 + sq * 0.6, 1 - sq, right, flash > 0)
+        tk = thunder_cut(t)
+        legs_y = None
+        if tk > 0:                                                    # 下半身が雷になる
+            im, cut_y = thunder_legs(im, int(round(hip[1] - xy[1])) + 1, tk)
+            legs_y = xy[1] + cut_y
         if not stopped:
             hist.append((im, xy, math.hypot(vx, vy)))
             hist = hist[-6:]
@@ -534,14 +578,50 @@ def build(write, only=None):
                 fx.add(Pillar(bc[0], 6, life=24, seed=79, top=-40))
                 fx.add(fx5.Ring(bc[0], GROUND, 50, CORE, 20, sq=0.25))
                 fx.add(sparks(rng, bc[0], GROUND - 4, 70, 4.6, dir=-math.pi / 2, spread=1.5))
-            # ==== ⑩ 雷神ノ裁
-            if f_src == fr(ULT_FORM):
-                n_form = fr(12.85) - f_src
-                obj["giant"] = fx.add(GiantSpear(hip[0] + 34, GROUND - 84, bc[0], n_form, fr(12.97) - fr(12.85),
-                                                 fr(ULT_LAND) - fr(12.97), 40, rng, L=76))
-                fx.add(Bolt((tip[0], tip[1] - 10), (tip[0] + 20, -10), life=16, w=3, seed=81, branches=5))
-            if fr(ULT_FORM) <= f_src < fr(ULT_LAND) and f_src % 6 == 0:
+            # ==== ⑩ 雷神ノ裁：下半身を雷に変えて空へ → 大槍を形にして落とす → 雷になって地上へ
+            if legs_y is not None and not hidden(t):                       # 腰から下の雷の尾
+                if RISE[0] <= t < RISE[1] + 0.05:
+                    ends = [(CX - 4 + rng.uniform(-3, 3), GROUND), (hip[0] - sgn * 8, legs_y + 40)]
+                elif DESC[0] <= t < DESC[1]:
+                    ends = [(CX + 2 + rng.uniform(-3, 3), GROUND), (hip[0] + sgn * 4, legs_y + 30)]
+                else:
+                    sway = 5 * math.sin(n_out * 0.25)
+                    ends = [(hip[0] - sgn * 10 + sway, legs_y + 34), (hip[0] - sgn * 2 - sway, legs_y + 26)]
+                for j, e_ in enumerate(ends):
+                    fx.add(Bolt((hip[0] + (j - 0.5) * 3, legs_y - 1), e_, life=2, w=2 if j == 0 else 1, seed=f_src * 3 + j,
+                                branches=1, jit=3))
+                if f_src % 3 == 0:
+                    fx.add(fx5.Particles([(hip[0] + rng.uniform(-5, 5), legs_y + rng.uniform(0, 20), rng.uniform(-0.4, 0.4),
+                                           rng.uniform(0.2, 0.8), 12, [GOLD[2], CORE][int(rng.integers(2))], 1)], drag=0.96))
+            if f_src == fr(RISE[0]):
+                fx.add(fx5.Ring(hip[0], GROUND, 44, GOLD[3], 16, sq=0.25))
+                fx.add(sparks(rng, hip[0], GROUND - 2, 50, 4.0, dir=-math.pi / 2, spread=1.0))
+                fx.add(Bolt((hip[0], GROUND), (hip[0] + 10, -20), life=12, w=3, seed=80, branches=4, jit=5))
+                fx.add(vb.GroundCrack(hip[0], rng, grow=10, n=6, reach=40))
+                shake_left, shake_amp = 12, 2.0
+            if f_src == fr(ULT_FORM):                                      # 手の雷槍が空で巨大な槍へ
+                fx.add(sparks(rng, hand[0], hand[1], 30, 3.0))
+                fx.add(fx5.Ring(hand[0], hand[1], 20, GOLD[3], 12, sq=1.0))
+                n_form = fr(THROW - 0.10) - f_src
+                obj["giant"] = fx.add(GiantSpear(hip[0] + 36, hip[1] + 4, bc[0], n_form, fr(THROW) - fr(THROW - 0.10),
+                                                 fr(ULT_LAND) - fr(THROW), 40, rng, L=80))
+                fx.add(Bolt((hip[0] + 30, -20), (hip[0] + 36, hip[1] + 4), life=16, w=3, seed=81, branches=5))
+            if fr(ULT_FORM) <= f_src < fr(THROW) and f_src % 6 == 0:
                 fx.add(Crackle(lambda: live["hip"], 6, r=10, n=3, seed=f_src, h=40))
+            if f_src == fr(THROW):
+                fx.add(Bolt((hand[0], hand[1]), (hand[0] + 22, hand[1] + 8), life=8, w=2, seed=83, branches=2))
+                fx.add(sparks(rng, hand[0] + 10, hand[1], 30, 3.4, dir=1.2, spread=0.8))
+                shake_left, shake_amp = 8, 1.6
+            if f_src == fr(DESC[0]):
+                fx.add(Bolt((hip[0], hip[1]), (CX + 2, GROUND), life=12, w=3, seed=85, branches=4, jit=5))
+            if f_src == fr(DESC[1]):
+                fx.add(Pillar(CX + 2, 4, life=16, seed=86, top=-30))
+                fx.add(fx5.Ring(CX + 2, GROUND, 40, GOLD[3], 16, sq=0.25))
+                fx.add(sparks(rng, CX + 2, GROUND - 2, 50, 3.8, dir=-math.pi / 2, spread=1.3))
+                shake_left, shake_amp = 10, 1.8
+            if f_src == fr(SPEAR_BACK):                                    # 手に雷槍が戻る
+                fx.add(sparks(rng, hand[0], hand[1], 24, 2.6))
+                fx.add(Crackle(lambda: live["hand"], 14, r=8, n=2, seed=87, h=20))
             if fr(ULT_LAND + 0.4) <= f_src < fr(14.4) and f_src % 4 == 0:   # 突き立った跡から上る火の粉と煙
                 xx = X_ULT + CX + rng.uniform(-8, 8)
                 fx.add(fx5.Particles([(xx, GROUND - 4, rng.uniform(-0.2, 0.2), -rng.uniform(0.4, 0.9), 40,
@@ -596,10 +676,10 @@ def build(write, only=None):
 
         if only is None or f_src in only:
             dark = 0.0                                                     # 雷雲：空が暗くなる
-            if SKY0 <= t < 13.9:
-                dark = min(1.0, (t - SKY0) / 0.3) * (1 - max(0.0, (t - 13.5) / 0.4))
+            if SKY0 <= t < 14.1:
+                dark = min(1.0, (t - SKY0) / 0.3) * (1 - max(0.0, (t - 13.7) / 0.4))
             fl_ = 0.0
-            for tb, s_ in [(STRIKE_IN, 0.7), (IMPACT, 0.6), (SKY_BIG, 0.8), (ULT_LAND, 1.0)] + [(x, 0.35) for x in SKYB]:
+            for tb, s_ in [(STRIKE_IN, 0.7), (IMPACT, 0.6), (SKY_BIG, 0.8), (ULT_LAND, 1.0), (RISE[0], 0.5), (DESC[1], 0.5)] + [(x, 0.35) for x in SKYB]:
                 if tb <= t < tb + 0.2:
                     fl_ = max(fl_, s_ * (1 - (t - tb) / 0.2))
             bgf = bg
@@ -625,7 +705,7 @@ def build(write, only=None):
                 body = im
                 lit = (STRIKE_IN <= t < STRIKE_IN + 0.3) or (SPEAR_FORM <= t < SPEAR_FORM + 0.08) or \
                       (BLINK1[0] - 0.12 <= t < BLINK1[0] and (n_out // 2) % 2 == 0) or \
-                      (ULT_FORM <= t < ULT_LAND and (n_out // 3) % 4 == 0)
+                      (RISE[0] <= t < DESC[1] and (n_out // 3) % 4 == 0)
                 if lit:
                     body = Image.blend(im, silhouette(im, (255, 240, 190, 255)), 0.6)   # 雷をまとって明滅
                 st.alpha_composite(body, (int(round(xy[0])), int(round(xy[1]))))
@@ -665,20 +745,24 @@ def build(write, only=None):
                 frame.alpha_composite(pl, (ox, OUT_H - plate.height - 50))
             for t0, tt, hold in titles:
                 tt.draw(frame, int(round((t - t0) * FPS)), hold, side=-1, y=150, margin=40)
+            if cut_left > 0:
+                frame.alpha_composite(cut.frame(CUT_N - cut_left))
             fade = max(0.0, min(1.0, (t - (END - 0.5)) / 0.5)) + max(0.0, 1 - t / 0.25)
             if fade > 0:
                 frame.alpha_composite(Image.new("RGBA", frame.size, (0, 0, 0, int(255 * min(1.0, fade)))))
             if only is None:
                 write(frame.convert("RGB").tobytes())
             else:
-                write((f_src + (0.5 if stop_left > 0 else 0), frame))
+                write((f_src + (CUT_N - cut_left) / 100 if cut_left > 0 else f_src + (0.5 if stop_left > 0 else 0), frame))
         for sk_ in shocks:
             sk_[2] += 1
         shocks = [s_ for s_ in shocks if s_[2] < 14]
         track.append((f_src, hip[0], bx, cx_, vw))
         flash = max(0, flash - 1)
         n_out += 1
-        if stop_left > 0:
+        if cut_left > 0:
+            cut_left -= 1
+        elif stop_left > 0:
             stop_left -= 1
         else:
             f_src += 1
@@ -728,10 +812,15 @@ def cues():
     for tb in SKYB:
         add(tb, "r.laser.impact", "b", 0.8)
     add(SKY_BIG, "r.laser.impact", "b", 1.3)
-    add(ULT_T, "ui.whoosh", "c", 0.9)
-    add(ULT_FORM, "r.ult.charge", "n", 0.9, 12.97)
-    add(ULT_FORM + 0.05, "r.ult.riser", "n", 0.9)
-    add(12.97, "r.ult.fire", "n", 1.0)
+    add(RISE[0], "r.laser.fire", "n", 1.1)
+    add(RISE[0], "r.windstep", "n", 1.0)
+    add(RISE[0] + 0.02, "r.ult.riser", "n", 0.9)
+    add(RISE[0] + 0.1, "x.clash.loop", "n", 0.35, DESC[1])
+    add(ULT_FORM, "r.ult.charge", "n", 0.9, THROW)
+    add(THROW, "r.ult.fire", "n", 1.0)
+    add(DESC[0], "r.vanish", "n", 0.8)
+    add(DESC[1], "r.laser.impact", "n", 0.8)
+    add(SPEAR_BACK, "k.barrier.up", "n", 0.5)
     add(ULT_LAND, "r.final", "b", 1.1)
     add(ULT_LAND, "r.laser.impact", "b", 1.4)
     add(14.9, "hit.light", "b", 0.4)
@@ -799,6 +888,12 @@ def make_audio(track, n, events, wav):
                 mix.play("c.skid", i / FPS, pan_at(i, who), min(1.2, 0.5 + 0.2 * k))
             elif kind == "settle":
                 mix.play("c.rubble", i / FPS, pan_at(i, who), 0.6 * k)
+        elif len(ev) == 2:                                   # カットイン
+            ic = ev[1]
+            mix.play("ui.seam", ic / FPS, 0.0, 1.0)
+            mix.play("ui.whoosh", (ic + 2) / FPS, 0.0, 0.9)
+            mix.play("ui.name", (ic + 12) / FPS, 0.0, 1.1)
+            mix.play("ui.whoosh", (ic + CUT_N - 8) / FPS, 0.0, 0.7)
     return mix.render(wav, n / FPS)
 
 
@@ -824,7 +919,7 @@ def main():
         i = sys.argv.index("--sheet")
         ts = [float(x) for x in sys.argv[i + 1:]] or [0.5, 0.9, 1.35, 1.5, 1.9, 2.53, 3.31, 3.87, 4.70, 5.0, 5.7, 5.95,
                                                       6.04, 6.5, 7.17, 7.5, 8.15, 8.4, 8.80, 8.96, 9.5, 10.05, 10.21,
-                                                      11.06, 11.72, 12.4, 12.8, 13.0, 13.12, 13.5, 13.9, 14.7, 15.32, 15.8]
+                                                      11.06, 11.72, 12.4, 12.8, 13.0, 13.2, 13.5, 13.8, 13.9, 14.7, 15.32, 15.8]
         sheet(ts, os.path.join(out, "noa_showcase_sheet.png"))
         return
     silent = os.path.join(out, "_noa_showcase_video.mp4")

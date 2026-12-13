@@ -24,7 +24,7 @@ VH = 608                       # 動画の高さ（1080 幅で 16:9）
 VY = (H - VH) // 2             # 動画の上端
 BAND = VY                      # 上下の帯の高さ
 
-NAMES = {"rumina": "影環ルミナ", "shizuku": "鳴海 しずく", "yuto": "天ヶ瀬 夕斗", "yui": "墨崎 結", "shion": "紫苑"}
+NAMES = {"rumina": "影環ルミナ", "shizuku": "鳴海 しずく", "yuto": "天ヶ瀬 夕斗", "yui": "墨崎 結", "shion": "紫苑", "noa": "雷神ノア"}
 # キー → (イラスト, 顔の中心 (x, y), 切り出す幅（元画像の px）, 左右反転)。flip は「上の帯で右（動画の中央）を向かせる」ため
 ART = {
     "rumina": ("ref/rumina_vs.png", (600, 430), 1086, True),
@@ -32,9 +32,11 @@ ART = {
     "yuto": ("ref/yuto_vs_art.png", (390, 280), 1000, True),
     "yui": ("ref/yui_vs_art.png", None, None, False),
     "shion": ("ref/shion_vs_art.png", None, None, False),
+    "noa": ("ref/noa_vs_art.png", (300, 330), 1150, True),
 }
 ALT = {"shizuku": "ref/cutin/cutin_shizuku_bg.png", "yuto": "ref/cutin/cutin_yuto_bg.png",
-       "yui": "ref/cutin/cutin_yui_bg.png", "shion": "ref/cutin/cutin_shion_bg.png", "nagi": "ref/cutin/cutin_nagi_bg.png"}
+       "yui": "ref/cutin/cutin_yui_bg.png", "shion": "ref/cutin/cutin_shion_bg.png", "nagi": "ref/cutin/cutin_nagi_bg.png",
+       "noa": "ref/cutin/cutin_noa_bg.png"}
 
 
 def crop_band(key, alt=False):
