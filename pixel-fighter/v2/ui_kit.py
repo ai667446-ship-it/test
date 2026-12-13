@@ -47,6 +47,8 @@ STYLE = {
                     font=MINCHO, attr="音", title="音紋ノ旅人"),
     "rumina": dict(col=(196, 244, 60), metal=SILVER_SOFT, accent=(242, 255, 184), dark=(10, 14, 8), plate="blade",
                    font=MINCHO, attr="幻", title="影環ノ魔導士"),
+    "noa": dict(col=(240, 190, 60), metal=GOLD_SOFT, accent=(255, 240, 170), dark=(14, 12, 26), plate="blade",
+                font=MINCHO, attr="雷", title="雷鳴ノ切リ札"),
 }
 
 
@@ -159,6 +161,11 @@ def emblem(kind, k=P):
         g = ["....#####", "...#wbb#.", "...#bb#..", "..#bb#...", "..#bbb###", ".#wbbbbb#",
              ".####bb#.", "....#b#..", "...#b#...", "...#b#...", "..##....."]
         pal = {"#": (232, 190, 90), "b": (84, 140, 255), "w": (255, 255, 255)}
+    elif kind == "noa":                      # 特務戦闘部隊「雷鳴」の紋（金の翼と稲妻）
+        g = ["g.............g", "gg....###....gg", "ggg..#yyw#..ggg", ".ggg#yyw#..ggg.", "..gg#yw#..ggg..",
+             "...#yyyyyyy#...", "....##yywy#....", "......#yw#.....", ".....#yw#......", ".....#w#.......",
+             "....##........."]
+        pal = {"#": (232, 182, 60), "y": (255, 214, 80), "w": (255, 252, 220), "g": (200, 140, 30)}
     else:
         g = ["......#......", ".....#p#.....", "..#..#p#..#..", ".#p#.#q#.#p#.", ".#pp#pqp#pp#.",
              "#ppp#pqp#ppp#", "#pppppqppppp#", ".#ppppqpppp#.", "..#########..", ".#ggggggggg#.",

@@ -205,6 +205,12 @@ def draw(look, pose=None):
         coat_b = c.poly([T(15, 3.5), T(9, 6.0 + cf * 0.3), T(-2, 7.5 + cf * 0.7), T(-14, 9.0 + cf * 1.2),
                          T(-21, 10.5 + cf * 1.6), T(-22, 5.0 + cf * 1.4), T(-17, 2.0 + cf), T(2, 2.0)])
         c.add(coat_b, "d", "d", shade=None)
+    if look["outfit"] == "tailcoat":           # 燕尾の上着の後ろ身頃（膝まで 2 枚に割れて、なびく・裾に金の縁）
+        for k_, off in ((0, 0.0), (1, 2.6)):
+            tb = c.poly([T(14, 3.2), T(6, 4.6 + cf * 0.3 + off * 0.3), T(-4, 5.6 + cf * 0.6 + off),
+                         T(-15, 6.4 + cf * 1.1 + off * 1.2), T(-16, 3.0 + cf * 1.0 + off), T(-6, 1.8 + cf * 0.4), T(2, 1.6)])
+            tid_ = c.add(tb, "d" if k_ else "D", "d", shade=None)
+            c.paint(c.line([T(-15.4, 6.2 + cf * 1.1 + off * 1.2), T(-16, 3.0 + cf * 1.0 + off)], 1) & tb, "G", on=tid_)
     leg(hip_b, p["b_thigh"], p["b_shin"], False)
     arm(T(13.2, 1.2), p["b_up"], p["b_low"], False)
 
@@ -223,7 +229,7 @@ def draw(look, pose=None):
         sid = c.add(sk, "K", "k", shade=(2, 1))
         for sd in (-2.4, 0.6, 3.2):
             c.paint(c.line([T(3.0, sd), T(-9.0, sd * 1.25 + cf * 0.4)], 1) & sk, "Q", on=sid)
-    elif look["outfit"] in ("suit", "vest"):   # スカートなし
+    elif look["outfit"] in ("suit", "vest", "tailcoat"):   # スカートなし
         pass
     elif look["outfit"] == "qipao":            # チャイナドレスの短い裾（横に深いスリット・水色の縁）
         sk = c.poly([T(4.5, -4.0), T(4.5, 4.0), T(-3.0, 5.0 + cf * 0.5), T(-8.0, 4.4 + cf * 0.9),
@@ -284,6 +290,18 @@ def draw(look, pose=None):
         for d_ in (8.6, 6.4, 4.2):
             c.dot(*T(d_, -3.9), "v")
         c.paint(c.line([T(7.0, 1.0), T(7.0, 2.6)], 1) & torso, "d", on=tid)
+    elif look["outfit"] == "tailcoat":
+        # 黒いスーツの上着：胸元は V 字に白いシャツと黒いネクタイ、金の縁取りの襟、金のボタン、腰の前は短く切れる
+        c.paint(torso, "D", on=tid)
+        c.paint(c.poly([T(15.4, -3.6), T(15.4, 0.4), T(8.5, -2.8), T(8.5, -4.8)]) & torso, "W", on=tid)
+        c.paint(c.line([T(15.0, -2.4), T(9.0, -3.6)], 1) & torso, "R", on=tid)          # ネクタイ
+        c.paint(c.line([T(15.4, 0.6), T(8.4, -2.8)], 1) & torso, "G", on=tid)           # 襟の金の縁
+        for d_ in (7.4, 5.2):
+            c.dot(*T(d_, -3.9), "G")
+        c.paint(c.line([T(3.0, -3.6), T(3.0, 3.4)], 1) & torso, "d", on=tid)
+        c.paint(c.line([T(13.0, 2.6), T(4.0, 3.0)], 1) & torso, "d", on=tid)
+        fr_ = c.poly([T(3.4, -3.8), T(3.4, 0.0), T(-1.6, -2.6), T(-2.2, -4.4)])          # 前の短い裾
+        c.add(fr_, "D", "d", shade=(1, 0))
     elif look["outfit"] == "qipao":
         # 黒いチャイナドレス：首から脇へ斜めの水色の縁取り・飾りボタン・胸の水色の紋
         c.paint(c.line([T(15.4, -2.4), T(13.0, -1.0), T(11.0, 1.2)], 1) & torso, "L", on=tid)
@@ -337,6 +355,10 @@ def draw(look, pose=None):
     elif look["outfit"] == "kimono":            # 着物の襟（首の後ろ）
         c.add(c.poly([T(17.8, -0.4), T(17.6, 2.0), T(15.2, 2.4), T(15.4, -1.6)]), "D", "d", shade=(1, 0))
         c.dot(*T(17.9, -0.6), "Y" if (hd > 1 and look.get("long_haori")) else "W")
+    elif look["outfit"] == "tailcoat":          # 白いシャツの立ち襟＋上着の黒い襟（金の縁）
+        c.add(c.poly([T(17.8, -2.4), T(17.8, 1.6), T(15.6, 2.2), T(15.6, -3.0)]), "W", "w", shade=(1, 0))
+        c.add(c.poly([T(16.4, 0.8), T(16.2, 3.4), T(13.8, 3.6), T(14.0, 1.0)]), "D", "d", shade=(1, 0))
+        c.dot(*T(16.4, 3.2), "G")
     elif look["outfit"] == "vest":              # 白いシャツの襟と水色のリボン
         c.add(c.poly([T(17.8, -2.4), T(17.8, 1.6), T(15.6, 2.2), T(15.6, -3.0)]), "W", "w", shade=(1, 0))
         c.dot(*T(16.0, -3.4), "R")
@@ -365,6 +387,8 @@ def draw(look, pose=None):
         if hd > 1 and p.get("sheathed") and look.get("weapon") == "katana":   # 納めた刀の柄が鞘口から前へ出る
             katana_hd(c, P(a0, -1.5, ang), dict(p, sw=ang, blen=0.0), hand=False)
     _, _, fhand = arm(T(13.2, -0.6), p["f_up"], p["f_low"], True)
+    if look.get("weapon") == "spear":          # 雷槍：sw＝穂先の向き。黒い柄に金の稲妻の筋、金と白のぎざぎざの穂
+        spear(c, fhand, p)
     if look.get("weapon") == "katana" and hd > 1:
         if not p.get("sheathed"):
             katana_hd(c, fhand, p)
@@ -384,6 +408,29 @@ def draw(look, pose=None):
               shade=None, sep=False)
         c.add(c.ellipse(fhand[0], fhand[1], 1.3, 1.3), "S", "s", shade=None)
     return c.image()
+
+
+def spear(c, fhand, p):
+    """雷槍（雷神ノア）。柄の後ろ端は手から 12、穂先は手から 20。光る（"B" 白・"Y" 金・"y" 濃い金）"""
+    sw = p.get("sw", p["f_low"] + 80)
+    if p.get("no_spear"):
+        return
+    butt = P(fhand, -12.0, sw)
+    neck = P(fhand, 14.0, sw)
+    c.add(c.line([butt, neck], 1), "e", "e", shade=None, sep=False)
+    for k in range(0, 24, 3):                                  # 柄に走る金の稲妻の筋（ぎざぎざ）
+        q = P(butt, 1.0 + k, sw)
+        c.dot(*P(q, 0.0 if (k // 3) % 2 else 0.4, sw + 90), "y" if k % 2 else "Y")
+    c.dot(*butt, "Y")
+    c.dot(*P(butt, -1.0, sw), "y")
+    c.add(c.line([P(neck, 1.4, sw + 90), P(neck, 1.4, sw - 90)], 1), "Y", "Y", shade=None, sep=False)   # 口金
+    tip = P(neck, 8.5, sw)
+    head = [P(neck, 0.6, sw + 90), P(P(neck, 2.6, sw), 1.9, sw + 90), P(P(neck, 4.0, sw), 0.6, sw + 90),
+            P(P(neck, 5.2, sw), 1.5, sw + 90), tip, P(P(neck, 5.6, sw), 1.2, sw - 90), P(P(neck, 3.6, sw), 0.3, sw - 90),
+            P(P(neck, 2.2, sw), 1.6, sw - 90), P(neck, 0.6, sw - 90)]
+    hid = c.add(c.poly(head), "Y", "y", shade=None, sep=False)
+    c.paint(c.line([P(neck, 0.8, sw), P(neck, 7.2, sw)], 1) & c.poly(head), "B", on=hid)   # 刃の芯は白く光る
+    c.add(c.ellipse(fhand[0], fhand[1], 1.3, 1.3), "E", "e", shade=None)                   # 黒い手袋
 
 
 def sakura(c, q, mask, pid, petal="n", core="Y"):
