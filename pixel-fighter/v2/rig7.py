@@ -185,7 +185,8 @@ def draw(look, pose=None):
             c.paint(c.poly([T(t1, -2), T(t1, vol + 6 + hs), T(L - 6, vol + 6 + hs), T(L - 6, -2)]) & m, "c", on=hid)
 
     # ---------------------------------------------------------------- 後ろから順に
-    back_hair()
+    if look.get("hair_len") is not None:        # 髪なし（ヘルメットの兵士など）は描かない
+        back_hair()
     if look.get("haori") and hd > 1 and look.get("long_haori"):
         haori_back_hd(c, T, cf)
     elif look.get("haori"):                    # 羽織の後ろ身頃（白・紺の柄、太ももの中ほどまで、なびく）
@@ -229,7 +230,7 @@ def draw(look, pose=None):
         sid = c.add(sk, "K", "k", shade=(2, 1))
         for sd in (-2.4, 0.6, 3.2):
             c.paint(c.line([T(3.0, sd), T(-9.0, sd * 1.25 + cf * 0.4)], 1) & sk, "Q", on=sid)
-    elif look["outfit"] in ("suit", "vest", "tailcoat"):   # スカートなし
+    elif look["outfit"] in ("suit", "vest", "tailcoat", "tactical"):   # スカートなし
         pass
     elif look["outfit"] == "qipao":            # チャイナドレスの短い裾（横に深いスリット・水色の縁）
         sk = c.poly([T(4.5, -4.0), T(4.5, 4.0), T(-3.0, 5.0 + cf * 0.5), T(-8.0, 4.4 + cf * 0.9),
@@ -290,6 +291,16 @@ def draw(look, pose=None):
         for d_ in (8.6, 6.4, 4.2):
             c.dot(*T(d_, -3.9), "v")
         c.paint(c.line([T(7.0, 1.0), T(7.0, 2.6)], 1) & torso, "d", on=tid)
+    elif look["outfit"] == "tactical":
+        # 戦闘服：胸に厚い防弾ベスト（濃い板・ポーチ）、肩の吊りベルト、腰のベルトとバックル
+        c.paint(c.poly([T(15.0, -3.4), T(15.0, 2.6), T(6.0, 3.0), T(6.0, -4.6)]) & torso, "O", on=tid)
+        c.paint(c.line([T(15.0, -3.2), T(6.0, -4.4)], 1) & torso, "o", on=tid)
+        c.paint(c.line([T(14.6, 1.0), T(6.4, 1.2)], 1) & torso, "o", on=tid)            # 吊りベルト
+        for d_ in (9.0, 7.0):                                                            # 前のポーチ
+            c.dot(*T(d_, -4.2), "v")
+        c.paint(c.line([T(4.0, -3.6), T(4.0, 3.4)], 1) & torso, "o", on=tid)            # ベルト
+        c.dot(*T(4.0, -3.6), "V")
+        c.dot(*T(12.6, 2.2), "R")                                                        # 肩の赤い隊章
     elif look["outfit"] == "tailcoat":
         # 黒いスーツの上着：胸元は V 字に白いシャツと黒いネクタイ、金の縁取りの襟、金のボタン、腰の前は短く切れる
         c.paint(torso, "D", on=tid)
@@ -366,6 +377,8 @@ def draw(look, pose=None):
     elif look["outfit"] == "qipao":             # 立ち襟（縁が水色）
         c.add(c.poly([T(18.0, -2.2), T(18.0, 1.6), T(15.4, 2.2), T(15.4, -2.8)]), "D", "d", shade=(1, 0))
         c.add(c.line([T(18.2, -2.2), T(18.2, 1.6)], 1), "L", "L", shade=None, sep=False)
+    elif look["outfit"] == "tactical":          # 戦闘服の立ち襟
+        c.add(c.poly([T(17.8, -2.2), T(17.8, 1.8), T(15.4, 2.4), T(15.4, -2.8)]), "D", "d", shade=(1, 0))
     elif look["outfit"] == "suit":              # 黒い高い襟（縁がライム）
         c.add(c.poly([T(17.8, -2.2), T(17.8, 1.6), T(15.4, 2.2), T(15.4, -2.8)]), "D", "d", shade=(1, 0))
         c.dot(*T(17.8, -2.0), "G")
@@ -387,6 +400,26 @@ def draw(look, pose=None):
         if hd > 1 and p.get("sheathed") and look.get("weapon") == "katana":   # 納めた刀の柄が鞘口から前へ出る
             katana_hd(c, P(a0, -1.5, ang), dict(p, sw=ang, blen=0.0), hand=False)
     _, _, fhand = arm(T(13.2, -0.6), p["f_up"], p["f_low"], True)
+    if look.get("weapon") in ("baton", "knife"):   # 兵士の電撃警棒（先が赤く光る）・大型ナイフ
+        sw = p.get("sw")
+        if sw is None:
+            sw = p["f_low"] + 80
+        if look["weapon"] == "baton":
+            butt = P(fhand, -2.4, sw)
+            tip = P(fhand, 12.5, sw)
+            c.add(c.line([butt, tip], 1), "e", "e", shade=None, sep=False)
+            c.add(c.line([P(fhand, 3.0, sw), P(fhand, 11.0, sw)], 1), "O", "O", shade=None, sep=False)
+            c.dot(*tip, "a")
+            c.dot(*P(fhand, 11.4, sw), "A")
+        else:
+            butt = P(fhand, -2.4, sw)
+            guard = P(fhand, 1.6, sw)
+            tip = P(guard, 8.5, sw)
+            c.add(c.line([butt, guard], 1), "e", "e", shade=None, sep=False)
+            c.add(c.line([P(guard, 1.0, sw + 90), P(guard, 1.0, sw - 90)], 1), "o", "o", shade=None, sep=False)
+            c.add(c.line([P(guard, 0.6, sw), tip], 1), "B", "B", shade=None, sep=False)
+            c.add(c.line([P(P(guard, 0.6, sw), 0.9, sw + 90), P(tip, 0.4, sw + 90)], 1), "V", "V", shade=None, sep=False)
+        c.add(c.ellipse(fhand[0], fhand[1], 1.3, 1.3), "E", "e", shade=None)
     if look.get("weapon") == "spear":          # 雷槍：sw＝穂先の向き。黒い柄に金の稲妻の筋、金と白のぎざぎざの穂
         spear(c, fhand, p)
     if look.get("weapon") == "katana" and hd > 1:
