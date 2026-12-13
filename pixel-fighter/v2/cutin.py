@@ -22,6 +22,7 @@ from poison_title import PoisonTitle
 from ink_title import InkTitle
 from thunder_title import ThunderTitle
 from sound_title import SoundTitle
+from revana_title import RevanaTitle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 1920, 1080
@@ -56,10 +57,15 @@ def _ease_out(u):
 
 
 class CutIn:
-    def __init__(self, name, attr, title, color, side=-1, ink=False):
+    def __init__(self, name, attr, title, color, side=-1, ink=False, art=None, face_y=0.3):
+        """art：人物の切り抜きがないときは、1 枚絵（人物入り）を背景として流す。face_y は顔の高さ（絵の高さに対する割合）"""
         d = os.path.join(HERE, "ref", "cutin")
-        self.char = chroma(os.path.join(d, f"cutin_{name}.png"))
-        self.bg = Image.open(os.path.join(d, f"cutin_{name}_bg.png")).convert("RGBA")
+        if art is not None:
+            self.char = None
+            self.bg = Image.open(os.path.join(HERE, art)).convert("RGBA")
+        else:
+            self.char = chroma(os.path.join(d, f"cutin_{name}.png"))
+            self.bg = Image.open(os.path.join(d, f"cutin_{name}_bg.png")).convert("RGBA")
         self.attr, self.title, self.col, self.side, self.ink = attr, title, color, side, ink
         self.name = name
         # 帯の大きさに合わせて拡大
@@ -67,13 +73,18 @@ class CutIn:
         self.bg = self.bg.resize((bw, int(self.bg.height * bw / self.bg.width)), Image.LANCZOS)
         if side > 0:
             self.bg = self.bg.transpose(Image.FLIP_LEFT_RIGHT)
-        ch = int(H * 0.98)
-        self.char = self.char.resize((int(self.char.width * ch / self.char.height), ch), Image.LANCZOS)
+        self.bg_y = (H - self.bg.height) // 2
+        if self.char is None:                                  # 顔を帯の中ほどに
+            self.bg_y = int(min(0, max(H - self.bg.height, H / 2 - 30 - self.bg.height * face_y)))
+        else:
+            ch = int(H * 0.98)
+            self.char = self.char.resize((int(self.char.width * ch / self.char.height), ch), Image.LANCZOS)
         self.text = self._title_image()
         self.ptitle = (PoisonTitle(title, attr, q=6, size=30) if name == "shion" else
                        InkTitle(title, attr, q=6, size=30) if name == "yui" else
                        ThunderTitle(title, attr, q=6, size=32) if name == "yuto" else
-                       SoundTitle(title, attr, q=6, size=32) if name == "shizuku" else None)   # 属性ごとの動く技名
+                       SoundTitle(title, attr, q=6, size=32) if name == "shizuku" else
+                       RevanaTitle(title, attr, q=6, size=32) if name == "revana" else None)   # 属性ごとの動く技名
         rng = np.random.default_rng(7)
         self.lines = [(rng.uniform(0, 1), rng.uniform(0.05, 0.95), rng.uniform(140, 420), rng.uniform(2, 7),
                        rng.uniform(0.6, 1.4)) for _ in range(34)]
@@ -112,7 +123,7 @@ class CutIn:
         # 中身：背景（ゆっくり）→ 集中線 → 人物（速く）→ 技名
         lay = Image.new("RGBA", (W, H), (240, 236, 228, 255) if self.ink else (16, 10, 28, 255))
         bx = int(-(self.bg.width - W) * (0.15 + 0.5 * u)) if s < 0 else int(-(self.bg.width - W) * (0.65 - 0.5 * u))
-        lay.alpha_composite(self.bg, (bx, (H - self.bg.height) // 2))
+        lay.alpha_composite(self.bg, (bx, self.bg_y))
         d = ImageDraw.Draw(lay)
         for x0, y0, ln, w, sp in self.lines:
             x = ((x0 + u * sp * 2.2) % 1.3 - 0.15) * W
@@ -122,12 +133,13 @@ class CutIn:
             col = (20, 20, 26, 150) if self.ink else (255, 255, 255, 120)
             d.line([(x, y), (x - s * ln, y)], fill=col, width=int(w))
         slide = _ease_out(min(1.0, i / 12))
-        cw = self.char.width
+        cw = self.char.width if self.char is not None else 0
         if s < 0:
             cx = int(-cw * 0.35 + (W * 0.02 + cw * 0.35) * slide + 60 * u)
         else:
             cx = int(W + cw * 0.35 - (W * 0.02 + cw * 0.35 + cw) * slide - 60 * u)
-        lay.alpha_composite(self.char, (cx, (H - self.char.height) // 2 + 20))
+        if self.char is not None:
+            lay.alpha_composite(self.char, (cx, (H - self.char.height) // 2 + 20))
         ts = _ease_out(min(1.0, max(0.0, (i - 6) / 12)))
         tw, th = self.text.size
         if s < 0:

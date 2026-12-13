@@ -151,6 +151,8 @@ def draw(look, pose=None):
             c.dot(*P(hand, 0.9, a_low), "S" if front else "s")
             if front:
                 c.dot(*P(wr, 0.2, a_low), "Y")
+        elif look.get("glove"):                 # 黒い手袋（ドット 1 倍）
+            c.add(c.ellipse(hand[0], hand[1], 1.4, 1.4), "E" if front else "e", "e", shade=None)
         else:
             c.add(c.ellipse(hand[0], hand[1], 1.3, 1.3), "S" if front else "s", "s", shade=None)
         return el, wr, hand
@@ -206,6 +208,15 @@ def draw(look, pose=None):
         coat_b = c.poly([T(15, 3.5), T(9, 6.0 + cf * 0.3), T(-2, 7.5 + cf * 0.7), T(-14, 9.0 + cf * 1.2),
                          T(-21, 10.5 + cf * 1.6), T(-22, 5.0 + cf * 1.4), T(-17, 2.0 + cf), T(2, 2.0)])
         c.add(coat_b, "d", "d", shade=None)
+    if look["outfit"] == "demon":              # 紫のぼろ布のマント（膝下まで・裾はぎざぎざ）
+        pts = [T(17, 3.5), T(9, 6.5 + cf * 0.3), T(-2, 8.5 + cf * 0.7), T(-12, 10.0 + cf * 1.2)]
+        for k_ in range(7):
+            u = k_ / 6
+            pts.append(T(-22 + (3.5 if k_ % 2 else 0), 10.5 + cf * 1.6 - u * 9.0))
+        pts += [T(-14, 1.6 + cf), T(2, 2.0)]
+        cb = c.poly(pts)
+        cbid = c.add(cb, "V", "v", shade=(2, 1))
+        c.paint(c.line([T(12, 5.0), T(-4, 7.2 + cf * 0.6), T(-18, 8.6 + cf * 1.3)], 1) & cb, "v", on=cbid)
     if look["outfit"] == "tailcoat":           # 燕尾の上着の後ろ身頃（膝まで 2 枚に割れて、なびく・裾に金の縁）
         for k_, off in ((0, 0.0), (1, 2.6)):
             tb = c.poly([T(14, 3.2), T(6, 4.6 + cf * 0.3 + off * 0.3), T(-4, 5.6 + cf * 0.6 + off),
@@ -230,7 +241,7 @@ def draw(look, pose=None):
         sid = c.add(sk, "K", "k", shade=(2, 1))
         for sd in (-2.4, 0.6, 3.2):
             c.paint(c.line([T(3.0, sd), T(-9.0, sd * 1.25 + cf * 0.4)], 1) & sk, "Q", on=sid)
-    elif look["outfit"] in ("suit", "vest", "tailcoat", "tactical"):   # スカートなし
+    elif look["outfit"] in ("suit", "vest", "tailcoat", "tactical", "blazer", "demon"):   # スカートなし
         pass
     elif look["outfit"] == "qipao":            # チャイナドレスの短い裾（横に深いスリット・水色の縁）
         sk = c.poly([T(4.5, -4.0), T(4.5, 4.0), T(-3.0, 5.0 + cf * 0.5), T(-8.0, 4.4 + cf * 0.9),
@@ -301,7 +312,15 @@ def draw(look, pose=None):
         c.paint(c.line([T(4.0, -3.6), T(4.0, 3.4)], 1) & torso, "o", on=tid)            # ベルト
         c.dot(*T(4.0, -3.6), "V")
         c.dot(*T(12.6, 2.2), "R")                                                        # 肩の赤い隊章
-    elif look["outfit"] == "tailcoat":
+    elif look["outfit"] == "demon":
+        # 悪魔の裸の上半身：黒い肌に灰紫の筋肉の線（胸・腹筋）、腰に紫の布
+        c.paint(torso, "K", on=tid)
+        c.paint(c.line([T(13.6, -3.4), T(11.6, -1.0), T(13.0, 1.6)], 1) & torso, "Q", on=tid)      # 胸
+        for d_ in (9.6, 7.4, 5.4):                                                                # 腹筋
+            c.paint(c.line([T(d_, -3.6), T(d_, -1.2)], 1) & torso, "Q", on=tid)
+        c.paint(c.line([T(10.4, -2.2), T(4.4, -2.2)], 1) & torso, "k", on=tid)
+        c.paint(c.line([T(3.4, -3.6), T(3.4, 3.4)], 1) & torso, "V", on=tid)                      # 腰布
+    elif look["outfit"] in ("tailcoat", "blazer"):
         # 黒いスーツの上着：胸元は V 字に白いシャツと黒いネクタイ、金の縁取りの襟、金のボタン、腰の前は短く切れる
         c.paint(torso, "D", on=tid)
         c.paint(c.poly([T(15.4, -3.6), T(15.4, 0.4), T(8.5, -2.8), T(8.5, -4.8)]) & torso, "W", on=tid)
@@ -366,7 +385,10 @@ def draw(look, pose=None):
     elif look["outfit"] == "kimono":            # 着物の襟（首の後ろ）
         c.add(c.poly([T(17.8, -0.4), T(17.6, 2.0), T(15.2, 2.4), T(15.4, -1.6)]), "D", "d", shade=(1, 0))
         c.dot(*T(17.9, -0.6), "Y" if (hd > 1 and look.get("long_haori")) else "W")
-    elif look["outfit"] == "tailcoat":          # 白いシャツの立ち襟＋上着の黒い襟（金の縁）
+    elif look["outfit"] == "demon":             # 肩にかかる紫のぼろ布のマント
+        c.add(c.poly([T(18.0, 2.4), T(17.4, 5.6), T(12.0, 6.4), T(12.6, 2.0)]), "V", "v", shade=(1, 1))
+        c.add(c.poly([T(17.6, -2.6), T(17.6, 1.0), T(15.4, 1.6), T(15.2, -3.2)]), "V", "v", shade=(1, 0))
+    elif look["outfit"] in ("tailcoat", "blazer"):  # 白いシャツの立ち襟＋上着の黒い襟（金の縁）
         c.add(c.poly([T(17.8, -2.4), T(17.8, 1.6), T(15.6, 2.2), T(15.6, -3.0)]), "W", "w", shade=(1, 0))
         c.add(c.poly([T(16.4, 0.8), T(16.2, 3.4), T(13.8, 3.6), T(14.0, 1.0)]), "D", "d", shade=(1, 0))
         c.dot(*T(16.4, 3.2), "G")
