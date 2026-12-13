@@ -16,7 +16,14 @@
   8.5        2 人が正面から → 雷槍連撃：4 連の突きで 1 人を押し込み、締めの突きで後ろの 1 人ごと吹き飛ばす
   9.5        背後の 2 人 → 雷閃跳：跳んでかわし、急降下の突きで床ごと 2 人を撃ち抜く
   10.8       最後の 2 人 → 必殺 雷神ノ裁：カットイン → 下半身を雷に変えて空へ → 大槍を落として 2 人を舞台の端へ
-  13.2–      槍を突き立て、光の粒に還す。「任務完了」
+  ── 第三波：アビスコード幹部 レヴァナ（焔蝶の魔女）。大技の直後で息の上がったノアは押されるが、引き分けに持ち込む
+  12.9       炎の蝶が舞い始め、蝶の群れが集まってレヴァナが現れる（くわえ煙草）
+  14.1       ノアの雷迅突 → 貫いたのは幻（幻夢ノ檻）：幻は蝶に散り、ノアは紫の檻に囚われる
+  14.8       焔蝶乱舞：蝶の群れが次々とノアに当たって爆ぜ、吹き飛ばされて膝をつく
+  16.7       蝕の花園：足もとに花が咲き、雷幕を張って耐えるが、蝕まれて砕ける（槍の光が揺らぐ）
+  18.0       終焔の蝶：背後に巨大な炎の蝶 → ノアは立ち上がり残る雷をすべて込めた雷迅突でぶつかる
+  18.8–19.4  ぶつかり合い → 大爆発で 2 人とも弾き飛ばされる（ノアは槍を突き立てて膝をつき、レヴァナは煙草を失う）
+  20.3–      レヴァナは笑って蝶になって消え、ノアの槍も光の粒に還る（引き分け）
 """
 import math
 import os
@@ -31,30 +38,34 @@ import fx5
 import grunt
 import motion
 import noa
+import revana
 import speedfx
 import stage
 import ui_kit
 import vibe_fx as vb
 from anim import FPS, GROUND, TOP, MKey, Spring, bloom, compose_stage, silhouette, SHAKE, OUT_W, OUT_H
-from fight3 import STANCE, WINDUP, CROUCH, PALM, DASH, HIT, SLIDE, BLOWN, LIE, JUMP, AIR_CALL, W
+from fight4 import KNEEL
+from fight3 import G as GY, GUARD, CHARGE_UP, STANCE, WINDUP, CROUCH, PALM, DASH, HIT, SLIDE, BLOWN, LIE, JUMP, AIR_CALL, W
 from fight5 import ksample, draw_char, LEGS, CX, fr
 from fxconf import FX
 from knockfx import KnockFX
 from legs import LegSolver
 from motion import Strike
-from noa_fx import city_stage, Bolt, Crackle, Rune, Pillar, Thrust, Sweep, GiantSpear, sparks, GOLD, CORE
+from noa_fx import city_stage, Bolt, Crackle, Rune, Pillar, Thrust, Sweep, GiantSpear, Dome, sparks, GOLD, CORE
 from cutin import CutIn, N as CUT_N
 from noa_showcase import thunder_legs
 from noa_showcase import (N_DIVE, N_LAND, N_IDLE, N_OPEN, N_KAMAE, N_PRE, N_THRUST, N_THRUST2, N_DASH, N_LOW, N_HIGH, N_BACK,
                           N_SWEEP, N_PLANT, N_PLANT2)
 from raijin_title import RaijinTitle
+from revana_title import RevanaTitle
+from revana_fx import Butterfly, Garden, Cage, GiantButterfly, arc_path, RED, VIO, EMBER
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-END = 15.8
+END = 23.1
 LIE_Y = 25
 
 # ---- 時刻
-SPEAR_FORM, SPEAR_OFF = 2.30, 13.70
+SPEAR_FORM, SPEAR_OFF = 2.30, 21.70
 WAVE = 3.05                                   # 雷鳴波（4 人まとめて）
 SWEEP = 4.64                                  # 迅雷斬（右の 2 人）
 BLINK = (5.20, 5.32)                          # 雷化・瞬雷（消える → 背後へ）
@@ -75,8 +86,28 @@ THUNDER_BODY = (10.88, 12.54)
 SPEAR_BACK = 12.56
 SKY_POS = (-36, -86)
 ULT_X = 28                                    # 大槍の落ちる位置（中央から）
-V_PLANT = 13.20
-CLEAR = 14.05                                 # 任務完了
+V_PLANT = 99.0                                # （決めの突き立ては使わない）
+# 第三波：レヴァナ
+W3 = 12.90                                    # 炎の蝶が舞い始める
+R_APPEAR = (13.35, 13.85)                     # 蝶が集まって現れる（幻）
+DASH3 = (14.12, 14.20)
+ILLU_HIT = 14.20                              # 貫いたのは幻
+R_REAL = 14.50                                # 本物が離れた所に現れる
+CAGE = (14.38, 15.45)                         # 幻夢ノ檻
+R_CAST1 = 14.88                               # 焔蝶乱舞
+BF_HITS = [15.12, 15.22, 15.32]
+BF_FIN = 15.45
+GARDEN = 16.75                                # 蝕の花園
+DOME3 = (16.85, 17.50)                        # 雷幕で耐える
+CORRODE = 17.50                               # 蝕まれて砕ける
+FLICK = (17.50, 18.05)                        # 槍の光が揺らぐ
+R_FINAL = 18.05                               # 終焔の蝶
+GB_GO = 18.65
+CLASH = (18.80, 19.40)
+BOOM = 19.40
+R_VANISH = 21.25
+VCOL = [VIO[3], VIO[2], VIO[1], VIO[0]]       # 紫の稲妻（Bolt の色）
+RCOL = [RED[3], RED[2], RED[1], RED[0]]
 
 # ---- 兵士のポーズ
 G_ST = W(STANCE, sw=205)
@@ -89,8 +120,43 @@ G_JUMP = W(JUMP, sw=230)
 G_AIR = W(AIR_CALL, sw=265, face="shout")
 G_HIT = W(HIT, sw=230)
 G_LIE = W(LIE, face="closed")
+N_TIRED = W(CROUCH, lean=10, hip=(0, -22.0), sw=100, face="normal")
+N_TIRED2 = W(N_TIRED, lean=7, hip=(0, -23.0))
+N_GUARD3 = W(GUARD, sw=275, face="normal")
+N_HIT3 = W(HIT, sw=230)
+N_KPLANT = W(KNEEL, sw=95, f_up=110, f_low=130, face="shout")
+N_KPLANT2 = W(KNEEL, sw=95, f_up=110, f_low=130, face="closed")
+N_KNEEL2 = W(KNEEL, sw=120, lean=26, face="closed")
+N_KAMAE_G = W(N_KAMAE, face="glow")
+PN = dict(blown=W(BLOWN, sw=250), slide=W(SLIDE, sw=150, skid=True), skid=W(CROUCH, lean=22, sw=150, skid=True))
+# レヴァナ
+R_REST = W(STANCE, lean=-4, hip=(0, -28.0), f_foot=(-3, GY), b_foot=(4, GY), f_up=96, f_low=104, b_up=86, b_low=96)
+R_SMOKE = W(R_REST, f_up=160, f_low=262)
+R_SMILE = W(R_SMOKE, face="smile")
+R_RAISE = W(CHARGE_UP, face="glow")
+R_PALM = W(PALM, face="glow")
+R_POINT = W(R_REST, f_up=150, f_low=160, face="glow")
+R_LAUGH = W(R_REST, lean=-12, face="laugh", f_up=110, f_low=150)
+R_HIT = W(HIT, face="closed")
+R_HURT = W(CROUCH, lean=16, face="nocig")
+R_STAND = W(R_REST, face="nocig")
 PG = dict(blown=W(BLOWN, sw=240), slide=W(SLIDE, sw=160, skid=True), skid=W(CROUCH, lean=22, sw=160, skid=True),
           stand=G_ST)
+
+
+def knock_n(add, t0, x0, d, end, h=20):
+    """ノアが吹き飛ばされる（倒れずに end の姿勢で止まる）"""
+    s = 1 if d > 0 else -1
+    r = lambda a: -s * a
+    add(t0 + 0.09, PN["blown"], (x0 + 0.42 * d, -h * 0.55), squash=-0.18, ease="out2")
+    add(t0 + 0.20, W(PN["blown"], lean=-10), (x0 + 0.60 * d, -h * 0.8), rot=r(40), squash=-0.08, ease="out")
+    add(t0 + 0.29, PN["slide"], (x0 + 0.70 * d, 0), rot=r(90), squash=0.22, ease="in2")
+    add(t0 + 0.2901, PN["slide"], (x0 + 0.70 * d, 0), rot=0, squash=0.22)
+    add(t0 + 0.42, PN["blown"], (x0 + 0.82 * d, -h * 0.45), rot=r(250), ease="out2")
+    add(t0 + 0.52, PN["slide"], (x0 + 0.90 * d, 0), rot=r(360), squash=0.15, ease="in2")
+    add(t0 + 0.5201, PN["slide"], (x0 + 0.90 * d, 0), rot=0, squash=0.15)
+    add(t0 + 0.96, PN["skid"], (x0 + d, 0), ease="out")
+    add(t0 + 1.14, end, (x0 + d, 0), ease="out")
 
 
 def knock(add, t0, x0, d, h=22, ko=False):
@@ -171,12 +237,33 @@ def n_keys():
     add(THROW, N_DIVE, (SKY_POS[0] + 4, SKY_POS[1]), ease="in")
     add(DESC[0], N_DIVE, (SKY_POS[0] + 4, SKY_POS[1]))
     add(DESC[1], N_LAND, (-40, 0), ease="in2")
-    add(DESC[1] + 0.22, N_LAND, (-40, 0))
-    add(DESC[1] + 0.42, N_KAMAE, (-40, 0), ease="out")
-    add(V_PLANT - 0.2, N_KAMAE, (-40, 0))
-    add(V_PLANT, N_PLANT, (-40, 0), ease="in")                     # 決め
-    add(SPEAR_OFF + 0.2, N_PLANT2, (-40, 0), ease="out")
-    add(END + 1, N_PLANT2, (-40, 0))
+    add(DESC[1] + 0.30, N_LAND, (-40, 0))
+    add(12.95, N_TIRED, (-40, 0), ease="out")                      # ── 第三波：大技の直後で息が上がる
+    add(13.30, N_TIRED2, (-40, 0), ease="io")
+    add(13.60, N_TIRED, (-40, 0), ease="io")
+    add(13.90, N_KAMAE, (-40, 0), ease="out")
+    add(14.04, N_LOW, (-40, 0), ease="out")                        # 雷迅突 → 幻を貫く
+    add(DASH3[0], N_DASH, (-36, 0), ease="in")
+    add(DASH3[1] - 0.001, N_DASH, (30, 0), ease="lin")
+    add(DASH3[1], N_THRUST, (34, 0), ease="out2")
+    add(14.40, N_THRUST2, (34, 0))
+    add(14.55, N_GUARD3, (34, 0), ease="out")                      # 幻夢ノ檻
+    add(BF_FIN - 0.01, N_GUARD3, (34, 0))
+    add(BF_FIN, N_HIT3, (34, 0))                                   # 焔蝶乱舞で吹き飛ぶ → 膝をつく
+    knock_n(add, BF_FIN, 34, -66, W(KNEEL, sw=120, face="normal"))
+    add(16.80, N_KPLANT, (-32, 0), ease="out")                     # 雷幕で耐える
+    add(CORRODE - 0.01, N_KPLANT, (-32, 0))
+    add(CORRODE, N_HIT3, (-34, 0))
+    add(17.72, N_KNEEL2, (-36, 0), ease="out")
+    add(18.20, N_KNEEL2, (-36, 0))
+    add(18.48, N_KAMAE_G, (-36, 0), ease="out")                    # 立ち上がり、残る雷をすべて込める
+    add(18.66, N_LOW, (-36, 0), ease="out")
+    add(18.74, N_DASH, (-30, 0), ease="in")
+    add(CLASH[0], N_THRUST2, (-8, 0), ease="in")
+    add(BOOM - 0.01, N_THRUST2, (-4, 0))
+    add(BOOM, N_HIT3, (-4, 0))
+    knock_n(add, BOOM, -4, -82, N_KPLANT2)                         # 膝をつき、槍を突き立てて耐える
+    add(END + 1, N_KPLANT2, (-86, 0))
     return k
 
 
@@ -393,6 +480,49 @@ def h6_keys():
     return k
 
 
+def r_keys():
+    """レヴァナ（左向き）"""
+    k = []
+    add = lambda *a, **kw: k.append(MKey(*a, **kw))
+    add(0.00, R_SMOKE, (60, 0))
+    add(13.95, R_SMOKE, (60, 0))
+    add(14.10, R_SMILE, (60, 0), ease="out")
+    add(ILLU_HIT, R_SMILE, (60, 0))
+    add(ILLU_HIT + 0.001, R_LAUGH, (112, 0))                       # 本物は離れた所にいた
+    add(R_REAL + 0.12, R_LAUGH, (112, 0))
+    add(14.72, R_SMILE, (112, 0), ease="out")
+    add(14.80, R_RAISE, (110, 0), ease="out")
+    add(R_CAST1, R_PALM, (106, 0), ease="in")                      # 焔蝶乱舞
+    add(15.60, R_PALM, (106, 0))
+    add(15.85, R_SMOKE, (106, 0), ease="out")
+    add(16.55, R_SMOKE, (90, 0), ease="io")                        # ゆっくり歩み寄る
+    add(16.70, R_POINT, (90, 0), ease="out")                       # 蝕の花園
+    add(17.30, R_POINT, (90, 0))
+    add(17.55, R_LAUGH, (90, 0), ease="out")
+    add(18.00, R_LAUGH, (90, 0))
+    add(18.15, R_RAISE, (94, 0), ease="out")                       # 終焔の蝶
+    add(GB_GO - 0.02, R_RAISE, (94, 0))
+    add(GB_GO + 0.08, R_PALM, (90, 0), ease="in")
+    add(BOOM - 0.01, R_PALM, (88, 0))
+    add(BOOM, R_HIT, (88, 0))                                      # 爆発で弾き飛ばされる
+    add(BOOM + 0.10, W(BLOWN, face="closed"), (108, -12), ease="out2")
+    add(BOOM + 0.24, W(SLIDE, skid=True, face="closed"), (126, 0), ease="in2")
+    add(BOOM + 0.60, W(CROUCH, lean=22, skid=True, face="nocig"), (136, 0), ease="out")
+    add(20.40, R_HURT, (136, 0))
+    add(20.75, R_STAND, (136, 0), ease="out")
+    add(20.95, R_LAUGH, (136, 0), ease="out")                      # 笑って
+    add(END + 1, R_LAUGH, (136, 0))
+    return k
+
+
+def rv_visible(t):
+    return R_APPEAR[1] <= t < ILLU_HIT or R_REAL <= t < R_VANISH
+
+
+def rv_cig(t, face):
+    return face in ("normal", "smile", "glow") and t < BOOM
+
+
 GRUNTS = [  # (名前, 見た目, キーフレーム, 右を向く間)
     ("g1", grunt.BATON, g1_keys, lambda t: t < 5.52),
     ("g2", grunt.KNIFE, g2_keys, lambda t: False),
@@ -418,21 +548,29 @@ for _c in WAVE2:
 HITS = [(WAVE, "wave", ["g1", "g2", "g3", "g4"], 3, 9), (SWEEP, "sweep", ["g2", "g3"], 2, 7),
         (DASH1[1], "thrust", ["g4"], 2, 6), (SKY_HIT, "sky", ["g1"], 3, 9)] + \
        [(t_, "jab", ["h5"], 1, 2) for t_ in C2] + [(C2F, "thrust2", ["h5"], 2, 6), (C2F + 0.03, "bump", ["h3"], 2, 4),
-        (IMPACT2, "dive", ["h1", "h2"], 2, 7), (ULT_LAND, "ult", ["h4", "h6"], 3, 10)]
+        (IMPACT2, "dive", ["h1", "h2"], 2, 7), (ULT_LAND, "ult", ["h4", "h6"], 3, 10)] + \
+       [(ILLU_HIT, "illusion", ["r"], 2, 6)] + [(t_, "bfly", ["n"], 1, 2) for t_ in BF_HITS] + \
+       [(BF_FIN, "bfly2", ["n"], 2, 7), (CORRODE, "corrode", ["n"], 2, 6), (BOOM, "boom", ["n", "r"], 3, 12)]
 KNOCKS = {(WAVE, "g1"), (WAVE, "g2"), (WAVE, "g3"), (WAVE, "g4"), (SWEEP, "g2"), (SWEEP, "g3"), (DASH1[1], "g4"),
-          (C2F, "h5"), (C2F + 0.03, "h3"), (IMPACT2, "h1"), (IMPACT2, "h2"), (ULT_LAND, "h4"), (ULT_LAND, "h6")}
+          (C2F, "h5"), (C2F + 0.03, "h3"), (IMPACT2, "h1"), (IMPACT2, "h2"), (ULT_LAND, "h4"), (ULT_LAND, "h6"),
+          (BF_FIN, "n"), (BOOM, "n"), (BOOM, "r")}
+SKID_N = [(BF_FIN + 0.52, BF_FIN + 1.0), (BOOM + 0.52, BOOM + 1.0)]
+SKID_R = [(BOOM + 0.24, BOOM + 0.6)]
 STRIKES = [Strike(WAVE - 0.02, "punch", 1.2, 0.08), Strike(SWEEP, "punch", 1.1, 0.08),
            Strike(DASH1[1], "punch", 1.1, 0.07)] + [Strike(t_, "punch", 0.9, 0.05) for t_ in C2] + \
           [Strike(C2F, "punch", 1.2, 0.08), Strike(THROW, "throw", 1.2, 0.10)]
 TITLES = [(2.80, "雷鳴波", 48), (4.36, "迅雷斬", 26), (5.06, "雷化・瞬雷", 16), (5.52, "雷迅突", 30), (6.32, "天雷召", 60),
-          (8.48, "雷槍連撃", 44), (9.48, "雷閃跳", 34)]
+          (8.48, "雷槍連撃", 44), (9.48, "雷閃跳", 34), (16.80, "雷幕", 30), (18.52, "雷迅突", 58)]
+R_TITLES = [(14.24, "幻夢ノ檻", 30), (14.78, "焔蝶乱舞", 48), (16.70, "蝕の花園", 44), (18.05, "終焔の蝶", 76)]
 
 
 def hidden(t):
-    return BLINK[0] <= t < BLINK[1] or DASH1[0] <= t < DASH1[1]
+    return BLINK[0] <= t < BLINK[1] or DASH1[0] <= t < DASH1[1] or DASH3[0] <= t < DASH3[1]
 
 
 def spear_on(t):
+    if FLICK[0] <= t < FLICK[1] and int(t * 30) % 3 == 0:          # 蝕まれて槍の光が揺らぐ
+        return False
     return SPEAR_FORM + 0.04 <= t < SPEAR_OFF and not (ULT_FORM <= t < SPEAR_BACK)
 
 
@@ -464,9 +602,23 @@ def cam_target(t, nx, gx):
         return CX + 10, GROUND - 50, 1.18
     if t < DESC[1] + 0.1:
         return CX + 10, 124, 1.0
-    if t < V_PLANT - 0.3:
-        return CX + 30, GROUND - 52, 1.05
-    return CX + 10, GROUND - 46, 1.12
+    if t < 13.30:
+        return CX - 10, GROUND - 50, 1.3
+    if t < 14.10:
+        return CX + 12, GROUND - 50, 1.18
+    if t < 15.50:
+        return CX + 50, GROUND - 52, 1.28
+    if t < 16.60:
+        return CX + 20, GROUND - 50, 1.2
+    if t < 18.10:
+        return CX + 22, GROUND - 52, 1.18
+    if t < CLASH[0]:
+        return CX + 30, GROUND - 58, 1.1
+    if t < BOOM:
+        return CX + 30, GROUND - 50, 1.38
+    if t < BOOM + 1.2:
+        return CX + 25, GROUND - 50, 1.05
+    return CX + 25, GROUND - 46, 1.1
 
 
 def mission_card():
@@ -478,23 +630,9 @@ def mission_card():
     return im
 
 
-def wave2_banner():
-    a = ui_kit.dot_label("増援接近", 40, (255, 210, 200), bg=(120, 20, 24))
-    b = ui_kit.text("第二波", ui_kit.MINCHO, 120, bands=[(255, 236, 228), (255, 150, 130), (220, 60, 50), (150, 24, 24)],
-                    rim=(60, 0, 0), shear=0.12)
-    im = Image.new("RGBA", (max(a.width, b.width) + 10, a.height + b.height + 8))
-    im.alpha_composite(a, ((im.width - a.width) // 2, 0))
-    im.alpha_composite(b, ((im.width - b.width) // 2, a.height + 8))
-    return im
-
-
-def clear_stamp():
-    return ui_kit.text("任務完了", ui_kit.MINCHO, 150, bands=ui_kit.GOLD, rim=(120, 70, 10), shear=0.12)
-
-
 # ------------------------------------------------------------------ 組み立て
 def build(write, only=None):
-    keys = {"n": n_keys()}
+    keys = {"n": n_keys(), "r": r_keys()}
     for name, mod, kf, _ in GRUNTS:
         keys[name] = kf()
     hits = {fr(t): (kind, tg, fl, stop, t) for t, kind, tg, fl, stop in HITS}
@@ -518,7 +656,10 @@ def build(write, only=None):
     live, flash = {}, {c: 0 for c in keys}
     track, events = [], []
     titles = [(t0, RaijinTitle(nm, "雷術", q=4), hold) for t0, nm, hold in TITLES]
-    card, stamp, banner = mission_card(), clear_stamp(), wave2_banner()
+    card = mission_card()
+    rtitles = [(t0, RevanaTitle(nm), hold) for t0, nm, hold in R_TITLES]
+    plate = ui_kit.name_plate("revana", "レヴァナ", 1, size=110)
+    gb = None
     cut = CutIn("noa", "必殺", "雷神ノ裁", (240, 190, 60), side=-1)
     cut_left, cut_done = 0, False
     f_src, stop_left, n_out = 0, 0, 0
@@ -602,17 +743,53 @@ def build(write, only=None):
             live[name] = (gchest[0], gchest[1] + 4)
             live[name + "v"] = (gvx, gvy)
 
+        live["n"] = (chest[0], chest[1] + 4)
+        live["nv"] = (vx, vy)
+        nhip = hip
+
+        # ---- レヴァナ
+        rp, rpos, rrot, rsq = ksample(keys["r"], t)
+        rp = dict(rp)
+        rsw = rp.get("sw")
+        rp = solvers["r"].step(rp, rpos, rrot, stopped)
+        if rsw is not None:
+            rp["sw"] = rsw
+        for ev in solvers["r"].events:
+            if rv_visible(t):
+                events.append((n_out, "r", ev, 0))
+        solvers["r"].events.clear()
+        rp["hair"] = 1.0 + 0.8 * math.sin(n_out * 0.06)
+        rim, rxy, rhip, rhand, rchest = draw_char(revana, rp, rpos, rrot, 1 + rsq * 0.6, 1 - rsq, False, flash["r"] > 0)
+        rvx = rvy = 0.0
+        if prev["r"] is not None and not stopped:
+            rvx, rvy = rhip[0] - prev["r"][0], rhip[1] - prev["r"][1]
+        prev["r"] = rhip
+        live["r"] = (rchest[0], rchest[1] + 4)
+        live["rv"] = (rvx, rvy)
+        live["rhand"] = rhand
+        mouth = (rchest[0] - 5, rchest[1] - 11)
+        hitpos = {"n": (chest[0], chest[1] + 4), "r": (rchest[0], rchest[1] + 4)}
+        hitpos.update({c: G[c]["chest"] for c in G})
+
         # ---- 当たり
         if new_hit:
             kind, tg, fl, stop, t_hit = new_hit
             for c in tg:
-                g = G[c]
-                hp_ = g["chest"]
-                side = 1 if hp_[0] > hip[0] else -1
-                fx.add(sparks(rng, hp_[0], hp_[1], 30, 4.0, dir=0.0 if side > 0 else math.pi, spread=1.2))
-                fx.add(Crackle(lambda c=c: live[c], 22, r=10, n=2, seed=f_src + len(c), h=12))
-                shocks.append([hp_[0], hp_[1], 0, 0.5, GOLD[2]])
-                if (t_hit, c) in KNOCKS:
+                hp_ = hitpos[c]
+                if c == "n":                                              # ノアが受ける（炎・蝕）
+                    fx.add(fx5.Particles(fx5.burst(rng, hp_[0], hp_[1], 30, 3.6, EMBER, (10, 24), spread=math.pi),
+                                         grav=0.08, drag=0.95))
+                    fx.add(fx5.Ring(hp_[0], hp_[1], 14 + 6 * fl, RED[1], 10, sq=1.0))
+                    shocks.append([hp_[0], hp_[1], 0, 0.4 + 0.15 * fl, RED[2]])
+                elif c == "r":
+                    fx.add(fx5.Particles(fx5.burst(rng, hp_[0], hp_[1], 30, 3.6, EMBER, (10, 24), spread=math.pi),
+                                         grav=0.08, drag=0.95))
+                else:
+                    side = 1 if hp_[0] > hip[0] else -1
+                    fx.add(sparks(rng, hp_[0], hp_[1], 30, 4.0, dir=0.0 if side > 0 else math.pi, spread=1.2))
+                    fx.add(Crackle(lambda c=c: live[c], 22, r=10, n=2, seed=f_src + len(c), h=12))
+                    shocks.append([hp_[0], hp_[1], 0, 0.5, GOLD[2]])
+                if (t_hit, c) in KNOCKS and c != "r":
                     kfx.launch(c, lambda c=c: (live[c][0], live[c][1], *live[c + "v"]))
             shake_left, shake_amp = (24, 3.2) if fl >= 3 else (12, 2.0)
 
@@ -625,6 +802,14 @@ def build(write, only=None):
                     if kind == "crash":
                         shake_left, shake_amp = max(shake_left, int(8 + 5 * k_)), max(shake_amp, 1.0 + 0.8 * k_)
                         zpunch = max(zpunch, 0.03 * k_)
+            sk = any(a <= t < b for a, b in SKID_N)
+            for kind, k_ in kfx.step("n", nhip, pos, vx, vy, sk, False):
+                events.append(("kfx", n_out, "n", kind, k_))
+                if kind == "crash":
+                    shake_left, shake_amp = max(shake_left, int(8 + 5 * k_)), max(shake_amp, 1.0 + 0.8 * k_)
+            if t >= BOOM and f_src % 3 == 0 and BOOM + 0.24 <= t < BOOM + 0.6:      # レヴァナの足もとの土埃
+                fx.add(fx5.Particles(fx5.burst(rng, rhip[0] - 4, GROUND - 1, 4, 1.2, [(150, 140, 160), (110, 104, 120)],
+                                               (14, 24), dir=-math.pi / 2 - 0.4, spread=0.6), grav=0.02, front=False))
             # ==== 兵士の登場
             for name, tl in (("g1", 1.62), ("g2", 1.72), ("h1", 7.95), ("h5", 8.00), ("h2", 8.05), ("h6", 8.10)):
                 if f_src == fr(tl):
@@ -796,12 +981,138 @@ def build(write, only=None):
             if f_src == fr(SPEAR_BACK):
                 fx.add(sparks(rng, hand[0], hand[1], 24, 2.6))
                 fx.add(Crackle(lambda: live["hand"], 14, r=8, n=2, seed=187, h=20))
-            # ==== 決め
-            if f_src == fr(V_PLANT):
-                fx.add(Rune(hip[0], 30, fr(END - V_PLANT) + 30, seed=9))
-                fx.add(fx5.Ring(hip[0], GROUND, 34, GOLD[3], 16, sq=0.25))
-                fx.add(sparks(rng, hand[0], GROUND - 2, 30, 2.8, dir=-math.pi / 2, spread=1.2))
-                shake_left, shake_amp = 8, 1.4
+            # ==== 第三波：レヴァナ
+            if W3 <= t < BOOM and f_src % 9 == 0:                         # 漂う炎の蝶
+                y0_ = rng.uniform(40, GROUND - 40)
+                x0_ = CX + 190 if rng.random() < 0.6 else CX - 190
+                p0_, p1_ = (x0_, y0_), (CX + rng.uniform(-120, 160), y0_ + rng.uniform(-50, 30))
+                fx.add(Butterfly(arc_path(p0_, p1_, rng.uniform(-30, 30), rng, wob=2.0), int(rng.uniform(70, 110)), rng,
+                                 glow=0.12))
+            if f_src == fr(R_APPEAR[0]):                                   # 蝶が集まって姿をなす
+                for j in range(18):
+                    a_ = rng.uniform(0, math.tau)
+                    p0_ = (CX + 60 + math.cos(a_) * 120, GROUND - 30 + math.sin(a_) * 70)
+                    dl_ = j
+                    fx.add(Butterfly(arc_path(p0_, (CX + 60 + rng.uniform(-6, 6), GROUND - 34 + rng.uniform(-14, 14)),
+                                              rng.uniform(-40, 40), rng), fr(R_APPEAR[1] - R_APPEAR[0]) - dl_, rng, delay=dl_))
+            if f_src == fr(R_APPEAR[1]):
+                fx.add(fx5.Ring(rhip[0], GROUND, 30, RED[1], 16, sq=0.25))
+                fx.add(fx5.Particles(fx5.burst(rng, rhip[0], rhip[1] - 10, 40, 2.6, EMBER, (12, 26), spread=math.pi),
+                                     grav=-0.02, drag=0.95))
+            if rv_visible(t) and rv_cig(t, rp.get("face", "normal")) and f_src % 7 == 0:       # 煙草の煙
+                fx.add(fx5.Particles([(mouth[0] + rng.uniform(-1, 1), mouth[1], rng.uniform(-0.25, 0.05),
+                                       -rng.uniform(0.25, 0.5), 46, (150, 140, 150), 1.5)], drag=0.99, front=False))
+            if f_src == fr(DASH3[0]):
+                fx.add(Bolt((hip[0], hip[1] - 10), (CX + 40, hip[1] - 10), life=14, w=3, seed=301, branches=3, jit=4))
+            if f_src == fr(DASH3[1]) - 1:
+                fx.add(Thrust(hand[0], hand[1], 1, length=56, life=10, w=5))
+            if f_src == fr(ILLU_HIT):                                      # 幻は蝶に散る
+                for j in range(20):
+                    a_ = rng.uniform(-1.4, 1.4) - math.pi / 2 * rng.uniform(0, 1)
+                    p0_ = (CX + 60 + rng.uniform(-6, 6), GROUND - 30 + rng.uniform(-20, 16))
+                    p1_ = (CX + 112 + rng.uniform(-10, 10), GROUND - 30 + rng.uniform(-20, 16)) if j < 12 else \
+                          (p0_[0] + math.cos(a_) * 80, p0_[1] + math.sin(a_) * 60)
+                    fx.add(Butterfly(arc_path(p0_, p1_, rng.uniform(-30, 30), rng), fr(R_REAL - ILLU_HIT) + (0 if j < 12 else 20),
+                                     rng, pal=VIO if j % 2 else RED))
+            if f_src == fr(R_REAL):
+                fx.add(fx5.Ring(rhip[0], GROUND, 26, VIO[1], 14, sq=0.25))
+                fx.add(fx5.Particles(fx5.burst(rng, rhip[0], rhip[1] - 10, 30, 2.2, EMBER, (10, 22), spread=math.pi),
+                                     drag=0.95))
+            if f_src == fr(CAGE[0]):                                       # 幻夢ノ檻
+                fx.add(Cage(lambda: (live["n"][0] - 2, 0), 16, fr(CAGE[1] - CAGE[0])))
+            if f_src == fr(R_CAST1 - 0.1):
+                fx.add(fx5.Ring(rhand[0], rhand[1], 16, RED[1], 10, sq=1.0))
+            if f_src == fr(R_CAST1):                                       # 焔蝶乱舞
+                tgt = live["n"]
+                for gi, th in enumerate(BF_HITS + [BF_FIN]):
+                    nb = 6 if th == BF_FIN else 4
+                    for j in range(nb):
+                        dl_ = j
+                        life_ = fr(th) - fr(R_CAST1) - dl_
+                        fx.add(Butterfly(arc_path((rhand[0], rhand[1]), (tgt[0] + rng.uniform(-4, 4), tgt[1] + rng.uniform(-10, 8)),
+                                                  rng.uniform(-36, 36), rng, wob=1.5), life_, rng, delay=dl_,
+                                         scale=2 if th == BF_FIN and j < 2 else 1, glow=0.3))
+            if f_src == fr(GARDEN):                                         # 蝕の花園
+                fx.add(Garden(live["n"][0], 54, fr(0.45), fr(CORRODE + 0.9 - GARDEN), rng))
+                fx.add(fx5.Ring(live["n"][0], GROUND, 50, VIO[1], 16, sq=0.25))
+            if GARDEN <= t < CORRODE and f_src % 5 == 0:
+                xx = live["n"][0] + rng.uniform(-40, 40)
+                fx.add(fx5.Particles([(xx, GROUND - 2, rng.uniform(-0.2, 0.2), -rng.uniform(0.3, 0.8), 26,
+                                       [VIO[1], VIO[2], RED[2]][int(rng.integers(3))], 1)], drag=0.98))
+            if f_src == fr(DOME3[0]):
+                fx.add(Dome(live["n"][0], 26, fr(DOME3[1] - DOME3[0]), rng))
+            if DOME3[0] + 0.1 <= t < DOME3[1] and f_src % 4 == 0:              # 紫の稲妻が雷幕を蝕む
+                a_ = rng.uniform(0.3, 2.8)
+                xn = live["n"][0]
+                fx.add(Bolt((xn + rng.uniform(-40, 40), GROUND), (xn + math.cos(a_) * 26, GROUND - math.sin(a_) * 26),
+                            life=5, w=1, seed=f_src, branches=1, jit=3, col=VCOL))
+            if f_src == fr(CORRODE):
+                xn = live["n"][0]
+                fx.add(fx5.Particles(fx5.burst(rng, xn, GROUND - 14, 60, 3.4, [VIO[0], VIO[1], GOLD[2], VIO[2]], (12, 28),
+                                               spread=math.pi), grav=0.1, drag=0.95))
+                fx.add(fx5.Ring(xn, GROUND - 12, 30, VIO[1], 14, sq=0.8))
+            if FLICK[0] <= t < FLICK[1] and f_src % 6 == 0:
+                fx.add(Crackle(lambda: live["hand"], 4, r=6, n=1, seed=f_src, h=10))
+            if f_src == fr(R_FINAL + 0.05):                                # 終焔の蝶
+                gb = GiantButterfly(rhip[0] + 10, GROUND - 96, 34, fr(0.5), fr(BOOM - R_FINAL) + 2, rng)
+                fx.add(gb)
+                fx.add(fx5.Particles(fx5.burst(rng, rhip[0] + 10, GROUND - 96, 50, 2.4, EMBER, (16, 30), spread=math.pi),
+                                     grav=-0.01, drag=0.96))
+            if gb is not None and not gb.dead:
+                if t < GB_GO:
+                    gb.move(rhip[0] + 10, GROUND - 96 + 3 * math.sin(n_out * 0.1))
+                elif t < CLASH[0]:
+                    u_ = (t - GB_GO) / (CLASH[0] - GB_GO)
+                    gb.move(rhip[0] + 10 + (tip[0] + 30 - rhip[0] - 10) * u_, GROUND - 96 + (tip[1] - GROUND + 96) * u_)
+                else:
+                    gb.move(tip[0] + 30 + rng.uniform(-2, 2), tip[1] + rng.uniform(-2, 2))
+            if 18.20 <= t < 18.70 and f_src % 4 == 0:                       # ノアが残る雷を込める
+                fx.add(Crackle(lambda: live["hip"], 6, r=10, n=3, seed=f_src, h=30))
+            if f_src == fr(18.74):
+                fx.add(Bolt((hip[0], hip[1] - 10), (CX + 10, hip[1] - 10), life=14, w=3, seed=311, branches=3, jit=4))
+                fx.add(sparks(rng, hip[0], GROUND - 2, 20, 2.4, dir=-math.pi / 2 - 0.5, spread=0.6))
+            if CLASH[0] <= t < BOOM:                                         # ぶつかり合い
+                cxp = tip[0] + 10
+                if f_src % 2 == 0:
+                    fx.add(sparks(rng, cxp, tip[1], 8, 3.6, dir=math.pi, spread=1.0))
+                    fx.add(fx5.Particles(fx5.burst(rng, cxp, tip[1], 8, 3.4, EMBER, (8, 18), dir=0.0, spread=1.0),
+                                         grav=0.08, drag=0.95))
+                if f_src % 5 == 0:
+                    fx.add(Bolt((cxp, tip[1]), (cxp + rng.uniform(-50, 50), tip[1] + rng.uniform(-40, 30)), life=4, w=1,
+                                seed=f_src, branches=1))
+                    fx.add(fx5.Ring(cxp, tip[1], 10 + 10 * (t - CLASH[0]) / (BOOM - CLASH[0]), CORE, 6, sq=1.0))
+                if f_src % 3 == 0:
+                    shake_left, shake_amp = max(shake_left, 3), max(shake_amp, 1.2)
+            if f_src == fr(BOOM):                                            # 大爆発
+                cxp = tip[0] + 10
+                if gb is not None:
+                    gb.dead = True
+                for r_, l_, c_ in ((60, 20, CORE), (110, 26, RED[1]), (160, 32, GOLD[3])):
+                    fx.add(fx5.Ring(cxp, tip[1], r_, c_, l_, sq=0.7))
+                fx.add(sparks(rng, cxp, tip[1], 120, 6.0, spread=math.pi, life=(16, 40)))
+                fx.add(fx5.Particles(fx5.burst(rng, cxp, tip[1], 120, 5.4, EMBER, (16, 40), spread=math.pi),
+                                     grav=0.06, drag=0.96))
+                fx.add(Pillar(cxp, 10, life=26, seed=320, top=-40))
+                fx.add(vb.GroundCrack(cxp, rng, grow=16, n=10, reach=120))
+                fx.add(vb.Levitate(cxp, rng, n=12, spread=50, life=70))
+                for j in range(14):
+                    a_ = rng.uniform(-math.pi, 0)
+                    fx.add(Butterfly(arc_path((cxp, tip[1]), (cxp + math.cos(a_) * 140, tip[1] + math.sin(a_) * 90),
+                                              rng.uniform(-30, 30), rng), int(rng.uniform(20, 40)), rng))
+                shocks.append([cxp, tip[1], 0, 1.2, (255, 200, 160)])
+            if BOOM + 0.5 <= t < END and f_src % 5 == 0:                     # 爆心から上る煙と火の粉
+                xx = CX + rng.uniform(-30, 40)
+                fx.add(fx5.Particles([(xx, GROUND - 4, rng.uniform(-0.2, 0.2), -rng.uniform(0.3, 0.8), 50,
+                                       [RED[2], (90, 80, 110), (90, 80, 110)][int(rng.integers(3))], 1.5)], drag=0.99))
+            if f_src == fr(BOOM + 0.10):                                     # 煙草が落ちる
+                fx.add(fx5.Particles([(mouth[0], mouth[1], -0.6, -1.8, 50, (240, 240, 240), 1)], grav=0.12, drag=0.99))
+            if f_src == fr(R_VANISH):                                        # 笑って蝶になって消える
+                for j in range(26):
+                    p0_ = (rhip[0] + rng.uniform(-8, 8), rhip[1] + rng.uniform(-40, 20))
+                    p1_ = (p0_[0] + rng.uniform(-60, 100), p0_[1] - rng.uniform(40, 140))
+                    fx.add(Butterfly(arc_path(p0_, p1_, rng.uniform(-30, 30), rng, wob=2), int(rng.uniform(40, 80)), rng,
+                                     delay=int(rng.uniform(0, 6))))
+                fx.add(fx5.Ring(rhip[0], GROUND, 28, RED[1], 14, sq=0.25))
             if f_src == fr(SPEAR_OFF):                                     # 槍は光の粒に還る
                 pts = []
                 for k_ in range(26):
@@ -851,10 +1162,17 @@ def build(write, only=None):
             for tb, s_ in [(WAVE, 0.8), (SKY_HIT, 1.0), (SPEAR_FORM, 0.3), (IMPACT2, 0.6), (RISE[0], 0.5), (ULT_LAND, 1.0), (DESC[1], 0.5)]:
                 if tb <= t < tb + 0.2:
                     fl_ = max(fl_, s_ * (1 - (t - tb) / 0.2))
+            if BOOM <= t < BOOM + 0.25:
+                fl_ = max(fl_, 1 - (t - BOOM) / 0.25)
+            red_ = 0.0
+            if t >= W3:
+                red_ = min(1.0, (t - W3) / 0.8) * (1 - 0.5 * max(0.0, min(1.0, (t - R_VANISH) / 0.8)))
             bgf = bg
-            if dark > 0 or fl_ > 0:
+            if dark > 0 or fl_ > 0 or red_ > 0:
                 a = np.asarray(bg).astype(np.float32)
                 a[..., :3] *= (1 - 0.55 * dark)
+                if red_ > 0:
+                    a[..., :3] = a[..., :3] * (1 - 0.35 * red_) + np.array([70, 10, 34]) * (0.35 * red_)
                 a[..., :3] += (np.array([255, 226, 150]) - a[..., :3]) * (0.45 * fl_)
                 bgf = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
             L = fx5.Layer(bg.size)
@@ -865,6 +1183,13 @@ def build(write, only=None):
             for c in order:
                 g = G[c]
                 st.alpha_composite(g["im"], (int(round(g["xy"][0])), int(round(g["xy"][1]))))
+            if rv_visible(t):
+                rb = rim
+                if t < ILLU_HIT:                                          # 幻はゆらぐ
+                    rb = Image.blend(rim, silhouette(rim, (190, 110, 250, 255)), 0.12 + 0.1 * math.sin(n_out * 0.4))
+                if R_VANISH - 0.12 <= t:
+                    rb = Image.blend(rim, silhouette(rim, (255, 120, 90, 255)), min(1.0, (t - R_VANISH + 0.12) / 0.12))
+                st.alpha_composite(rb, (int(round(rxy[0])), int(round(rxy[1]))))
             if not hidden(t):
                 if hist and hist[-1][2] > 2.2 and not stopped:            # 金の残像
                     for j, a_ in ((3, 0.18), (2, 0.28), (1, 0.4)):
@@ -875,7 +1200,8 @@ def build(write, only=None):
                 lit = (SPEAR_FORM <= t < SPEAR_FORM + 0.08) or (WAVE - 0.11 <= t < WAVE + 0.1) or \
                       (BLINK[0] - 0.12 <= t < BLINK[0] and (n_out // 2) % 2 == 0) or \
                       (SKY_CALL <= t < SKY_HIT + 0.1 and (n_out // 3) % 4 == 0) or \
-                      (RISE[0] <= t < DESC[1] and (n_out // 3) % 4 == 0)
+                      (RISE[0] <= t < DESC[1] and (n_out // 3) % 4 == 0) or \
+                      (18.2 <= t < 18.7 and (n_out // 3) % 3 == 0) or (CLASH[0] <= t < BOOM and (n_out // 2) % 3 == 0)
                 if lit:
                     body = Image.blend(im, silhouette(im, (255, 240, 190, 255)), 0.6)
                 st.alpha_composite(body, (int(round(xy[0])), int(round(xy[1]))))
@@ -916,28 +1242,25 @@ def build(write, only=None):
             cur = [x_ for x_ in titles if x_[0] <= t]                     # 技名は最新の 1 つだけ
             if cur:
                 t0, tt, hold = cur[-1]
-                tt.draw(frame, int(round((t - t0) * FPS)), hold, side=-1, y=150, margin=40)
-            if W2 <= t < W2 + 1.05:                                        # 第二波の表示
-                u = min(1.0, (t - W2) / 0.12)
-                s_ = 1.5 - 0.5 * (1 - (1 - u) ** 3)
-                al = u * (1 - max(0.0, (t - (W2 + 0.85)) / 0.2))
-                bn = banner.resize((int(banner.width * s_), int(banner.height * s_)), Image.BICUBIC)
-                bn.putalpha(Image.fromarray((np.asarray(bn.getchannel("A")) * al).astype(np.uint8)))
-                if int((t - W2) * 12) % 2 == 0 or t > W2 + 0.4:
-                    frame.alpha_composite(Image.new("RGBA", (OUT_W, 8), (220, 40, 40, int(200 * al))), (0, 120))
-                    frame.alpha_composite(Image.new("RGBA", (OUT_W, 8), (220, 40, 40, int(200 * al))), (0, 120 + 310))
-                frame.alpha_composite(bn, ((OUT_W - bn.width) // 2, 270 - bn.height // 2))
+                if t < t0 + (hold + 30) / FPS:
+                    tt.draw(frame, int(round((t - t0) * FPS)), hold, side=-1, y=150, margin=40)
+            cur = [x_ for x_ in rtitles if x_[0] <= t]
+            if cur:
+                t0, tt, hold = cur[-1]
+                if t < t0 + (hold + 30) / FPS:
+                    tt.draw(frame, int(round((t - t0) * FPS)), hold, side=1, y=150, margin=40)
+            P0, P1 = 13.80, 15.10                                          # 幹部の名前（右下）
+            if P0 <= t < P1:
+                u = min(1.0, (t - P0) / 0.22)
+                al = 1 - max(0.0, (t - (P1 - 0.2)) / 0.2)
+                ox = int(OUT_W - (plate.width + 40) * (1 - (1 - u) ** 3))
+                pl = plate
+                if al < 1:
+                    pl = plate.copy()
+                    pl.putalpha(Image.fromarray((np.asarray(plate.getchannel("A")) * al).astype(np.uint8)))
+                frame.alpha_composite(pl, (ox, OUT_H - plate.height - 40))
             if cut_left > 0:
                 frame.alpha_composite(cut.frame(CUT_N - cut_left))
-            if t >= CLEAR:                                                 # 任務完了
-                u = min(1.0, (t - CLEAR) / 0.16)
-                s_ = 1.6 - 0.6 * (1 - (1 - u) ** 3)
-                sp = stamp.resize((int(stamp.width * s_), int(stamp.height * s_)), Image.BICUBIC)
-                if u < 1:
-                    sp.putalpha(Image.fromarray((np.asarray(sp.getchannel("A")) * u).astype(np.uint8)))
-                band = Image.new("RGBA", (OUT_W, 230), (10, 8, 20, int(150 * u)))
-                frame.alpha_composite(band, (0, OUT_H // 2 - 115 - 60))
-                frame.alpha_composite(sp, ((OUT_W - sp.width) // 2, OUT_H // 2 - sp.height // 2 - 60))
             fade = max(0.0, min(1.0, (t - (END - 0.5)) / 0.5)) + max(0.0, 1 - t / 0.25)
             if fade > 0:
                 frame.alpha_composite(Image.new("RGBA", frame.size, (0, 0, 0, int(255 * min(1.0, fade)))))
@@ -948,7 +1271,7 @@ def build(write, only=None):
         for sk_ in shocks:
             sk_[2] += 1
         shocks = [s_ for s_ in shocks if s_[2] < 14]
-        track.append((f_src, {"n": hip[0], **{c: G[c]["hip"][0] for c in G}}, cx_, vw))
+        track.append((f_src, {"n": hip[0], "r": rhip[0], **{c: G[c]["hip"][0] for c in G}}, cx_, vw))
         for c in flash:
             flash[c] = max(0, flash[c] - 1)
         n_out += 1
@@ -1004,9 +1327,6 @@ def cues():
     add(SKY_CALL, "r.laser.fire", "n", 0.8)
     add(SKY_CALL + 0.1, "r.rain", "c", 0.45, SKY_HIT)
     add(G1_DOWN, "c.crash", "g1", 1.1)
-    add(W2, "r.ult.riser", "c", 0.6)
-    add(W2, "ui.seam", "c", 0.8)
-    add(W2 + 0.02, "x.clash.loop", "c", 0.25, W2 + 0.8)
     for g, t_ in (("h1", 7.73), ("h5", 7.78), ("h2", 7.83), ("h6", 7.88)):
         add(t_, "c.jump", g, 0.4)
     for g, t_ in (("h1", 7.95), ("h5", 8.00), ("h2", 8.05), ("h6", 8.10)):
@@ -1038,12 +1358,41 @@ def cues():
     add(DESC[0], "r.vanish", "n", 0.8)
     add(DESC[1], "r.laser.impact", "n", 0.8)
     add(SPEAR_BACK, "k.barrier.up", "n", 0.5)
-    add(V_PLANT, "c.land", "n", 1.0)
-    add(V_PLANT, "r.circle.appear", "n", 0.8)
-    add(SPEAR_OFF, "r.vanish", "n", 0.8)
-    add(SPEAR_OFF, "r.laser.fade", "n", 0.6)
-    add(CLEAR, "r.final", "c", 0.7)
-    add(CLEAR, "ui.name", "c", 1.0)
+    add(SPEAR_OFF, "r.vanish", "n", 0.6)
+    add(SPEAR_OFF, "r.laser.fade", "n", 0.5)
+    # 第三波
+    add(W3, "s.mukyo.in", "c", 0.5)
+    add(W3 + 0.1, "r.rain", "c", 0.2, R_APPEAR[0])
+    add(R_APPEAR[0], "r.clone", "r", 0.8)
+    add(R_APPEAR[1] - 0.05, "r.appear", "r", 1.0)
+    add(13.80, "ui.name", "c", 0.8)
+    add(DASH3[0], "r.windstep", "n", 1.1)
+    add(DASH3[0], "k.dash", "n", 0.8)
+    add(ILLU_HIT, "illusion.pierce", "r", 1.2)
+    add(R_REAL, "r.appear", "r", 0.8)
+    add(CAGE[0], "r.circle.appear", "n", 0.8)
+    add(CAGE[0] + 0.05, "s.col.rumble", "n", 0.5, CAGE[1])
+    add(R_CAST1 - 0.1, "s.cast", "r", 0.9)
+    add(R_CAST1, "r.clone", "r", 0.7)
+    add(CAGE[1], "s.mukyo.out", "n", 0.6)
+    add(GARDEN, "s.cast", "r", 0.8)
+    add(GARDEN + 0.05, "s.col.rise", "n", 0.7)
+    add(DOME3[0], "k.barrier.up", "n", 1.0)
+    add(DOME3[0] + 0.1, "k.ult.loop", "n", 0.35, DOME3[1])
+    add(17.55, "s.mukyo.in", "r", 0.4)
+    add(R_FINAL, "r.ult.riser", "r", 0.9)
+    add(R_FINAL + 0.05, "r.ult.charge", "r", 0.9, GB_GO)
+    add(18.20, "r.laser.charge", "n", 0.8, 18.70)
+    add(GB_GO, "r.ult.fire", "r", 1.0)
+    add(18.74, "r.windstep", "n", 1.2)
+    add(18.74, "k.dash", "n", 0.9)
+    add(CLASH[0], "x.clash.beat", "c", 1.2)
+    add(CLASH[0], "x.clash.loop", "c", 0.7, BOOM)
+    add(CLASH[0], "k.beam.loop", "c", 0.5, BOOM)
+    add(BOOM + 0.05, "r.laser.fade", "c", 0.6)
+    add(BOOM + 0.3, "r.rain", "c", 0.25, END - 0.5)
+    add(R_VANISH, "r.vanish", "r", 1.0)
+    add(R_VANISH, "r.clone", "r", 0.6)
     return C
 
 
@@ -1055,6 +1404,11 @@ HIT_SOUNDS = {
     "jab": [("k.slash.hit", 0.7)], "thrust2": [("k.slash.heavy", 1.1), ("r.laser.impact", 0.7)],
     "bump": [("k.palm.hit", 0.8)], "dive": [("r.laser.impact", 1.3), ("k.palm.hit", 0.8)],
     "ult": [("k.star.shatter", 0.8), ("k.slash.heavy", 0.9)],
+    "illusion": [("k.slash.heavy", 0.9)],
+    "bfly": [("k.shard.hit", 0.9), ("hit.crystal", 0.5)],
+    "bfly2": [("k.shard.hit", 1.1), ("r.laser.impact", 0.9), ("c.crash", 0.5)],
+    "corrode": [("k.barrier.break", 1.2), ("s.col.crack", 0.9)],
+    "boom": [("r.final", 1.3), ("k.star.shatter", 1.0), ("r.laser.impact", 1.3), ("c.crash", 0.9)],
 }
 
 
@@ -1136,7 +1490,9 @@ def main():
         ts = [float(x) for x in sys.argv[i + 1:]] or [0.8, 1.66, 2.2, 2.4, 2.96, 3.06, 3.3, 4.3, 4.6, 4.66, 4.9, 5.15,
                                                       5.29, 5.45, 5.73, 6.6, 6.81, 7.3, 7.7, 8.2, 8.6, 8.85,
                                                       9.29, 9.6, 9.75, 9.95, 10.07, 10.5, 11.0, 11.4, 11.8, 11.92,
-                                                      12.4, 12.6, 13.3, 14.3]
+                                                      12.4, 12.6, 13.3, 13.9, 14.21, 14.6, 15.2, 15.46,
+                                                      16.3, 16.9, 17.3, 17.52, 17.9, 18.4, 18.7, 19.0, 19.41,
+                                                      19.8, 20.6, 21.0, 21.3, 22.4]
         sheet(ts, os.path.join(out, "noa_mission_sheet.png"))
         return
     silent = os.path.join(out, "_noa_mission_video.mp4")
@@ -1153,7 +1509,7 @@ def main():
                     "-b:a", "256k", "-shortest", os.path.join(out, "noa_mission.mp4")], check=True)
     os.remove(silent)
     subprocess.run([sys.executable, os.path.join(HERE, "vertical.py"), os.path.join(out, "noa_mission.mp4"),
-                    os.path.join(out, "noa_mission_vertical.mp4"), "--top", "noa", "--bottom", "noa"], check=True)
+                    os.path.join(out, "noa_mission_vertical.mp4"), "--top", "noa", "--bottom", "revana"], check=True)
 
 
 if __name__ == "__main__":
