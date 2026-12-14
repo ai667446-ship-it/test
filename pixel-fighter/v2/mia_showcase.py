@@ -44,7 +44,7 @@ from fight3 import G, STANCE, WINDUP, CHARGE_UP, CAST2, PALM, PALM2, CROUCH, DAS
 from fight4 import UPSLASH
 from fight5 import ksample, draw_char, LEGS, CX, fr
 from fxconf import FX
-from knockfx import KnockFX
+from knockfx import KnockFX, Puffs, Rocks, Crater, DUST
 from legs import LegSolver
 from noa_fx import city_stage, Bolt, Crackle, sparks
 from mia_fx import KI, DARK, burst, smoke, Streak, Arc, Circle, Wings, Beam, GiantDemon
@@ -529,9 +529,11 @@ def build(write, only=None):
                 for r_, l_, c_ in ((60, 20, KI[0]), (110, 26, KI[1]), (160, 32, DARK[1])):
                     fx.add(fx5.Ring(hp_[0], hp_[1], r_, c_, l_, sq=0.7))
                 fx.add(burst(rng, *hp_, 160, 6.0, [KI[0], KI[1], DARK[1], DARK[0]], (18, 44), spread=math.pi))
-                fx.add(vb.GroundCrack(bc[0], rng, grow=18, n=12, reach=140))
+                quake(fx, rng, bc[0], 2.6, d=1)
+                kick_dust(fx, rng, mhip[0], 1, 1.4)
+                kick_dust(fx, rng, ohip[0], 1, 1.6)
                 fx.add(vb.Levitate(bc[0], rng, n=14, spread=60, life=80))
-                fx.add(smoke(rng, bc[0], GROUND - 10, 40, r=24, up=0.9, front=False))
+                fx.add(smoke(rng, bc[0] + 20, GROUND - 10, 20, r=18, up=0.9, front=False))
                 shake_left, shake_amp = 36, 4.0
                 if demon is not None:
                     demon.life = min(demon.life, demon.t + 10)
@@ -590,7 +592,7 @@ def build(write, only=None):
                                        KI[int(rng.integers(0, 3))], 1)], drag=0.9))
             if f_src == fr(IMPACT3):
                 x_ = bc[0]
-                fx.add(vb.GroundCrack(x_, rng, grow=14, n=9, reach=90))
+                quake(fx, rng, x_, 1.8)
                 fx.add(vb.Levitate(x_, rng, n=10, spread=34, life=60))
                 for r_, l_ in ((40, 16), (80, 22)):
                     fx.add(fx5.Ring(x_, GROUND, r_, KI[1], l_, sq=0.25))
@@ -614,10 +616,23 @@ def build(write, only=None):
                 fx.add(Wings(lambda: (ochest[0] - bd * 4, ochest[1] - 2, bd), fr(6.55 - 5.90), size=30))
             if RAM5[0] <= t < RAM5[1] + 0.1 and f_src % 2 == 0:
                 fx.add(smoke(rng, ohip[0] - bd * 10, ohip[1] - 10, 4, r=8, up=0.2, life=(16, 26), front=False))
+            # ==== 床の割れ・土埃（踏み込み・着地・叩きつけ）
+            for tq, xq, kq in ((4.02, None, 0.8), (6.80, None, 1.0), (7.72, None, 0.7), (BOT_FALL, None, 1.4),
+                               (UPPER8, "o", 1.5), (9.56, "o", 0.7), (PUNCH4, "o", 0.9), (IMPACT3 + 0.12, "m", 0.6)):
+                if f_src == fr(tq):
+                    quake(fx, rng, bc[0] if xq is None else (ohip[0] if xq == "o" else mhip[0]), kq)
+            for tq, who_, d_, kq in ((1.36, "m", 1, 1.0), (DASH4[0] + 0.05, "o", 1, 1.4), (RAM5[0], "o", 1, 1.6),
+                                     (4.46, "m", -1, 1.0), (7.78, "m", 1, 1.0), (CUT1 + 0.06, "o", -1, 1.3),
+                                     (9.30, "m", 1, 0.8), (11.62, "m", 1, 1.4), (11.62, "o", 1, 1.6), (JUMP3, "m", 1, 1.0)):
+                if f_src == fr(tq):
+                    kick_dust(fx, rng, (mhip if who_ == "m" else ohip)[0], d_, kq)
+            if RAM5[0] <= t < RAM5[1] + 0.15 and f_src % 2 == 0:
+                fx.add(vb.GroundCrack(ohip[0], rng, grow=4, n=1, reach=8, life=120))
             # ==== 魔骸投砕
             if f_src == fr(SLAM6):
                 x_ = bc[0]
-                fx.add(vb.GroundCrack(x_, rng, grow=14, n=9, reach=90))
+                quake(fx, rng, x_, 2.2)
+                fx.add(vb.Levitate(x_, rng, n=8, spread=30, life=50))
                 fx.add(smoke(rng, x_, GROUND - 6, 30, r=16, up=0.8))
                 fx.add(burst(rng, x_, GROUND - 4, 60, 4.2, [(150, 140, 160), (110, 104, 120), DARK[1], DARK[0]], (14, 30),
                              dir=-math.pi / 2, spread=1.4))
@@ -845,6 +860,33 @@ def build(write, only=None):
 
 
 ohand_live = [(0, 0)]
+
+
+def quake(fx, rng, x, k, d=0):
+    """床が割れて土埃が上がる：くぼみ・走るひび・横へ爆ぜる土煙のドーム・立ちのぼる土煙の柱・飛び散る石（k が強さ）"""
+    fx.add(Crater(rng, x, 0.8 + 0.6 * k))
+    fx.add(vb.GroundCrack(x, rng, grow=10, n=int(6 + 4 * k), reach=40 + 30 * k))
+    pts = []
+    for _ in range(int(10 + 6 * k)):
+        an = rng.uniform(-0.1, 1.2)
+        side = (d if (d and rng.random() < 0.65) else (1 if rng.random() < 0.5 else -1))
+        v = rng.uniform(1.2, 3.0) * k
+        pts.append((x + rng.uniform(-5, 5), GROUND - rng.uniform(1, 5), side * v * math.cos(an), -v * math.sin(an) * 0.35,
+                    rng.uniform(1.5, 3), rng.uniform(4, 7) * (0.6 + 0.25 * k)))
+    fx.add(Puffs(rng, pts, front=True, life=(28, 54)))
+    fx.add(Puffs(rng, [(x + rng.uniform(-10, 10) * k, GROUND - rng.uniform(2, 10), rng.uniform(-0.4, 0.4),
+                        -rng.uniform(0.5, 1.2) * k, 2, rng.uniform(6, 10) * (0.5 + 0.4 * k)) for _ in range(int(3 * k))],
+                 front=False, life=(40, 70), drag=0.94))
+    fx.add(Rocks(rng, [(x + rng.uniform(-8, 8), GROUND - 2, rng.uniform(-2.2, 2.2) * k * 0.8, -rng.uniform(2, 4.5) * k,
+                        rng.uniform(1, 2.2)) for _ in range(int(8 + 8 * k))]))
+    fx.add(fx5.Ring(x, GROUND, 20 + 16 * k, DUST[3], 14, sq=0.22))
+
+
+def kick_dust(fx, rng, x, d, k=1.0):
+    """踏み込み・着地の土埃（小）"""
+    fx.add(Puffs(rng, [(x + rng.uniform(-4, 4), GROUND - rng.uniform(1, 4), -d * rng.uniform(0.6, 1.8) * k,
+                        -rng.uniform(0.1, 0.6), rng.uniform(1.5, 2.5), rng.uniform(4, 7) * k) for _ in range(int(6 * k) + 2)],
+                 front=False, life=(24, 44)))
 
 
 class GiantFist(fx5.Effect):
