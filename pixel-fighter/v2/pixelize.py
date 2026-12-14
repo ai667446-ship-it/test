@@ -19,6 +19,15 @@ SETS = {
     "mia": dict(h=128, k=24, src=[("ref/mia_design.png", (668, 20, 776, 410), "front"),
                                   ("ref/mia_design.png", (818, 20, 924, 410), "side"),
                                   ("ref/mia_design.png", (940, 20, 1062, 410), "back")]),
+    # 動き用：ChatGPT で作ったポーズ集（白背景・右向き）。全ポーズ同じ縮尺（立ち姿でおよそ 128px）
+    "mia_pose": dict(scale=128 / 505, k=22, fringe=False,
+                     fixed=[(250, 226, 212), (222, 182, 170), (236, 184, 40), (60, 40, 50)],   # 肌・肌の影・瞳・まつげ
+                     src=[("ref/mia_poses.webp", (92, 11, 396, 489), "stance"),
+                          ("ref/mia_poses.webp", (527, 18, 963, 489), "punch"),
+                          ("ref/mia_poses.webp", (1030, 0, 1477, 487), "kick"),
+                          ("ref/mia_poses.webp", (49, 526, 398, 1016), "hit"),
+                          ("ref/mia_poses.webp", (590, 503, 857, 866), "jump"),
+                          ("ref/mia_poses.webp", (1064, 498, 1441, 1024), "finish")]),
 }
 OUTLINE = (12, 10, 20)
 
@@ -82,14 +91,45 @@ def cut_bg(im, tol=45):
     return Image.fromarray(np.dstack([a, np.where(fg, 255, 0)]).astype(np.uint8), "RGBA")
 
 
-def shrink(im, h):
+def shrink(im, h=None, scale=None):
     im = im.crop(im.getbbox())
-    w = max(1, round(im.width * h / im.height))
+    if scale:
+        w, h = max(1, round(im.width * scale)), max(1, round(im.height * scale))
+    else:
+        w = max(1, round(im.width * h / im.height))
     a = im.getchannel("A").resize((w, h), Image.BOX)
     rgb = im.convert("RGB").filter(ImageFilter.UnsharpMask(2, 120, 2))
     rgb = ImageEnhance.Color(ImageEnhance.Contrast(rgb).enhance(1.15)).enhance(1.35)   # 縮小で沈む色を起こす
     out = rgb.resize((w, h), Image.LANCZOS).convert("RGBA")
     out.putalpha(a)
+    return out
+
+
+def face_masks(cut, size):
+    """元絵で肌・まつげ・瞳を見つけ、縮小後の各ドットに占める割合にする（顔の部品を減色で消さないため）"""
+    cut = cut.crop(cut.getbbox())
+    a = np.asarray(cut).astype(int)
+    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3] > 0
+    skin = al & (r > 215) & (r - b >= 8) & (r - b < 60) & (g <= r - 3) & (g > b - 3) & (np.abs(g - (r + b) / 2) < 20)
+    lab, n = ndimage.label(ndimage.binary_closing(skin, iterations=2))
+    if n:                                                     # 顔：上のほうの大きな肌のかたまりのうち、一番前（右）
+        top = a.shape[0] * 0.3
+        best, bx = None, -1
+        for j, sl in enumerate(ndimage.find_objects(lab), 1):
+            sz = (lab[sl] == j).sum()
+            cx = (sl[1].start + sl[1].stop) / 2
+            if sl[0].start < top and sz > 250 and cx > bx:
+                best, bx = j, cx
+        face = lab == best if best else np.zeros_like(skin)
+    else:
+        face = np.zeros_like(skin)
+    near = ndimage.binary_dilation(face, iterations=6) & ndimage.binary_fill_holes(face | ndimage.binary_dilation(face, iterations=3))
+    eye_y = near & (r > 140) & (g > 95) & (b < 130) & (r - b > 60) & (g - b > 30)   # 黄色い瞳
+    lash = near & (r + g + b < 200)                                          # まつげ・眉・口の線
+    out = []
+    for m in (skin & ndimage.binary_dilation(face, iterations=2), eye_y, lash):
+        im = Image.fromarray((m * 255).astype(np.uint8), "L").resize(size, Image.BOX)
+        out.append(np.asarray(im) / 255.0)
     return out
 
 
@@ -104,7 +144,7 @@ def palette(imgs, k, seed=0):
     return C
 
 
-def apply(im, C):
+def apply(im, C, fringe=True):
     a = np.asarray(im).astype(float)
     m = a[..., 3] > 110
     out = np.zeros(a.shape, np.uint8)
@@ -125,7 +165,7 @@ def apply(im, C):
                 v = np.bincount(nb).argmax()
                 out[y, x, :3] = C[v].astype(np.uint8)
     # 頭まわりの黒いにじみ（設定画の背景の影が残ったもの）を外側から削る
-    for _ in range(3):
+    for _ in range(3 if fringe else 0):
         al = out[..., 3] > 0
         edge = al & ndimage.binary_dilation(~al)
         dark = out[..., :3].astype(int).sum(-1) < 150
@@ -141,15 +181,33 @@ def apply(im, C):
 
 def build(name):
     cfg = SETS[name]
-    raw = []
+    raw, masks = [], {}
     for f, box, tag in cfg["src"]:
-        raw.append((tag, shrink(cut_bg(Image.open(os.path.join(HERE, f)).crop(box)), cfg["h"])))
+        cut = cut_bg(Image.open(os.path.join(HERE, f)).convert("RGB").crop(box))
+        sm = shrink(cut, cfg.get("h"), cfg.get("scale"))
+        raw.append((tag, sm))
+        if cfg.get("fixed"):
+            masks[tag] = face_masks(cut, sm.size)
     C = palette([r for _, r in raw], cfg["k"])
+    if cfg.get("fixed"):                                      # 小さくて k-means に埋もれる色（肌・瞳）は必ず入れる
+        C = np.concatenate([C, np.array(cfg["fixed"], float)])
     d = os.path.join(HERE, "ref", f"{name}_px")
     os.makedirs(d, exist_ok=True)
     outs = []
     for tag, r in raw:
-        o = paint_face(apply(r, C), name, tag)
+        o = paint_face(apply(r, C, cfg.get("fringe", True)), name, tag)
+        if tag in masks:                                      # 顔：肌を肌色に、瞳とまつげを 1 ドットでも残す
+            sk, ey, la = masks[tag]
+            a = np.asarray(o).copy()
+            lum = a[..., :3].astype(int).sum(-1)
+            on = (a[..., 3] > 0)
+            fx = cfg["fixed"]
+            sel = on & (sk > 0.45)
+            a[sel & (lum >= 560)] = fx[0] + (255,)
+            a[sel & (lum < 560)] = fx[1] + (255,)
+            a[on & (la > 0.22)] = fx[3] + (255,)
+            a[on & (ey > 0.06)] = fx[2] + (255,)
+            o = Image.fromarray(a, "RGBA")
         o.save(os.path.join(d, f"{tag}.png"))
         outs.append(o)
     # 色見本と拡大の見本（×4）
@@ -159,10 +217,11 @@ def build(name):
     sw.save(os.path.join(d, "palette.png"))
     S = 4
     W = sum(o.width * S + 40 for o in outs) + 40
-    prev = Image.new("RGBA", (W, cfg["h"] * S + 80), (46, 34, 70, 255))
+    H = max(o.height for o in outs)
+    prev = Image.new("RGBA", (W, H * S + 80), (46, 34, 70, 255))
     x = 40
     for o in outs:
-        prev.alpha_composite(o.resize((o.width * S, o.height * S), Image.NEAREST), (x, 40))
+        prev.alpha_composite(o.resize((o.width * S, o.height * S), Image.NEAREST), (x, 40 + (H - o.height) * S))
         x += o.width * S + 40
     prev.save(os.path.join(d, "preview.png"))
     return outs
