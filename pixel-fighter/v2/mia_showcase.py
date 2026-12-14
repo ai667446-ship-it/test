@@ -47,7 +47,7 @@ from fxconf import FX
 from knockfx import KnockFX, Puffs, Rocks, Crater, DUST
 from legs import LegSolver
 from noa_fx import city_stage, Bolt, Crackle, sparks
-from mia_fx import KI, DARK, burst, smoke, Streak, Arc, Circle, Wings, Beam, GiantDemon
+from mia_fx import KI, DARK, burst, smoke, Streak, Arc, Circle, Wings, Beam, GiantDemon, BackRing, ImpactSpark
 from mia_title import DuoTitle
 from shizuku_showcase import knock_path
 from cutin import CutIn, N as CUT_N
@@ -123,6 +123,8 @@ B_UPPER = W(UPSLASH, face="shout")
 B_JUMP = W(JUMP, face="glow")
 B_LOW = W(CROUCH, face="glow")
 
+TIER = {"雷迅拳": 3, "瞬華連脚": 3, "黒翼突進": 3}          # 技名の大きさ：通常技は小さく、強攻撃・連携は大きく
+
 HITS = [(t, "jab", 1, 2) for t in JABS] + [(STRAIGHT, "straight", 2, 6)] + \
        [(t, "kick", 1, 2) for t in KICKS] + [(LAUNCH, "kick2", 2, 5), (IMPACT3, "smash", 2, 7),
                                               (PUNCH4, "dpunch", 3, 9), (RAM5[1], "ram", 2, 6), (SLAM6, "slam", 2, 8)] + \
@@ -144,24 +146,24 @@ def m_keys():
     add(1.12, M_KAMAE, (X, 0), ease="out")
     add(1.28, M_LOW, (X, 0), ease="out")                        # ① 雷迅拳
     add(1.36, M_DASH, (X + 4, 0), ease="in")
-    add(1.46, M_REC, (-6, 0), ease="out2")
+    add(1.46, M_REC, (-12, 0), ease="out2")
     for j, tj in enumerate(JABS):
-        add(tj - 0.035, M_REC, (-6 + j * 0.6, 0), ease="out")
-        add(tj, M_JAB if j % 2 == 0 else M_JAB2, (-5 + j * 0.6, 0), ease="out2")
-    add(STRAIGHT - 0.08, M_LOW, (-4, 0), ease="out")
-    add(STRAIGHT, M_STRAIGHT, (0, 0), ease="out2")
-    add(2.18, M_STRAIGHT, (0, 0))
-    add(2.32, M_KAMAE, (8, 0), ease="out")                      # ② 瞬華連脚
-    add(KICKS[0] - 0.06, M_CHAMBER, (12, 0), ease="out")
+        add(tj - 0.035, M_REC, (-12 + j * 0.6, 0), ease="out")
+        add(tj, M_JAB if j % 2 == 0 else M_JAB2, (-11 + j * 0.6, 0), ease="out2")
+    add(STRAIGHT - 0.08, M_LOW, (-10, 0), ease="out")
+    add(STRAIGHT, M_STRAIGHT, (-6, 0), ease="out2")
+    add(2.18, M_STRAIGHT, (-6, 0))
+    add(2.32, M_KAMAE, (2, 0), ease="out")                      # ② 瞬華連脚
+    add(KICKS[0] - 0.06, M_CHAMBER, (6, 0), ease="out")
     for j, tk in enumerate(KICKS):
-        add(tk, M_KICK if j % 2 == 0 else M_KICK_HI, (12 + j, 0), ease="out2")
+        add(tk, M_KICK if j % 2 == 0 else M_KICK_HI, (6 + j, 0), ease="out2")
         if j < len(KICKS) - 1:
-            add(tk + 0.05, M_CHAMBER, (12 + j, 0), ease="out")
-    add(LAUNCH - 0.07, M_CHAMBER, (15, 0), ease="out")
-    add(LAUNCH, M_KICK_HI, (16, 0), ease="out2")
-    add(3.08, M_KICK_HI, (16, 0))
-    add(JUMP3 - 0.06, M_LOW, (16, 0), ease="out")               # ③ 天墜撃
-    add(JUMP3, M_JUMP, (18, -6), ease="out")
+            add(tk + 0.05, M_CHAMBER, (6 + j, 0), ease="out")
+    add(LAUNCH - 0.07, M_CHAMBER, (9, 0), ease="out")
+    add(LAUNCH, M_KICK_HI, (10, 0), ease="out2")
+    add(3.08, M_KICK_HI, (10, 0))
+    add(JUMP3 - 0.06, M_LOW, (10, 0), ease="out")               # ③ 天墜撃
+    add(JUMP3, M_JUMP, (14, -6), ease="out")
     add(3.48, M_JUMP, (34, -76), rot=-20, ease="out2")
     add(DIVE3, M_DIVE, (38, -72), rot=-10, ease="io")
     add(IMPACT3, M_DIVE, (42, -16), rot=0, ease="in2")
@@ -341,9 +343,11 @@ def bot_state(t):
 # ------------------------------------------------------------------ カメラ（縦の切り出し：中心 x・幅）
 def cam_target(t, mx, bx, ox):
     if t < 1.2:
-        return (mx + ox) / 2 + 10, 128
+        return (mx + ox) / 2 + 6, 112
+    if t < 2.3:                                   # 通常戦闘：寄って一発ずつを大きく
+        return (mx + bx) / 2, 96
     if t < JUMP3:
-        return (mx + bx) / 2, 112
+        return (mx + bx) / 2, 100
     if t < 4.4:
         return (mx + bx) / 2, 150
     if t < 5.75:
@@ -412,13 +416,11 @@ def build(write, only=None):
     shocks = []
     live = {}
     track, events = [], []
-    titles = [(t0, DuoTitle(nm, at, kind), side, hold) for t0, nm, at, kind, side, hold in TITLES]
-    art1, art2 = make_cutin_art()
-    cuts = [(CUT1, CutIn("mia", "超必殺", "魔神共鳴", (240, 196, 60), side=-1, art=art1, face_y=0.30)),
-            (CUT2, CutIn("belial", "最終奥義", "終焉ノ双王", (150, 90, 230), side=-1, art=art2, face_y=0.40))]
+    titles = [(t0, DuoTitle(nm, at, kind, q=TIER.get(nm, 4)), side, hold) for t0, nm, at, kind, side, hold in TITLES]
+    cuts = [(CUT1, VCut("reso")), (CUT2, VCut("final"))]
     cut, cut_left, cut_done = None, 0, set()
-    plates = [(0.20, 1.00, ui_kit.name_plate("mia", "白夜ミア", 1, size=104)),
-              (1.00, 1.85, ui_kit.name_plate("belial", "ベリアル", 1, size=104))]
+    plates = [(0.15, 0.95, ui_kit.name_plate("mia", "白夜ミア", 1, size=104)),
+              (0.95, 1.45, ui_kit.name_plate("belial", "ベリアル", 1, size=104))]
     plates = [(a, b, p.resize((int(p.width * 0.9), int(p.height * 0.9)), Image.LANCZOS)) for a, b, p in plates]
     bands = tiktok_bands()
     f_src, stop_left, n_out = 0, 0, 0
@@ -438,8 +440,9 @@ def build(write, only=None):
             stop_left = new_hit[2] if FX["hitstop"] else 0
             if new_hit[1] >= 2:
                 zpunch = max(zpunch, 0.05 * new_hit[1])
-            A_ = 1.0 + 1.2 * new_hit[1]
-            hshake = [A_, 0.4 * A_, 0, int(6 + 4 * new_hit[1])]
+            if new_hit[1] >= 2:                                      # 強打だけ横に短く揺らす（連打は揺らさない）
+                A_ = 1.0 + 1.2 * new_hit[1]
+                hshake = [A_, 0.4 * A_, 0, int(6 + 4 * new_hit[1])]
             invert = new_hit[1] >= 3
         stopped = stop_left > 0 or cut_left > 0
 
@@ -509,25 +512,31 @@ def build(write, only=None):
             hp_ = (bc[0] - side * 5, bc[1] - 2)
             big = fl >= 2
             cols = DARK if dark else KI
-            fx.add(burst(rng, *hp_, 46 if big else 20, 4.4 if big else 3.0, [cols[0], cols[1], cols[2], cols[1]],
-                         (10, 26) if big else (6, 14), dir=0.0 if side > 0 else math.pi, spread=1.3 if big else 0.9))
-            fx.add(fx5.Ring(hp_[0], hp_[1], 10 + 8 * fl, cols[1], 8 + 2 * fl, sq=1.0))
+            ang = {"kick2": -0.7, "upper": -1.1, "duo": -1.0, "smash": 0.9, "slam": 0.9, "final": -0.25}.get(kind, 0.0)
+            fx.add(ImpactSpark(rng, hp_[0], hp_[1], side, min(3, fl + (1 if kind in ("dpunch", "smash", "slam") else 0)),
+                               cols, ang))
             if who == "both":
-                fx.add(burst(rng, *hp_, 40, 4.4, [DARK[0], DARK[1], DARK[2], DARK[1]], (10, 26), spread=math.pi))
+                fx.add(ImpactSpark(rng, hp_[0], hp_[1] - 3, side, fl, DARK, ang + 0.3))
+            if big:                                               # 強打：向こう側へ飛ぶ破片（キャラの色）と背面の輪
+                fx.add(burst(rng, *hp_, 14 + 10 * fl, 3.8, [cols[1], cols[2], (150, 140, 164), (110, 102, 128)],
+                             (12, 26), dir=(0.0 if side > 0 else math.pi) + ang * side, spread=0.7, grav=0.14,
+                             size=(1, 3)))
+                fx.add(BackRing(hp_[0], hp_[1], 10 + 8 * fl, cols[1], 8 + 2 * fl, sq=1.0))
             if dark:
                 fx.add(smoke(rng, hp_[0], hp_[1], 10 if big else 4, r=6, front=True))
                 fx.add(Bolt(hp_, (hp_[0] + side * 30, hp_[1] + rng.uniform(-14, 14)), life=6, w=1, seed=f_src, branches=2,
                             jit=3, col=DCOL))
-            if big:
+            if fl >= 3:
                 shocks.append([hp_[0], hp_[1], 0, 0.6 + 0.2 * fl, cols[1]])
-                shake_left, shake_amp = 10 + 6 * fl, 1.2 + 0.7 * fl
+            if big:
+                shake_left, shake_amp = 8 + 5 * fl, 1.0 + 0.7 * fl
             else:
-                shake_left, shake_amp = max(shake_left, 4), max(shake_amp, 0.8)
+                shake_left, shake_amp = max(shake_left, 2), max(shake_amp, 0.5)
             if kind in ("dpunch", "final"):
                 kfx.launch("b", lambda: (live["bot"][0], live["bot"][1] + 4, *live["botv"]))
             if kind == "final":
                 for r_, l_, c_ in ((60, 20, KI[0]), (110, 26, KI[1]), (160, 32, DARK[1])):
-                    fx.add(fx5.Ring(hp_[0], hp_[1], r_, c_, l_, sq=0.7))
+                    fx.add(BackRing(hp_[0], hp_[1], r_, c_, l_, sq=0.7))
                 fx.add(burst(rng, *hp_, 160, 6.0, [KI[0], KI[1], DARK[1], DARK[0]], (18, 44), spread=math.pi))
                 quake(fx, rng, bc[0], 2.6, d=1)
                 kick_dust(fx, rng, mhip[0], 1, 1.4)
@@ -563,6 +572,7 @@ def build(write, only=None):
                                 seed=40 + j, branches=3, jit=4, col=DCOL))
                 fx.add(smoke(rng, xb0, GROUND - 20, 50, r=18, up=1.0, front=True))
                 fx.add(fx5.Ring(xb0, GROUND, 50, DARK[1], 18, sq=0.25))
+                quake(fx, rng, xb0, 1.3)
                 fx.add(burst(rng, xb0, GROUND - 30, 50, 3.4, [DARK[0], DARK[1], DARK[2], (255, 170, 60)], (14, 30)))
                 shake_left, shake_amp = 16, 2.4
             if f_src == fr(1.00):                                          # 咆哮
@@ -571,9 +581,9 @@ def build(write, only=None):
             # ==== ミアの拳・蹴りの軌跡（連打の一発ずつ）
             for j, tj in enumerate(JABS + [x for i_, x in enumerate(DUO) if i_ % 2 == 0]):
                 if f_src == fr(tj) - 1:
-                    fx.add(Streak(mhand[0] + 3, mhand[1], 1, 18, 6, 3, KCOL))
+                    fx.add(Streak(mhand[0] + 3, mhand[1], 1, 18, 6, 2, KCOL))
             if f_src == fr(STRAIGHT) - 1 or f_src == fr(DUO_F) - 1:
-                fx.add(Streak(mhand[0] + 4, mhand[1], 1, 34, 10, 5, KCOL))
+                fx.add(Streak(mhand[0] + 4, mhand[1], 1, 30, 10, 3, KCOL))
                 fx.add(fx5.Ring(mhand[0] + 8, mhand[1], 14, KI[0], 8, sq=0.5))
             if f_src == fr(1.36):
                 fx.add(burst(rng, mhip[0], GROUND - 2, 18, 2.4, KI, (8, 16), dir=-math.pi / 2 - 0.6, spread=0.5))
@@ -607,10 +617,9 @@ def build(write, only=None):
                                        -math.sin(a_) * 1.2, 10, DARK[int(rng.integers(0, 3))], 1)], drag=1.0))
                 fx.add(Crackle(lambda: ohand_live[0], 4, r=6, n=1, seed=f_src, h=8))
             if f_src == fr(PUNCH4) - 1:
-                fx.add(Streak(ohand[0] + 4, ohand[1], 1, 44, 12, 7, [DARK[0], DARK[1], DARK[2]]))
+                fx.add(Streak(ohand[0] + 4, ohand[1], 1, 40, 12, 4, [DARK[0], DARK[1], DARK[2]]))
             if f_src == fr(PUNCH4):
                 fx.add(smoke(rng, bc[0], bc[1], 30, r=14, up=0.8, front=True))
-                fx.add(GiantFist(bc[0] - 6, bc[1], 1))
             # ==== 黒翼突進
             if f_src == fr(5.90):
                 fx.add(Wings(lambda: (ochest[0] - bd * 4, ochest[1] - 2, bd), fr(6.55 - 5.90), size=30))
@@ -642,9 +651,9 @@ def build(write, only=None):
             # ==== 双影連破：ベリアルの拳の軌跡
             for j, tj in enumerate(DUO):
                 if j % 2 == 1 and f_src == fr(tj) - 1:
-                    fx.add(Streak(ohand[0] - 3, ohand[1], -1, 22, 6, 4, [DARK[0], DARK[1], DARK[2]]))
+                    fx.add(Streak(ohand[0] - 3, ohand[1], -1, 20, 6, 2, [DARK[0], DARK[1], DARK[2]]))
             if f_src == fr(DUO_F) - 1:
-                fx.add(Streak(ohand[0] - 4, ohand[1], -1, 34, 10, 6, [DARK[0], DARK[1], DARK[2]]))
+                fx.add(Streak(ohand[0] - 4, ohand[1], -1, 30, 10, 3, [DARK[0], DARK[1], DARK[2]]))
             # ==== 轟魔天衝
             if f_src == fr(KICKUP8) - 2:
                 fx.add(Arc(mhip[0], mhip[1] - 6, 20, 140, -40, 10, 4, KCOL, sq=1.0))
@@ -692,8 +701,8 @@ def build(write, only=None):
                 fx.add(burst(rng, mhip[0], GROUND - 2, 24, 2.6, KI, (8, 16), dir=-math.pi / 2 - 0.6, spread=0.5))
                 fx.add(smoke(rng, ohip[0], GROUND - 4, 14, r=8))
             if f_src == fr(STRIKE10) - 1:
-                fx.add(Streak(mhand[0] + 4, mhand[1], 1, 50, 14, 7, KCOL))
-                fx.add(Streak(ohand[0] + 4, ohand[1], 1, 50, 14, 8, [DARK[0], DARK[1], DARK[2]]))
+                fx.add(Streak(mhand[0] + 4, mhand[1], 1, 46, 14, 4, KCOL))
+                fx.add(Streak(ohand[0] + 4, ohand[1], 1, 46, 14, 4, [DARK[0], DARK[1], DARK[2]]))
             if fr(STRIKE10 + 0.5) <= f_src < fr(END) and f_src % 4 == 0:      # 爆心から上る煙と氣の粒
                 xx = CX + 84 + rng.uniform(-14, 14)
                 fx.add(fx5.Particles([(xx, GROUND - 4, rng.uniform(-0.2, 0.2), -rng.uniform(0.4, 0.9), 44,
@@ -710,6 +719,7 @@ def build(write, only=None):
 
         # ---- カメラ（縦）
         tx_, tw_ = cam_target(t, mhip[0], bx, ohip[0])
+        tx_ += max(-14.0, min(14.0, (mvx + bvx) * 5))          # 突進の向きへ先回り
         camx += (tx_ - camx) * (0.3 if t < 0.2 else 0.12)
         camw += (tw_ - camw) * 0.12
         w_ = camw / (1 + zpunch + (0.04 if stopped else 0.0))
@@ -809,7 +819,7 @@ def build(write, only=None):
                                             outline=tuple(sk_[4]) + (a_ // 2,), width=max(2, w2 // 2))
                 frame.alpha_composite(lay)
             if new_hit is not None and new_hit[1] >= 2 and not invert:
-                frame = Image.blend(frame, Image.new("RGBA", frame.size, (255, 244, 214, 255)), 0.45)
+                frame = Image.blend(frame, Image.new("RGBA", frame.size, (255, 244, 214, 255)), 0.16)
             if invert:
                 a = np.array(frame)
                 a[..., :3] = 255 - a[..., :3]
@@ -828,17 +838,13 @@ def build(write, only=None):
                 t0, tt, side, hold = cur[-1]
                 if t < t0 + (hold + 30) / FPS:
                     tt.draw(frame, int(round((t - t0) * FPS)), hold, side=side, y=40, margin=24)
-            if cut_left > 0:
-                cf = cut.frame(CUT_N - cut_left)
-                dim = cf.getpixel((2, 2))[3]
-                frame.alpha_composite(Image.new("RGBA", frame.size, (0, 0, 0, dim)))
-                cf = cf.resize((VW_, int(1080 * VW_ / 1920)), Image.BICUBIC)
-                frame.alpha_composite(cf, (0, (VH_ - cf.height) // 2))
             fade = max(0.0, min(1.0, (t - (END - 0.5)) / 0.5))
             if fade > 0:
                 frame.alpha_composite(Image.new("RGBA", frame.size, (0, 0, 0, int(255 * min(1.0, fade)))))
             full = bands.copy()
             full.alpha_composite(frame, (0, VTOP))
+            if cut_left > 0:                                        # 必殺技：画面全体を使う縦のカットイン
+                full.alpha_composite(cut.frame(CUT_N - cut_left))
             if only is None:
                 write(full.convert("RGB").tobytes())
             else:
@@ -860,6 +866,93 @@ def build(write, only=None):
 
 
 ohand_live = [(0, 0)]
+
+
+def _cover(im, w, h, fx_=0.5, fy=0.5):
+    """絵を w×h を覆う大きさにして切り抜く（fx_, fy は残す中心）"""
+    s_ = max(w / im.width, h / im.height)
+    im = im.resize((int(im.width * s_ + 0.5), int(im.height * s_ + 0.5)), Image.LANCZOS)
+    x = int((im.width - w) * fx_)
+    y = int((im.height - h) * fy)
+    return im.crop((x, y, x + w, y + h))
+
+
+class VCut:
+    """縦の画面専用のカットイン（1080×1920 全体に重ねる）。
+    reso：超必殺技（1 本の大きな斜めの帯）／final：最終奥義（ミアの帯が左から・ベリアルの帯が右から入る）"""
+    SK = 70                                                    # 帯の傾き（上辺と下辺の横ずれ）
+
+    def __init__(self, kind):
+        self.kind = kind
+        d = Image.open(os.path.join(HERE, "ref", "mia_design.png")).convert("RGB")
+        k = Image.open(os.path.join(HERE, "ref", "mia_belial_skills.png")).convert("RGB")
+        if kind == "reso":
+            self.bands = [(_cover(d.crop((0, 60, 630, 560)), OW + 2 * self.SK, 820, 0.5, 0.4), 360, -1,
+                           (240, 196, 60), (150, 90, 230))]
+            self.label, self.lab_bg, self.name, self.ty = "超必殺技", (110, 50, 200), "魔神共鳴", 1220
+        else:
+            self.bands = [(_cover(k.crop((0, 10, 560, 279)), OW + 2 * self.SK, 500, 0.3, 0.5), 320, -1,
+                           (240, 196, 60), (255, 240, 180)),
+                          (_cover(k.crop((1150, 10, 1672, 260)), OW + 2 * self.SK, 500, 0.6, 0.5), 1060, 1,
+                           (150, 90, 230), (220, 190, 255))]
+            self.label, self.lab_bg, self.name, self.ty = "最終奥義", (170, 30, 40), "終焉ノ双王", 846
+        self.lab = ui_kit.dot_label(self.label, 50, (255, 255, 255), bg=self.lab_bg)
+        self.title = ui_kit.text(self.name, ui_kit.MINCHO, 150 if kind == "final" else 140, bands=ui_kit.GOLD_SOFT,
+                                 edge=ui_kit.INK, rim=(120, 60, 210))
+        if self.title.width > OW - 60:
+            self.title = self.title.resize((OW - 60, int(self.title.height * (OW - 60) / self.title.width)), Image.LANCZOS)
+        self.masks = {}
+
+    def _mask(self, h):
+        if h not in self.masks:
+            m = Image.new("L", (OW + 2 * self.SK, h), 0)
+            ImageDraw.Draw(m).polygon([(self.SK * 2, 0), (OW + 2 * self.SK, 0), (OW, h), (0, h)], fill=255)
+            self.masks[h] = m
+        return self.masks[h]
+
+    def frame(self, i):
+        N = CUT_N
+        out = Image.new("RGBA", (OW, OH), (0, 0, 0, 0))
+        dim = min(1.0, i / 5) * (1 - max(0.0, (i - (N - 5)) / 5))
+        out.alpha_composite(Image.new("RGBA", (OW, OH), (6, 4, 12, int(215 * dim))))
+        d = ImageDraw.Draw(out)
+        rng = np.random.default_rng(100 + i // 2)
+        for _ in range(int(28 * dim)):                          # 流れる速度線（斜め）
+            y = rng.uniform(0, OH)
+            ln = rng.uniform(200, 700)
+            x = rng.uniform(-200, OW)
+            c = (240, 196, 60) if rng.random() < 0.5 else (150, 90, 230)
+            d.line([(x, y), (x + ln, y - ln * 0.12)], fill=c + (int(90 * dim),), width=int(rng.integers(2, 6)))
+        for art, y0, side, edge, light in self.bands:
+            h = art.height
+            u_in = min(1.0, max(0.0, (i - 2) / 8))
+            u_out = max(0.0, (i - (N - 9)) / 8)
+            e_in = 1 - (1 - u_in) ** 3
+            x = side * (1 - e_in) * (OW + 200) - side * u_out ** 2 * (OW + 200)
+            drift = side * -24 * (i / N)                        # 止まっている間もゆっくり流す
+            band = art.convert("RGBA")
+            band.putalpha(self._mask(h))
+            bx = int(-self.SK + x + drift)
+            out.alpha_composite(band, (bx, y0))
+            for dy, col, w in ((-8, (0, 0, 0), 8), (-4, edge, 6), (2, light, 2)):   # 帯の縁
+                d.line([(bx + self.SK * 2, y0 + dy), (bx + OW + 2 * self.SK + 400, y0 + dy)], fill=col + (255,), width=w)
+                d.line([(bx - 400, y0 + h - dy), (bx + OW, y0 + h - dy)], fill=col + (255,), width=w)
+            if 2 <= i < 7:                                      # 入りの一閃：帯の先頭を走る白い線
+                fx_ = bx + (OW + 2 * self.SK if side < 0 else 0)
+                d.polygon([(fx_ - side * 6, y0), (fx_ + side * 60, y0 + h // 2), (fx_ - side * 6, y0 + h)],
+                          fill=(255, 250, 230, int(230 * (1 - (i - 2) / 5))))
+        if i >= 9:                                              # 技名：少し大きく出て、締まって止まる
+            u = min(1.0, (i - 9) / 5)
+            sc = 1.35 - 0.35 * (1 - (1 - u) ** 3)
+            al = min(1.0, (i - 9) / 3) * (1 - max(0.0, (i - (N - 6)) / 6))
+            t_ = self.title.resize((int(self.title.width * sc), int(self.title.height * sc)), Image.LANCZOS)
+            t_.putalpha(Image.fromarray((np.asarray(t_.getchannel("A")) * al).astype(np.uint8)))
+            jx = int(rng.integers(-6, 7)) if 14 <= i < 18 else 0
+            out.alpha_composite(t_, ((OW - t_.width) // 2 + jx, self.ty + (self.title.height - t_.height) // 2 + 30))
+            lb = self.lab.copy()
+            lb.putalpha(Image.fromarray((np.asarray(lb.getchannel("A")) * al).astype(np.uint8)))
+            out.alpha_composite(lb, ((OW - lb.width) // 2, self.ty - 18))
+        return out
 
 
 def quake(fx, rng, x, k, d=0):

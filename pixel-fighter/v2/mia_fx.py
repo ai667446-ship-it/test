@@ -196,3 +196,64 @@ class GiantDemon(fx5.Effect):
                 d.line([(hx, hy), (hx + math.cos(ang) * s * 0.42, hy + math.sin(ang) * s * 0.42)], fill=fx5.rgba(DARK[1], a),
                        width=3)
         L.glows.append((x, y, s * 1.4, 0.3 * g * fade))
+
+
+class BackRing(fx5.Ring):
+    """広がる輪をキャラの後ろ（背面）に描く：顔や攻撃を隠さない"""
+
+    def draw(self, L):
+        u = self.t / self.life
+        r = self.r * (0.3 + 0.9 * (1 - (1 - u) ** 2))
+        w = max(1, int(2 * (1 - u)))
+        L.back.ellipse([self.x - r, self.y - r * self.sq, self.x + r, self.y + r * self.sq],
+                       outline=fx5.rgba(self.col, 220 * (1 - u)), width=w)
+
+
+class ImpactSpark(fx5.Effect):
+    """当たりの火花：当たった向き（d）へ長く伸びる星形の閃光＋同じ向きへ飛ぶ火花の線＋向こう側に開く衝撃の弧。
+    光るだけにせず「どちらから・どれだけ重く」当たったかを形で見せる。power 1＝連打、2＝強打、3＝大技"""
+
+    def __init__(self, rng, x, y, d, power, cols, ang=0.0):
+        self.x, self.y, self.d, self.p, self.cols, self.ang = x, y, d, power, cols, ang
+        self.life = 5 + 3 * power
+        n = 4 + 4 * power
+        self.sp = []
+        for _ in range(n):                                     # 火花：当たった向きへ ±40° に飛ぶ線
+            a = ang + rng.uniform(-0.7, 0.7)
+            v = rng.uniform(2.0, 4.0) * (0.8 + 0.4 * power)
+            self.sp.append([x, y, d * v * math.cos(a), v * math.sin(a) - rng.uniform(0, 0.8), int(rng.uniform(4, 7 + 2 * power))])
+        self.spikes = [(ang + (0 if d > 0 else math.pi), 1.0)] + \
+                      [(rng.uniform(0, math.tau), rng.uniform(0.35, 0.6)) for _ in range(3 + power)]
+
+    def update(self):
+        self.t += 1
+        for q in self.sp:
+            q[0] += q[2]
+            q[1] += q[3]
+            q[2] *= 0.86
+            q[3] = q[3] * 0.86 + 0.12
+            q[4] -= 1
+        self.dead = self.t >= self.life
+
+    def draw(self, L):
+        u = self.t / self.life
+        x, y, P = self.x, self.y, self.p
+        if self.t < 3 + P:                                      # 星形の閃光（最初の数フレームだけ）
+            k = 1 - self.t / (3 + P)
+            R = (5 + 5 * P) * (0.6 + 0.4 * k)
+            for a, s in self.spikes:
+                ex, ey = x + math.cos(a) * R * s * 1.6, y + math.sin(a) * R * s * 0.9
+                nx, ny = -math.sin(a) * (1 + P * 0.6), math.cos(a) * (1 + P * 0.6)
+                L.front.polygon([(x + nx, y + ny), (ex, ey), (x - nx, y - ny)], fill=fx5.rgba(self.cols[1], 255 * k))
+                L.front.line([(x, y), (ex, ey)], fill=fx5.rgba(self.cols[0], 255 * k))
+            L.front.ellipse([x - 2 - P, y - 2 - P, x + 2 + P, y + 2 + P], fill=fx5.rgba(self.cols[0], 255 * k))
+        for sx, sy, vx, vy, lf in self.sp:                     # 火花の線（速さの分だけ尾を引く）
+            if lf > 0:
+                L.front.line([(sx - vx * 1.4, sy - vy * 1.4), (sx, sy)], fill=fx5.rgba(self.cols[1 if lf > 3 else 2], 255))
+        if P >= 2:                                              # 向こう側に開く衝撃の弧（背面に描く）
+            r = (8 + 8 * P) * (0.4 + 0.8 * u)
+            c = x + self.d * r * 0.3
+            a0 = -60 if self.d > 0 else 120
+            L.back.arc([c - r * 0.6, y - r, c + r * 0.6, y + r], a0, a0 + 120, fill=fx5.rgba(self.cols[1], 230 * (1 - u)),
+                       width=max(1, int(3 - 2 * u)))
+        L.glows.append((x, y, 6 + 5 * P, 0.3 * (1 - u)))
